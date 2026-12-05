@@ -379,10 +379,10 @@ function Source({ s, t }: { s: Slide; t: string }): JSX.Element | null {
  * слоя: при облёте он смещается меньше переднего плана, и кадр получает
  * глубину — ближнее движется быстрее дальнего.
  */
-function Stage({ s, cls, move, back, children }: {
-  s: Slide; cls: string; move: NonNullable<Slide["move"]>; back?: ReactNode; children: ReactNode;
+function Stage({ s, cls, back, children }: {
+  s: Slide; cls: string; back?: ReactNode; children: ReactNode;
 }): JSX.Element {
-  return <section className={`k ${cls}`} data-move={s.move ?? move}>{back}<div className="k-in">{children}</div></section>;
+  return <section className={`k ${cls}`} data-move={s.move ?? "still"}>{back}<div className="k-in">{children}</div></section>;
 }
 
 function KHead({ s }: { s: Slide }): JSX.Element | null {
@@ -415,7 +415,7 @@ function Words({ s, text, t, cls }: { s: Slide; text: string; t: string; cls: st
 function Hero({ s }: Props): JSX.Element {
   const t = moment(s, 0, "0.35s");
   return (
-    <Stage s={s} cls="k-hero" move="drift" back={s.image ? <>
+    <Stage s={s} cls="k-hero" back={s.image ? <>
       <div className="hero-img" data-kb="0.5 0.5 1.14 1" style={{ backgroundImage: `url(${s.image.src})` }} />
       <div className="hero-shade" /></> : null}>
       <div className="hero-copy">
@@ -430,7 +430,7 @@ function Hero({ s }: Props): JSX.Element {
 function Steps({ s }: Props): JSX.Element {
   const items = s.items ?? [];
   return (
-    <Stage s={s} cls="k-steps" move="drift">
+    <Stage s={s} cls="k-steps">
       <KHead s={s} />
       <ol className="steps" data-n={items.length} data-layout={items.length >= 6 && items.length <= 8 ? "two" : "rail"}>
         <span className="steps-rail"><span className="steps-fill" /></span>
@@ -450,7 +450,7 @@ function Steps({ s }: Props): JSX.Element {
 function Features({ s }: Props): JSX.Element {
   const items = s.items ?? [];
   return (
-    <Stage s={s} cls="k-feat" move="drift">
+    <Stage s={s} cls="k-feat">
       <KHead s={s} />
       <div className="feats" data-n={items.length}>
         {items.map((it, i) => (
@@ -469,7 +469,7 @@ function Features({ s }: Props): JSX.Element {
 function Timeline({ s }: Props): JSX.Element {
   const items = s.items ?? [];
   return (
-    <Stage s={s} cls="k-tl" move="drift">
+    <Stage s={s} cls="k-tl">
       <KHead s={s} />
       <div className="tl" data-n={items.length}>
         <span className="tl-rail"><span className="tl-fill" /></span>
@@ -505,7 +505,7 @@ function Counter({ s }: Props): JSX.Element {
   const values = s.values ?? [];
   const R = 46, C = 2 * Math.PI * R;
   return (
-    <Stage s={s} cls="k-ctr" move="drift">
+    <Stage s={s} cls="k-ctr">
       <KHead s={s} />
       <div className="ctrs" data-n={values.length}>
         {values.map((v, i) => {
@@ -541,7 +541,7 @@ function BeforeAfter({ s }: Props): JSX.Element {
   const [from, to] = s.split ?? [0.85, 0.15];
   const img = s.image!, after = s.after!;
   return (
-    <Stage s={s} cls="k-ba" move="still">
+    <Stage s={s} cls="k-ba">
       <KHead s={s} />
       <Reveal at={moment(s, 0, "0.2s")} enter="zoom" className="ba" >
         <div className="ba-frame" style={{ aspectRatio: `${img.width} / ${img.height}` }} data-from={from} data-to={to} data-at={moment(s, 1, "0.9s")}>
@@ -564,7 +564,7 @@ function BeforeAfter({ s }: Props): JSX.Element {
 function Perspective({ s }: Props): JSX.Element {
   const img = s.image!;
   return (
-    <Stage s={s} cls="k-pv" move="still">
+    <Stage s={s} cls="k-pv">
       <KHead s={s} />
       {s.body ? <Body s={s} t={moment(s, 1, "0.6s")} cls="pv-body" /> : null}
       <Reveal at={moment(s, 0, "0.2s")} enter="fade" className="pv">
@@ -583,7 +583,7 @@ function Perspective({ s }: Props): JSX.Element {
 function Parallax({ s }: Props): JSX.Element {
   const img = s.image!;
   return (
-    <Stage s={s} cls="k-px" move="still">
+    <Stage s={s} cls="k-px">
       <KHead s={s} />
       <Reveal at={moment(s, 0, "0.1s")} enter="zoom" className="px">
         <div className="px-frame" style={{ aspectRatio: `${img.width} / ${img.height}` }} data-at={moment(s, 1, "0.5s")}>
@@ -616,7 +616,7 @@ function Chart({ s }: Props): JSX.Element {
     // страницы по периодам из разметки; устоявшийся кадр — последний период.
     const r = c.race;
     return (
-      <Stage s={s} cls="k-chart" move="drift">
+      <Stage s={s} cls="k-chart">
         <KHead s={s} />
         <Reveal at={t} enter="fade" className="chart race" >
           <div className="race-plot" data-at={t} data-periods={JSON.stringify(r.periods)} data-n={r.rows.length}>
@@ -637,7 +637,7 @@ function Chart({ s }: Props): JSX.Element {
     const W = 1000, H = 420, n = c.rows.length;
     const pts = c.rows.map((r, i) => [((i + 0.5) / n) * W, H - (r.value / max) * H] as const);
     return (
-      <Stage s={s} cls="k-chart" move="drift">
+      <Stage s={s} cls="k-chart">
         <KHead s={s} />
         <Reveal at={t} enter="fade" className="chart chart-line" >
           <div className="chart-plot" data-n={n}>
@@ -660,7 +660,7 @@ function Chart({ s }: Props): JSX.Element {
     );
   }
   return (
-    <Stage s={s} cls="k-chart" move="drift">
+    <Stage s={s} cls="k-chart">
       <KHead s={s} />
       <Reveal at={t} enter="fade" className="chart chart-bars">
         <div className="chart-plot" data-n={c.rows.length}>
@@ -703,7 +703,7 @@ function codeSize(c: NonNullable<Slide["code"]>, grid: Grid): number {
 function Code({ s, grid }: Props): JSX.Element {
   const c = s.code!;
   return (
-    <Stage s={s} cls="k-code" move="drift">
+    <Stage s={s} cls="k-code">
       <KHead s={s} />
       <Reveal at="0.1s" enter="tilt" className="code-win">
         <div className="code-bar"><i /><i /><i />{c.name ? <span>{c.name}</span> : null}</div>
@@ -724,7 +724,7 @@ function Photo({ s }: Props): JSX.Element {
   const [z0, z1] = s.zoom ?? [1, 1.16];
   const caption = s.kicker || s.title || s.body;
   return (
-    <Stage s={s} cls="k-photo" move="still" back={<>
+    <Stage s={s} cls="k-photo" back={<>
       <div className="photo" data-kb={`${fx} ${fy} ${z0} ${z1}`} style={{ backgroundImage: `url(${s.image!.src})` }} />
       {caption ? <div className="photo-shade" /> : null}</>}>
       {caption ? (
@@ -763,7 +763,7 @@ function Shot({ s, grid }: Props): JSX.Element {
   // Рамка идёт первой и в разметке, и во времени: проверка порядка требует,
   // чтобы моменты не убывали по ходу разметки.
   return (
-    <Stage s={s} cls={`k-shot${copy ? " with-copy" : ""}`} move="drift">
+    <Stage s={s} cls={`k-shot${copy ? " with-copy" : ""}`}>
       <Reveal at={moment(s, 0, "0.05s")} enter="tilt" className="shot-dev">
         <div className="shot-float" dangerouslySetInnerHTML={{ __html: deviceMarkup(layout, { inner }) }} />
       </Reveal>
@@ -782,7 +782,7 @@ function Shot({ s, grid }: Props): JSX.Element {
 // а призыв — короткая строка у его нижнего края, без орбит и пустого фона.
 function Outro({ s }: Props): JSX.Element {
   return (
-    <Stage s={s} cls={s.image ? "k-outro over" : "k-outro"} move="push" back={s.image ? <>
+    <Stage s={s} cls={s.image ? "k-outro over" : "k-outro"} back={s.image ? <>
       <div className="hero-img" data-kb="0.5 0.5 1.06 1" style={{ backgroundImage: `url(${s.image.src})` }} />
       <div className="outro-shade" /></> : null}>
       {s.image ? null : <div className="outro-orbit" aria-hidden="true"><span /><span /></div>}
@@ -818,7 +818,7 @@ function Marquee({ s }: Props): JSX.Element {
   const half = Math.ceil(items.length / rows);
   const lines = rows === 2 ? [items.slice(0, half), items.slice(half)] : [items];
   return (
-    <Stage s={s} cls="k-mq" move="still">
+    <Stage s={s} cls="k-mq">
       <KHead s={s} />
       <Reveal at={item(s, 0, 1)} enter="fade" className="mq">
         {lines.map((line, r) => (
@@ -840,7 +840,7 @@ function Marquee({ s }: Props): JSX.Element {
 function Stack({ s }: Props): JSX.Element {
   const items = s.items ?? [];
   return (
-    <Stage s={s} cls="k-stk" move="drift">
+    <Stage s={s} cls="k-stk">
       <KHead s={s} />
       <Reveal at={item(s, 0, items.length)} enter="rise" className="stk">
         {items.map((it, i) => (
@@ -863,7 +863,7 @@ function Orbit({ s }: Props): JSX.Element {
   const items = s.items ?? [];
   const inner = items.length > 6 ? Math.ceil(items.length / 2) : items.length;
   return (
-    <Stage s={s} cls="k-orb" move="still">
+    <Stage s={s} cls="k-orb">
       <div className="orb">
         <span className="orb-ring orb-r1" /><span className={items.length > inner ? "orb-ring orb-r2" : "orb-ring orb-r2 off"} />
         <div className="orb-core">
@@ -890,7 +890,7 @@ function Orbit({ s }: Props): JSX.Element {
 function Ring({ s }: Props): JSX.Element {
   const items = s.items ?? [];
   return (
-    <Stage s={s} cls="k-ring" move="still">
+    <Stage s={s} cls="k-ring">
       <KHead s={s} />
       <Reveal at={item(s, 0, items.length)} enter="fade" className="ring3">
         <div className="ring3-rot" data-n={items.length}>
@@ -914,7 +914,7 @@ function Ring({ s }: Props): JSX.Element {
 function Globe({ s }: Props): JSX.Element {
   const items = s.items ?? [];
   return (
-    <Stage s={s} cls="k-globe" move="still">
+    <Stage s={s} cls="k-globe">
       <KHead s={s} />
       <div className="globe">
         <canvas className="globe-cv" data-map={s.map ?? "globe"} data-cities={JSON.stringify(items.map((it) => (it.text ?? "0 0").split(/\s+/).map(Number)))} />
@@ -932,7 +932,7 @@ function Globe({ s }: Props): JSX.Element {
 function Wall({ s }: Props): JSX.Element {
   const imgs = s.images ?? [];
   return (
-    <Stage s={s} cls="k-wall" move="still" back={
+    <Stage s={s} cls="k-wall" back={
       <div className="wall" aria-hidden="true">
         <div className="wall-plane">
           {[0, 1, 2, 3].map((c) => (
@@ -958,7 +958,7 @@ function Wall({ s }: Props): JSX.Element {
 function Cloud({ s }: Props): JSX.Element {
   const items = s.items ?? [];
   return (
-    <Stage s={s} cls="k-cloud" move="still">
+    <Stage s={s} cls="k-cloud">
       <KHead s={s} />
       <div className="cloud" data-n={items.length}>
         {items.map((it, i) => (
@@ -982,7 +982,7 @@ const outKind = (line: string): string => (/^[✔✓]/u.test(line) ? "term-out o
 function Terminal({ s }: Props): JSX.Element {
   const items = s.items ?? [];
   return (
-    <Stage s={s} cls="k-term" move="drift">
+    <Stage s={s} cls="k-term">
       <KHead s={s} />
       <Reveal at="0.1s" enter="tilt" className="code-win term-win">
         <div className="code-bar"><i /><i /><i /><span>{s.name ?? "shell"}</span></div>
@@ -1021,7 +1021,7 @@ const USER = /^(you|user|me|human|я|вы|ты|пользователь|клие
 function Chat({ s, w }: Props): JSX.Element {
   const items = s.items ?? [];
   return (
-    <Stage s={s} cls="k-chat" move="drift">
+    <Stage s={s} cls="k-chat">
       <KHead s={s} />
       <div className="chat">
         <div className="chat-feed">
@@ -1109,7 +1109,7 @@ function TitleCard({ s }: Props): JSX.Element {
 function Layers({ s }: Props): JSX.Element {
   const img = s.image!;
   return (
-    <Stage s={s} cls="k-lay" move="still">
+    <Stage s={s} cls="k-lay">
       <KHead s={s} />
       <Reveal at={moment(s, 0, "0.1s")} enter="zoom" className="lay">
         <div className="lay-frame" style={{ aspectRatio: `${img.width} / ${img.height}` }} data-at={moment(s, 1, "0.6s")}>
@@ -1136,7 +1136,7 @@ function Bento({ s }: Props): JSX.Element {
   // вдвое, пока сетка в четыре колонки не закроется без дыр.
   const wide = (4 - ((items.length + 3) % 4)) % 4;
   return (
-    <Stage s={s} cls="k-bento" move="drift">
+    <Stage s={s} cls="k-bento">
       <KHead s={s} />
       <div className="bento" data-n={items.length}>
         {items.map((it, i) => (

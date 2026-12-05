@@ -24,6 +24,10 @@ test("new writes a film checklist with every film-craft rule and every technique
   for (const step of ["Brief", "Evidence", "Story", "Material", "Scenario", "Draft", "Final", "Handoff"]) assert.match(list, new RegExp(`## \\d\\. ${step}`));
   // Коротко: не больше десяти квадратиков — приёмы и правила списком, не квадратиками.
   assert.ok((list.match(/^- \[ \]/gm) ?? []).length <= 10, "the checklist stays short");
+  const deliveryNote = list.slice(list.indexOf("## 8. Handoff"), list.indexOf("## Techniques"));
+  assert.match(deliveryNote, /after all checks pass/i);
+  assert.doesNotMatch(deliveryNote, /^- \[ \]/m, "dispatch is not a prerequisite for preflight");
+  assert.match(list, /approved parent plan for delegated work/);
   const techniques = list.slice(list.indexOf("## Techniques"), list.indexOf("## Film-craft rules"));
   assert.ok((techniques.match(/^- .+ — .+$/gm) ?? []).length >= 20, "the menu names every technique");
   const genres = spawnSync("node", [ENTRY, "new"], { encoding: "utf8" }).stderr;

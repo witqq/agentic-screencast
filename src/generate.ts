@@ -14,6 +14,7 @@ import { msg } from "./msg.js";
 import { layerSafe } from "./part-label.js";
 
 export interface Generated {
+  sourceFiles: string[];
   src: Source;
   /** файл данных сборки рядом с источником */
   pitchFile: string;
@@ -41,6 +42,7 @@ export function generate(src: Source, opts: { recording?: boolean; onlyScene?: s
   const slidesDir = resolve(dir, generated);
   const declared = src.providers ?? {};
   const pages: Record<string, string> = {};
+  const sourceFiles = new Set<string>();
   const skipped: UnavailableMaterial[] = [];
   const ready: Source["scenes"] = [];
   // Поля слайда — от зоны слоя: у края зоны может стоять название части, и низ слайда уходит над ним.
@@ -70,7 +72,7 @@ export function generate(src: Source, opts: { recording?: boolean; onlyScene?: s
     }
     try {
       pages[scene.id] = provider.page(scene, slidesDir,
-        { frame: src.frame, encode: src.encode,
+        { recordInputs: files => files.forEach(file => sourceFiles.add(file)), frame: src.frame, encode: src.encode,
           theme: scene.fields.theme ? sceneTheme(scene.fields.theme, src.theme) : src.theme,
           pronounce: src.pronounce, lang: src.lang, dir: src.dir, ...(zone ? { safe: zone } : {}),
           ...(src.captions?.everywhere ? { captionsOnSlides: true } : {}),
@@ -89,7 +91,7 @@ export function generate(src: Source, opts: { recording?: boolean; onlyScene?: s
   const pitchFile = resolve(dir, `.generated-pitch${tag ? `-${tag}` : ""}.json`);
   const pitch = toPitch(prepared, generated);
   writeFileSync(pitchFile, JSON.stringify(pitch));
-  return { src: opts.recording ? prepared : src, pitchFile, slidesDir, pages, skipped };
+  return { sourceFiles: [...sourceFiles], src: opts.recording ? prepared : src, pitchFile, slidesDir, pages, skipped };
 }
 
 /** То же от пути к сценарию. */

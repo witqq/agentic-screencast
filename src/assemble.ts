@@ -8,7 +8,7 @@
 // переходов кэшируются по содержимому, поэтому правка одной сцены
 // пересобирает только её и два соседних перехода.
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -17,6 +17,7 @@ import { msg } from "./msg.js";
 
 const require = createRequire(import.meta.url);
 const FFMPEG = require("ffmpeg-static") as string;
+const FFPROBE = require("@ffprobe-installer/ffprobe").path as string;
 
 const md5 = (b: Buffer | string): string => createHash("md5").update(b).digest("hex");
 
@@ -128,7 +129,16 @@ export async function assembleVideo(opts: {
     }
     const from = trimIn, to = s.frames - trimOut;
     if (to - from < 1) throw new Error(msg("assemble.shortScene", { id: s.id, frames: s.frames, in: kIn, out: kOut }));
-    if (!from && to === s.frames) { parts.push(s.seg); continue; }
+    // MP4 segments carry their sample count in the index. Read it without decoding
+    // the scene; legacy segments may contain an extra rounded frame.
+    const measured = execFileSync(FFPROBE, ["-v", "error", "-select_streams", "v:0",
+      "-show_entries", "stream=nb_frames", "-of", "default=nw=1:nk=1", s.seg], { encoding: "utf8" }).trim();
+    const actual = /^\d+$/.test(measured) ? Number(measured) : Number(execFileSync(FFPROBE,
+      ["-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets",
+        "-of", "default=nw=1:nk=1", s.seg], { encoding: "utf8" }).trim());
+    if (!Number.isInteger(actual) || actual < s.frames)
+      throw new Error(`Scene "${s.id}" requires ${s.frames} frames but its segment contains ${actual}.`);
+    if (!from && to === actual) { parts.push(s.seg); continue; }
     const key = md5(JSON.stringify({ seg: segHash[i], from, to, enc }));
     const part = resolve(cache, `part-${key}.mp4`);
     if (!existsSync(part)) {
@@ -137,9 +147,20 @@ export async function assembleVideo(opts: {
     }
     parts.push(part);
   }
-  const list = resolve(cache, "parts.txt");
+  const list = resolve(cache, `parts-${process.pid}.txt`);
   writeFileSync(list, parts.map((p) => `file '${p}'`).join("\n"));
-  execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list,
-    "-c", "copy", "-an", opts.out]);
+  try {
+    execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list,
+      "-c", "copy", "-an", opts.out]);
+  } finally { rmSync(list, { force: true }); }
   return { transitions: done };
+}
+
+/** Copy every planned video packet; AAC padding must not terminate B-frame delivery. */
+export function muxVideo(video: string, audio: string, out: string, bitrate: string): string {
+  const result = spawnSync(FFMPEG, ["-nostdin", "-y", "-i", video, "-i", audio,
+    "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", bitrate,
+    "-movflags", "+faststart", out], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (result.error || result.status !== 0) throw result.error ?? new Error(result.stderr.trim());
+  return result.stderr;
 }

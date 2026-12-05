@@ -8,10 +8,12 @@
 //   render.js --scene scene.json --frames-only --hash   (хеши кадров)
 //   render.js --scene scene.json --frames-only --at 1.2 (одиночный кадр)
 import { chromium } from "playwright";
+import { observePage } from "./frame-observation.js";
+import { recordRenderInputs, type RenderInput } from "./render-inputs.js";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -98,6 +100,8 @@ export interface RenderOpts {
   unsafe?: { times: number[]; safe: { top: number; bottom: number; left: number; right: number } };
   /** момент, в который снять видимый текст кадра (страница и слой) */
   readText?: number;
+  /** Requested source observations, indexed by segment frame and spoken beat. */
+  observe?: Array<{ frame: number; beat: number }>;
   /** Селектор, который на кадрах не рисуется: так переход общим элементом получает фон без предмета. */
   hide?: string;
   /** Видимый экземпляр общего элемента перехода, если селектор встречается в скрытых видах страницы. */
@@ -105,6 +109,12 @@ export interface RenderOpts {
 }
 
 /** Кадр: номер, картинка и её контрольная сумма. */
+export type FrameObservation = Awaited<ReturnType<typeof observePage>> & {
+  holdMoved?: boolean;
+  focusProbe?: { x: number; y: number; width: number; height: number; on: string; off: string };
+  frame: number; beat: number; capture: { width: number; height: number }; md5: string;
+};
+
 export interface Shot {
   f: number;
   buf: Buffer;
@@ -117,6 +127,8 @@ export interface Shot {
 export interface RenderScene {
   page: string;
   duration: number;
+  /** Integer frame budget assigned by the builder; do not round its seconds again. */
+  __frames?: number;
   offline?: boolean;
   __src?: string;
   __overlayOnly?: boolean;
@@ -132,9 +144,9 @@ export const DEFAULTS: RenderOpts = { fps: 25, width: 1920, height: 1080, scale:
 export async function renderScene(
   scene: RenderScene,
   opts: Partial<RenderOpts> = {},
-): Promise<{ frames: number; shots: Shot[]; opts: RenderOpts; rects: Array<{ left: number; top: number; width: number; height: number }>; floor: number; renderer?: string; overflow?: number; legible?: Array<{ t: number; target: string; px: number | null }>; cuts?: Array<{ t: number; target: string; text: string[] }>; unseen?: Array<{ t: number; target: string }>; small?: Array<{ text: string; px: number }>; captionLines?: { lines: number; text: string }; outside?: Array<{ t: number; text: string; side: string }>; text?: string }> {
+): Promise<{ frames: number; shots: Shot[]; observations: FrameObservation[]; renderInputs: RenderInput[]; opts: RenderOpts; rects: Array<{ left: number; top: number; width: number; height: number }>; floor: number; renderer?: string; overflow?: number; legible?: Array<{ t: number; target: string; px: number | null }>; cuts?: Array<{ t: number; target: string; text: string[] }>; unseen?: Array<{ t: number; target: string }>; small?: Array<{ text: string; px: number }>; captionLines?: { lines: number; text: string }; outside?: Array<{ t: number; text: string; side: string }>; text?: string }> {
   const o = { ...DEFAULTS, ...opts };
-  const frames = Math.ceil(scene.duration * o.fps);
+  const frames = scene.__frames ?? Math.ceil(scene.duration * o.fps);
   const browser = await chromium.launch();
   // Браузер закрывается и при ошибке кадра или пробы: иначе процесс ждал бы его вечно.
   try {
@@ -150,6 +162,7 @@ export async function renderScene(
     // а кадр при этом получается — просто без зума и подсветки.
     await ctx.addInitScript({ content: STAGE });
     const page = await ctx.newPage();
+    const renderInputs = recordRenderInputs(page, scene.__src ?? HERE);
     // Снимок интерфейса самодостаточен: сеть в прогоне запрещена, чтобы
     // «работает» не означало «дотянулось до живого сервера».
     if (scene.offline) {
@@ -205,10 +218,26 @@ export async function renderScene(
       : `${o.hide}{visibility:hidden!important}` });
 
     const shots: Shot[] = [];
+    const observations: FrameObservation[] = [];
+    const holdOrigins = new Map<number, number[]>();
+    const movingHolds = new Set<number>();
+    const beatsByFrame = new Map<number, number[]>();
+    for (const { frame, beat } of o.observe ?? []) {
+      const existing = beatsByFrame.get(frame);
+      if (existing) existing.push(beat); else beatsByFrame.set(frame, [beat]);
+    }
     const list = o.at !== undefined ? [Math.round(o.at * o.fps)] : [...Array(frames).keys()];
     for (const f of list) {
       const t = f / o.fps;
-      await page.evaluate((tt) => window.__clock.seek(tt), o.freeze ?? t);
+      const held = await page.evaluate(({tt, watch}) => {
+        window.__clock.seek(tt);
+        if (!watch) return null;
+        const el = document.querySelector("[data-sc-beat-focus]");
+        if (!el) return null;
+        const range = CSS.highlights.get("sc-beat-focus")?.values().next().value as Range | undefined;
+        const r = (range ?? el).getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height];
+      }, {tt:o.freeze ?? t, watch:Array.isArray(scene.beatFocus) && scene.beatFocus.some(cue => cue?.hold)});
       // Кадры вложенных фреймов: у каждого свои часы.
       for (const fr of page.frames()) {
         if (fr === page.mainFrame()) continue;
@@ -222,8 +251,37 @@ export async function renderScene(
         const x = Math.max(0, Math.min(o.width - o.crop.width, mid - o.crop.width / 2));
         clip = { x: Math.round(x * o.scale) / o.scale, y: 0, width: o.crop.width, height: o.height };
       }
+      if (Array.isArray(scene.beatFocus) && Array.isArray(scene.starts)) {
+        const beat = scene.starts.findLastIndex((start: number) => t >= start);
+        if (scene.beatFocus[beat]?.hold && t < Number(scene.spoken)) {
+          if (held && clip) { held[0]! -= clip.x; held[1]! -= clip.y; }
+          const origin = holdOrigins.get(beat);
+          if (!held || (origin && held.some((value, i) => Math.abs(value - origin[i]!) > 0.5))) movingHolds.add(beat);
+          else if (!origin) holdOrigins.set(beat, held);
+        }
+      }
+      const sampledBeats = beatsByFrame.get(f);
+      const dom = sampledBeats ? await page.evaluate(observePage, clip) : undefined;
       let buf = await page.screenshot({ animations: "allow", ...(clip ? { clip } : {}),
         ...(scene.__overlayOnly ? { omitBackground: true } : {}) });
+      let focusProbe: FrameObservation["focusProbe"];
+      if (dom?.focus?.visible) {
+        const focus = dom.focus;
+        const x = Math.max(clip?.x ?? 0, Math.floor(focus.x) - 3);
+        const y = Math.max(0, Math.floor(focus.y) - 3);
+        const width = Math.min(clip ? clip.x + clip.width : o.width, Math.ceil(focus.x + focus.width) + 3) - x;
+        const height = Math.min(o.height, Math.ceil(focus.y + focus.height) + 3) - y;
+        if (width > 0 && height > 0 && focus.x >= x && focus.x + focus.width <= x + width) {
+          const region = { x, y, width, height };
+          const signature = (png: Buffer) => execFileSync(FFMPEG, ["-v","error","-i","pipe:0","-vf","scale=32:16:flags=area","-f","rawvideo","-pix_fmt","rgb24","pipe:1"], { input: png }).toString("base64");
+          const on = signature(await page.screenshot({clip: region}));
+          const hide = await page.addStyleTag({content: "[data-sc-beat-focus=object]{outline-color:transparent!important}::highlight(sc-beat-focus){color:inherit!important;background-color:transparent!important}"});
+          try {
+            const off = signature(await page.screenshot({clip: region}));
+            focusProbe = { x: (x - (clip?.x ?? 0)) * o.scale, y: y * o.scale, width: width * o.scale, height: height * o.scale, on, off };
+          } finally { await hide.evaluate(el => el.parentNode?.removeChild(el)); }
+        }
+      }
       const mb = o.motionBlur;
       if (mb && mb.samples > 1 && o.freeze === undefined && !scene.__overlayOnly
         && await page.evaluate((tt) => window.__stage.moving(tt), t)) {
@@ -234,8 +292,14 @@ export async function renderScene(
         }
         buf = await averageFrames(subs);
       }
-      shots.push({ f, buf, md5: createHash("md5").update(buf).digest("hex"), ...(clip ? { x: clip.x } : {}) });
+      const md5 = createHash("md5").update(buf).digest("hex");
+      shots.push({ f, buf, md5, ...(clip ? { x: clip.x } : {}) });
+      if (sampledBeats && dom) {
+        const capture = { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+        for (const beat of sampledBeats) observations.push({ ...dom, ...(focusProbe ? { focusProbe } : {}), beat, frame: f, md5, capture });
+      }
     }
+    for (const sample of observations) if (movingHolds.has(sample.beat)) sample.holdMoved = true;
     const rects: Array<{ left: number; top: number; width: number; height: number }> = [];
     for (const probe of o.probes ?? []) {
       await page.evaluate((tt) => window.__clock.seek(tt), probe.t);
@@ -295,7 +359,7 @@ export async function renderScene(
     const overflow = scene.__overlayOnly ? undefined
       : await page.evaluate(() => Number(document.body?.dataset.overflow) || undefined).catch(() => undefined);
     const captionLines = await page.evaluate(() => window.__stage.captionLines()).catch(() => ({ lines: 0, text: "" }));
-    return { frames, shots, opts: o, rects, floor, ...(text !== undefined ? { text } : {}), ...(captionLines.lines ? { captionLines } : {}), ...(outside.length ? { outside } : {}), ...(legible.length ? { legible } : {}), ...(cuts.length ? { cuts } : {}), ...(unseen.length ? { unseen } : {}), ...(small.length ? { small } : {}), ...(renderer ? { renderer } : {}), ...(overflow ? { overflow } : {}) };
+    return { frames, shots, observations, renderInputs: await renderInputs(), opts: o, rects, floor, ...(text !== undefined ? { text } : {}), ...(captionLines.lines ? { captionLines } : {}), ...(outside.length ? { outside } : {}), ...(legible.length ? { legible } : {}), ...(cuts.length ? { cuts } : {}), ...(unseen.length ? { unseen } : {}), ...(small.length ? { small } : {}), ...(renderer ? { renderer } : {}), ...(overflow ? { overflow } : {}) };
   } catch (e) {
     throw stageError(e);
   } finally {

@@ -5,7 +5,8 @@ import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { REPORT_COMPOSITION_BRIDGE } from "../../report-composition.js";
+import { reviewCompositions } from "../../provider/report.js";
+import { resolveSpeechAnchor, REPORT_COMPOSITION_BRIDGE } from "../../report-composition.js";
 const HERE=dirname(fileURLToPath(import.meta.url));
 test("report cues bind to measured speech, remount cleanly, reject absent beats and leave ordinary pages alone",async()=>{
  const browser=await chromium.launch();
@@ -22,9 +23,20 @@ test("report cues bind to measured speech, remount cleanly, reject absent beats 
    host.__stage.mount({duration:20,spoken:18,starts:[0,7,13],beats:3});
    host.__stage.mount({duration:16,spoken:14,starts:[0,4,9],beats:3});
    let error='';try{host.__stage.mount({duration:4,starts:[0],beats:1});}catch(e){error=String(e);}
-   return {times,error};
+   document.body.innerHTML='<div data-scene-target="sender">send(id)</div><div data-scene-target="receiver">receive(id)</div>';
+   const stage = host.__stage as {mount(s:unknown):void;renderAt(t:number):void};
+   delete host.__reportComposition;
+   stage.mount({duration:3,starts:[0,1,2],spoken:2.8,beats:3,beatMoments:["call","receive",null],beatFocus:[
+    {target:"sender",expression:"send(id)"},{target:"receiver",expression:"receive(id)"},null]});
+   const states=[0.5,1.5,2.4,0.5].map(t=>{
+    stage.renderAt(t);
+    return [document.documentElement.dataset.scMoment ?? null,document.querySelector<HTMLElement>("[data-sc-beat-focus]")?.dataset.sceneTarget ?? null,
+      CSS.highlights.get("sc-beat-focus")?.values().next().value?.toString() ?? null];
+   });
+   return {times,error,states};
   });
   assert.deepEqual(result.times,[[7,18,7.2],[4,14,4.2]]);
+  assert.deepEqual(result.states,[["call","sender","send(id)"],["receive","receiver","receive(id)"],[null,null,null],["call","sender","send(id)"]]);
   assert.match(result.error,/speech beat this scene does not have/u);
  } finally {await browser.close();}
 });
@@ -68,8 +80,15 @@ ${id} original
 :::
 ::cue{at="${beat}" action="replace" target="value" value="${id} changed"}
 ::::`;
- writeFileSync(input, `---\ntitle: Selected stage\nlayout: dashboard\ntheme: midnight\nscheme: dark\nmotion: expressive\ntopbar: false\n---\n${section("neighbor", "b6")}\n${section("selected", "b2")}\n${section("after", "b5")}`);
+ writeFileSync(input, `---\ntitle: Selected stage\nlayout: dashboard\ntheme: midnight\nscheme: dark\nmotion: expressive\ntopbar: false\n---\n${section("neighbor", "b6")}\n${section("selected", "b2@handoff")}\n${section("after", "b5")}`);
  await buildReport({ input, output });
+ for (const target of ['[data-composition-id="selected"]','[data-composition-id=selected]','[data-composition-id=selected] [data-composition-content]']) {
+  const overview=await reviewCompositions(dir,{report:"report.md",target});
+  assert.deepEqual(overview.map(c=>c.id),["selected"]);
+  assert.deepEqual(overview[0]!.cues.map(c=>c.at),["b2@handoff"]);
+ }
+ assert.throws(()=>resolveSpeechAnchor("b2.end@typo",[null,"handoff"],2),/Missing or ambiguous/);
+
  const browser = await chromium.launch();
  try {
   for (const viewport of [{width:1280,height:720},{width:720,height:1280}]) {
@@ -82,7 +101,7 @@ ${id} original
    const seen = await page.evaluate(() => {
     const host = window as unknown as {__stage:{mount(s:unknown):void;renderAt(t:number):void};__clock:{seek(t:number):void};__reportComposition:{anchors(id?:string):string[]}};
     const selected = '[data-composition-id="selected"]';
-    host.__stage.mount({target:selected,duration:12,starts:[0,7],spoken:11,beats:2,effects:{zoom:{scale:1},spot:{from:999,to:999}}});
+    host.__stage.mount({target:selected,duration:12,starts:[0,2,7],beatMoments:["origin",null,"handoff"],spoken:11,beats:3,effects:{zoom:{scale:1},spot:{from:999,to:999}}});
     const frame = (t:number) => { host.__clock.seek(t); host.__stage.renderAt(t); return document.querySelector(`${selected} [data-composition-content]`)?.textContent?.trim(); };
     const before = frame(6), after = frame(8), back = frame(6);
     const rect = document.querySelector(selected)!.getBoundingClientRect();
@@ -91,7 +110,7 @@ ${id} original
     return {before,after,back,anchors:host.__reportComposition.anchors("selected"),all:host.__reportComposition.anchors(),rect:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom},siblingsHit};
    });
    assert.deepEqual([seen.before,seen.after,seen.back], ["selected original","selected changed","selected original"]);
-   assert.deepEqual(seen.anchors,["b2"]);
+   assert.deepEqual(seen.anchors,["b2@handoff"]);
    assert.ok(seen.all.includes("b6"));
    assert.ok(seen.rect.left>=0 && seen.rect.top>=0 && seen.rect.right<=viewport.width && seen.rect.bottom<=viewport.height*.9,JSON.stringify(seen.rect));
    assert.equal(seen.siblingsHit,false,"clipped siblings cannot occupy the filmed margin");

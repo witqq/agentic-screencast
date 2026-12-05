@@ -130,7 +130,7 @@ export function sceneSchema(declared: Record<string, string> = {}): JsonSchema {
       beats: {
         type: "array",
         description:
-          "the beats of narration in order: a paragraph of prose is one beat. Each has its own " +
+          "the beats of narration in order: a paragraph forms one beat unless split by @moment name. Each has its own " +
           "take, length and cache key; the scene lasts their sum plus its tail. An empty list is " +
           "allowed only for kinds whose provider declares silentOk. A line starting with ~ in a " +
           "paragraph gives the spoken variant of the beat.",
@@ -138,6 +138,10 @@ export function sceneSchema(declared: Record<string, string> = {}): JsonSchema {
           type: "object",
           properties: {
             text: { type: "string", description: "original display/caption text; pronunciation rules may prepare a different synthesis string" },
+            moment: {type:"string",pattern:"^[a-z][a-z0-9-]*$",description:"Scene-local @moment name. Starts a measured narration span, including within a paragraph."},
+            focus: { type:"object", additionalProperties:false, required:["target","hold"],
+              description:"Same paragraph: @focus target [:: exact expression] or @hold target [:: exact expression]. Report and HTML expose data-scene-target.",
+              properties:{target:{type:"string", minLength:1},expression:{type:"string", minLength:1},hold:{type:"boolean"}} },
             speech: { type: "string", description: "complete explicit spoken variant (~ lines); bypasses pronounce and voice.rules for this beat" },
           },
           required: ["text"],

@@ -1,6 +1,10 @@
 # Teach an architecture through a concrete execution
 
-An architecture film succeeds when its viewer can explain the components' responsibilities, trace a concrete operation through the real functions and locate the place to change. A clean export, a diagram with arrows or highlighted words proves none of those. Timing/count observations marked `advisory: true` remain visible without blocking lint/handover. Use the existing draft viewing to judge understanding; do not add a separate review process or an effect quota.
+An architecture film succeeds when its viewer can explain the components' responsibilities, trace a concrete operation through the real functions and locate the place to change. A clean export, a diagram with arrows or highlighted words proves none of those. Timing/count observations marked `advisory: true` remain visible without blocking lint/handover. For an instrumented code tour, use the actual sources, the beat observations and the independent engineering explanation. Declare required visual evidence in the narration paragraph. The renderer measures focus in the delivered composite. A failed or unsupported claim stays open until the source or tool supplies evidence.
+
+For a PR, first group the decisions in the complete base-to-head change. Give each different mechanism an input that actually exercises it. At a class's first call, say what it owns, who invokes it and when, what it passes to the next participant, and which result the user can see. For an interface, introduce the consumer and the implementation chosen in this path. End a chapter at an observable result; begin its dependent chapter with that result as input. For unrelated decisions, start the next chapter with its own question. Explain a design choice through its constraint and observable consequence, and say when intent cannot be recovered from the source.
+
+Questions about which code can reach a call or which callers depend on a change were documented by LaToza and Myers. Architectural decision records capture the context, decision and consequences. Experiments on multimedia explanations studied spatial and temporal proximity of words and pictures. The recommendation here is to place the expression and its explanation in the same beat and let readers predict contrasting outcomes before revealing them. [Program comprehension study](https://memphis-cs.github.io/comp-7085-8085-2012-fall/papers/LaToza2010ICSE.pdf), [arc42 architectural decisions](https://docs.arc42.org/section-9/), [Mayer and Moreno](https://doi.org/10.1023/A:1013184611077).
 
 ## Give the explanation something to do
 
@@ -10,6 +14,30 @@ Carry the example through real file and function names. Show the pertinent argum
 
 Use a diagram when topology, branching, containment, responsibility or causality matters. A list of independent components is better served by a list or table. A general box named “Model” under five paragraphs does not teach its storage, reads, mutation and event API. Give those paragraphs their corresponding changing representation, actual operation and result.
 
+## Choose a view the reader can use
+
+Start with the user's action and its visible outcome. Write for an engineer following the implementation. At the call that depends on existing architecture, briefly explain the unfamiliar responsibility or contract that makes the call intelligible. For instance, identify who owns the value or which implementation answers this request, then return to the concrete argument and result. Use the audience's stated knowledge to set the depth.
+
+| Reader's question | View and reading direction |
+| --- | --- |
+| Who owns the state? | Group the stored value with its owner; keep callers outside the boundary. |
+| Who calls whom and gets the result? | Follow a sequence down the page with stable participant columns and distinctly labelled calls and returns. |
+| Why does this input take a different path? | Place the tested predicate at the fork, label each exit with a concrete input, and carry both paths to their outcomes. |
+| How can one object change over time? | Draw its states with event-labelled transitions. |
+| Which fields change shape? | Align the input and output values, preserving field names and showing the changed values side by side. |
+
+For example, a cache hit and miss may involve the same three participants. An ownership map alone hides why the database runs only on a miss. Keep the map as a locator, then show two reads with the same key and different cache contents. Label the call with the key, the return with its value, and put the actual conditional beside that fork. Include only operations the source confirms.
+
+Align peers, group by responsibility, reserve one accent for the active path, and place each label on its own connection. Keep an object's name and position recognizable across views. When edges cross labels or multiple directions compete, split the question into two views sharing an anchor. Read every visible link at the intended size as a sentence with a sender, operation or value, and recipient. At each code excerpt locate the file and symbol, identify the caller on the map, follow the concrete input to the next owner, and show where the user sees the result.
+
+For film, establish the participants before the first transfer. Keep the receiving object, arrowhead and code locator visible through the settled reading beat. Pause the actual frame at delivery, mute it, trace the value, then play the cut into the next call. If the viewer has to reconstruct a clipped label or guess which of two lines moved, reframe or split that shot.
+
+The installed Report skill's **Match the question to the representation** table (in `skills/agentic-report/references/architecture-films.md` within the Report package) is the common authoring guide for pages and films. In a film, establish the predicate and both outcomes before tracing one branch; for a lifecycle, hold the object identity and change the state when the event is spoken. Use lifelines for ordered calls, a grouped map for owners, aligned values for transformations, and a table for dense pairwise lookup. Use a `report` scene with the same Markdown; bind a named composition when its changes follow narration beats. Check the installed compiler's schema before choosing a new kind.
+
+These distinctions draw on [C4 component diagrams](https://c4model.com/diagrams/component), [C4 dynamic diagrams](https://c4model.com/diagrams/dynamic), [sequence notation](https://mermaid.js.org/syntax/sequenceDiagram.html), [state notation](https://mermaid.js.org/syntax/stateDiagram.html), and the [controlled node-link/matrix comparison](https://mohammad.ghoniem.info/research/ivs-usability-2005.pdf). The study informs the choice between following a path and looking up adjacency; the proposed film staging is an authoring recommendation.
+
+The [decision and lifecycle film examples](../example/technical-views/README.md) use the same two sources as the standalone reports.
+
 ## Make the scene develop with the speech
 
 At the spoken action, change the displayed fields, deliver the payload, reveal the branch or show the actual output. Focus the responsible code lines at the same paragraph anchor, then move the emphasis as the subject changes. A precise line focus or mark can be stronger than a stage camera orbit; use a camera or loupe when it makes the selected material readable. Combine them when they tell one event: value movement, receiving owner, corresponding call and dependent result.
@@ -17,6 +45,19 @@ At the spoken action, change the displayed fields, deliver the payload, reveal t
 Keep a recognizable identity across changes. One scene may hold the topology while a detail changes; another may expand the code to full width, follow a value along a pipeline or compare stored and returned forms. A right-hand detail pane is one arrangement, not the required layout of an architecture film. Change the staging when the viewer's question changes, while preserving names and meaningful visual landmarks.
 
 Start engineering/code films with `midnight` and an explicit dark scheme unless the product, brand or requested look calls for another choice. Apply the same palette to the Report material and the Screencast layer. Keep syntax and labels readable in the settled shot; do not dim the operation the viewer must read. A real light UI keeps its truthful captured appearance inside the surrounding dark film.
+
+## Make technical narration listenable
+
+A readable method on screen does not establish that its narration is understandable.
+For Russian synthesis, prepare every English class, method and other technical name
+in Cyrillic phonetic spelling, keeping the exact identifier in the displayed code and
+captions. Use the dictionary or complete spoken variant described in
+[pronunciation](pronunciation.md) before paid synthesis.
+
+Negative example: the picture clearly shows `CanvasStage` calling `getSlideRenderId`,
+but both identifiers reach Russian synthesis unchanged. Correct code, readable frames
+and synchronized anchors can coexist with distracting or ambiguous pronunciation.
+Keep those identifiers on screen and supply their spoken forms separately. Validate prepared text, audio identity and duration in the JSON report. Sound quality outside the measured contract remains a human judgment.
 
 ## Use the expressive vocabulary deliberately
 

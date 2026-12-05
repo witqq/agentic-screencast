@@ -8,7 +8,7 @@ original names in visible code and captions. The two stages in one source use di
 Copy this directory into a consumer workspace with Screencast installed. Use Node 24.18 or newer and install Report:
 
 ```sh
-npm install --save-dev agentic-report@0.21.0
+npm install --save-dev agentic-report@0.22.0
 node prepare.mjs
 agentic-screencast script story.md --speech --json
 agentic-screencast frames story.md --scene address --at b2+1 --out address.png

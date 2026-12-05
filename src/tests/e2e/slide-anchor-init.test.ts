@@ -22,16 +22,18 @@ test('slide effects wait for measured anchors before calculating chain geometry'
   const result=await page.evaluate(()=>{
    const host=window as unknown as {__stage:{mount(s:unknown):void};__clock:{seek(t:number):void}};
    host.__stage.mount({duration:7,starts:[0,3,5],beats:3,effects:{zoom:{scale:1},spot:{from:9999},caption:{from:9999}}});
-   host.__clock.seek(6.2);
-   const beam=document.querySelector<HTMLElement>('.beam')!;
-   const visible=getComputedStyle(beam).opacity;
-   const transform=beam.style.transform;
-   host.__clock.seek(0);
-   return {visible,transform,restored:getComputedStyle(beam).opacity};
+   const sample=(t:number)=>{
+    host.__clock.seek(t);
+    return [...document.querySelectorAll('h1,.node')].map(el=>{
+     const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height];
+    });
+   };
+   return {first:sample(6.3),later:sample(6.8),back:sample(6.3),beam:!!document.querySelector('.beam')};
   });
-  assert.ok(Number(result.visible)>0);
-  assert.match(result.transform,/translate\(/u);
-  assert.ok(!result.transform.includes('NaN'));
-  assert.equal(result.restored,'0');assert.deepEqual(errors,[]);
+  assert.equal(result.first.length,4);
+  assert.deepEqual(result.later,result.first);
+  assert.deepEqual(result.back,result.first);
+  assert.equal(result.beam,false);
+  assert.deepEqual(errors,[]);
  } finally {await browser.close();}
 });

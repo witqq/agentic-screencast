@@ -9,6 +9,8 @@ const FFPROBE = (createRequire(import.meta.url)("@ffprobe-installer/ffprobe") as
 export interface AuditChapter { name: string; start: number; end: number }
 export interface AuditStream {
   codec: string;
+  width?: number;
+  height?: number;
   duration?: number;
   /** Frames decoded by ffprobe from the finished video stream. */
   frames?: number;
@@ -29,6 +31,7 @@ export interface FilmAudit {
 }
 
 interface ProbeStream {
+  width?: number; height?: number;
   codec_type?: string; codec_name?: string; duration?: string; duration_ts?: string;
   time_base?: string; nb_read_frames?: string; nb_read_packets?: string; avg_frame_rate?: string; sample_rate?: string;
 }
@@ -45,7 +48,7 @@ const ratio = (raw: string | undefined): number | undefined => {
 const streamOf = (s: ProbeStream): AuditStream => {
   const duration = finite(s.duration) ?? ((finite(s.duration_ts) !== undefined && ratio(s.time_base) !== undefined)
     ? finite(s.duration_ts)! * ratio(s.time_base)! : undefined);
-  return { codec: s.codec_name ?? "unknown", ...(duration !== undefined ? { duration } : {}),
+  return { codec: s.codec_name ?? "unknown", ...(s.width && s.height ? { width: s.width, height: s.height } : {}), ...(duration !== undefined ? { duration } : {}),
     ...(finite(s.nb_read_frames) !== undefined ? { frames: finite(s.nb_read_frames) } : {}),
     ...(finite(s.nb_read_packets) !== undefined ? { packets: finite(s.nb_read_packets) } : {}),
     ...(ratio(s.avg_frame_rate) !== undefined ? { fps: ratio(s.avg_frame_rate) } : {}),
@@ -91,7 +94,7 @@ export function auditFilm(input: { file: string; expectedFrames: number; fps: nu
   let probed: ProbeResult;
   try {
     probed = JSON.parse(execFileSync(FFPROBE, ["-v", "error", "-count_frames", "-count_packets", "-show_entries",
-      "format=duration:stream=codec_type,codec_name,duration,duration_ts,time_base,nb_read_frames,nb_read_packets,avg_frame_rate,sample_rate",
+      "format=duration:stream=codec_type,codec_name,width,height,duration,duration_ts,time_base,nb_read_frames,nb_read_packets,avg_frame_rate,sample_rate",
       "-of", "json", input.file], { encoding: "utf8" })) as ProbeResult;
   } catch {
     add("media.probeFailed");

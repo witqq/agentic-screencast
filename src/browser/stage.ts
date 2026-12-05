@@ -9,6 +9,8 @@ window.__stage = (() => {
      прокрутку и CSS-переходы подложки. Иначе кадр зависит от того, когда
      его сняли, и рендер перестаёт быть функцией времени. */
   html{scroll-behavior:auto !important}
+  [data-sc-beat-focus="object"]{outline:2px solid Highlight;outline-offset:2px}
+  ::highlight(sc-beat-focus){background-color:Highlight;color:HighlightText}
   *,*::before,*::after{transition:none !important}
   /* Всё, что рисует слой, берётся из темы: цвета, шрифты, тени, радиусы, отступы и толщины.
      Своих значений у правил нет — тема полна всегда (ролик без темы носит ночную), и правило,
@@ -766,6 +768,7 @@ window.__stage = (() => {
     subBox = null;
     fitCache.clear();
     pageBoxCache = null;
+    compositionViewCache = null;
     scene = s;
     at = timing(s);
     if (s.subScale) document.documentElement.style.setProperty("--sc-sub-scale", String(s.subScale));
@@ -2159,9 +2162,29 @@ window.__stage = (() => {
     if (nth) return document.querySelectorAll(".el")[Number(nth[1]) - 1] ?? null;
     return document.querySelector(sel);
   }
-  interface CamPose { k: number; cx: number; cy: number; power: number; rect: Rect | null; cue: StageCamera | null }
-  const overview = (): CamPose => ({ k: 1, cx: innerWidth / 2, cy: innerHeight / 2, power: 0, rect: null, cue: null });
-  function cuePose(c: StageCamera): CamPose {
+  interface CamPose { k: number; cx: number; cy: number; screenY: number; power: number; rect: Rect | null; cue: StageCamera | null }
+  let compositionViewCache: Rect | null = null;
+  /** The overview and every close-up share the same caption-free part of a named stage shot. */
+  function compositionView(): Rect {
+    if (compositionViewCache) return compositionViewCache;
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;left:0;height:0;top:var(--upper-top)";
+    el.layer.appendChild(probe);
+    const top = Math.max(innerHeight * 0.06, probe.getBoundingClientRect().top);
+    probe.remove();
+    const bottom = Math.min(innerHeight * 0.84, floor());
+    compositionViewCache = { left: innerWidth * 0.03, top, width: innerWidth * 0.94, height: Math.max(1, bottom - top) };
+    return compositionViewCache;
+  }
+  const overview = (base?: Rect): CamPose => {
+    if (!scene?.__compositionFrame) return { k: 1, cx: innerWidth / 2, cy: innerHeight / 2, screenY: innerHeight / 2, power: 0, rect: null, cue: null };
+    const node = scene.target ? document.querySelector(scene.target) : null;
+    const bounds = base ?? (node ? contentRect(node) : targetRectRaw()), view = compositionView();
+    return { k: Math.min(view.width / Math.max(1, bounds.width), view.height / Math.max(1, bounds.height)),
+      cx: bounds.left + bounds.width / 2, cy: bounds.top + bounds.height / 2, screenY: view.top + view.height / 2,
+      power: 0, rect: null, cue: null };
+  };
+  function cuePose(c: StageCamera, home?: CamPose): CamPose {
     let rect: Rect;
     if (c.target) {
       const node = findTarget(c.target);
@@ -2177,11 +2200,17 @@ window.__stage = (() => {
     // трети кадра, не больше трёх крат, — чтобы текст читался, и ведёт окно вдоль неё.
     // В сборке в другом формате видно окно, а не весь кадр: наезд вписывает цель в ширину окна
     // и может дойти до трёх крат — иначе подпись узкой цели оставалась бы мелкой на телефоне.
-    const view = scene?.__cropWidth ?? innerWidth, most = scene?.__cropWidth ? 3 : 1.65;
-    const k = c.scale ?? (c.pan ? Math.max(1, Math.min(3, 0.3 * innerHeight / Math.max(1, rect.height)))
-      : Math.max(1, Math.min(most, 0.9 * view / Math.max(1, rect.width), 0.9 * innerHeight / Math.max(1, rect.height))));
+    const framed = scene?.__compositionFrame === true;
+    if (framed && c.scale === 1) return { ...(home ?? overview()), power: 1, rect, cue: c };
+    const viewport = framed ? compositionView() : null;
+    const view = scene?.__cropWidth ?? viewport?.width ?? innerWidth, most = scene?.__cropWidth ? 3 : 1.65;
+    // A reading hold keeps the fitted pose until an authored pan or return.
+    const fitHeight = viewport?.height ?? 0.9 * innerHeight;
+    const fitWidth = viewport ? view : 0.9 * view;
+    const k = c.scale ?? (c.pan ? Math.max(framed ? 0 : 1, Math.min(3, 0.3 * (viewport?.height ?? innerHeight) / Math.max(1, rect.height)))
+      : Math.max(framed ? 0 : 1, Math.min(most, fitWidth / Math.max(1, rect.width), fitHeight / Math.max(1, rect.height))));
     const span = panSpan(c, k, rect);
-    return { k, cx: span ? span[0] : rect.left + rect.width / 2, cy: rect.top + rect.height / 2, power: 1, rect, cue: c };
+    return { k, cx: span ? span[0] : rect.left + rect.width / 2, cy: rect.top + rect.height / 2, screenY: viewport ? viewport.top + viewport.height / 2 : innerHeight / 2, power: 1, rect, cue: c };
   }
   /**
    * Проход по цели шире видимого (`pan`): от её левого края к правому. Видно окно кадрирования
@@ -2226,10 +2255,16 @@ window.__stage = (() => {
   function blend(a: CamPose, b: CamPose, p: number): CamPose {
     const ra = a.rect ?? b.rect, rb = b.rect ?? a.rect;
     const lerp = (x: number, y: number): number => x + (y - x) * p;
+    const framed = scene?.__compositionFrame === true;
+    // Blend a stage shot's affine transform: every subject point stays between its visible
+    // endpoint positions. Interpolating the source centre with a geometric scale overshoots
+    // the caption boundary mid-move, even when both endpoint shots fit.
+    const k = framed ? lerp(a.k, b.k) : a.k * Math.pow(b.k / a.k, p);
     return {
-      // Масштаб — по геометрической середине: равные доли пути дают равные
-      // ощущения приближения, а не рывок в начале.
-      k: a.k * Math.pow(b.k / a.k, p), cx: lerp(a.cx, b.cx), cy: lerp(a.cy, b.cy), power: lerp(a.power, b.power),
+      k,
+      cx: framed ? lerp(a.cx * a.k, b.cx * b.k) / k : lerp(a.cx, b.cx),
+      cy: framed ? lerp(a.cy * a.k, b.cy * b.k) / k : lerp(a.cy, b.cy),
+      screenY: lerp(a.screenY, b.screenY), power: lerp(a.power, b.power),
       rect: ra && rb ? { left: lerp(ra.left, rb.left), top: lerp(ra.top, rb.top),
         width: lerp(ra.width, rb.width), height: lerp(ra.height, rb.height) } : null,
       cue: p < 0.5 ? a.cue ?? b.cue : b.cue ?? a.cue,
@@ -2265,30 +2300,73 @@ window.__stage = (() => {
     return prev;
   }
 
-  /** Поза камеры в момент t: наезд, удержание с еле заметным ходом, проезд, возврат. */
-  function cameraAt(t: number): CamPose & { active: boolean; travelling: boolean } {
+  /** Поза камеры в момент t: наезд, удержание для чтения, проезд, возврат. */
+  function cameraAt(t: number, base: Rect): CamPose & { active: boolean; travelling: boolean } {
     const cues = [...(scene?.overlay?.camera ?? [])].sort((a, b) => a.at - b.at);
-    let pose = overview();
+    const home = overview(base);
+    let pose = home;
     for (const c of cues) {
       const move = c.move ?? 0.9, back = c.return ?? 0.9;
       if (t < c.at) break;
-      const target = cuePose(c);
+      const target = cuePose(c, home);
       if (t < c.at + move) {
         const from = pose;
         return { ...blend(from, target, smoother(phase(t, c.at, c.at + move))), active: true, travelling: from.power > 0 };
       }
       const plateau = c.at + move + c.hold;
-      // Наезд НЕ ЗАМИРАЕТ на удержании: камера продолжает еле заметно идти вперёд,
-      // иначе замороженный кадр с дочитанной карточкой становится слайдом.
-      // Подсветка без наезда (`scale: 1`) не дрейфует: кадр должен стоять.
-      const drift = c.scale === 1 ? 0 : 0.035;
-      if (t < plateau) return { ...target, cx: panX(c, target, t), k: target.k * (1 + drift * ((t - c.at - move) / c.hold)), active: true, travelling: false };
-      pose = { ...target, cx: panX(c, target, plateau), k: target.k * (1 + drift) };
+      if (t < plateau) return { ...target, cx: panX(c, target, t), active: true, travelling: false };
+      pose = { ...target, cx: panX(c, target, plateau) };
       if (c.keep) continue;
-      if (t < plateau + back) return { ...blend(pose, overview(), smoother(phase(t, plateau, plateau + back))), active: true, travelling: false };
-      pose = overview();
+      if (t < plateau + back) return { ...blend(pose, home, smoother(phase(t, plateau, plateau + back))), active: true, travelling: false };
+      pose = home;
     }
     return { ...pose, active: pose.power > 0, travelling: false };
+  }
+
+  // Rebuild the range on seek: a custom scene can replace its DOM between ticks.
+  let activeFocus: Element | undefined;
+  function renderBeatFocus(t: number): void {
+    if (!scene?.beatFocus?.some(Boolean) && !activeFocus) return;
+    delete document.documentElement.dataset.scFocusError;
+    const fail = (why: string) => { document.documentElement.dataset.scFocusError = why; };
+    activeFocus?.removeAttribute("data-sc-beat-focus");
+    activeFocus = undefined;
+    window.CSS.highlights.delete("sc-beat-focus");
+    const starts = scene?.starts;
+    if (!starts || starts.length !== scene?.beatFocus?.length) return fail("missing-measured-starts");
+    let index = starts.length - 1;
+    while (index >= 0 && t < starts[index]!) index--;
+    const cue = scene.beatFocus[index];
+    if (!cue || t >= (scene.spoken ?? scene.duration)) return;
+    const root = scene.target ? document.querySelector(scene.target) : document;
+    if (!root) return fail("scene-target-missing");
+    const selector = '[data-scene-target="' + window.CSS.escape(cue.target) + '"]';
+    const nodes = Array.from(root.querySelectorAll(selector));
+    if (root instanceof Element && root.matches(selector)) nodes.unshift(root);
+    if (nodes.length !== 1) return fail(nodes.length ? "target-ambiguous" : "target-missing");
+    const node = nodes[0]!;
+    if (cue.expression) {
+      const blocks = Array.from(node.querySelectorAll("pre code"));
+      const candidates = (blocks.length ? blocks : [node]).filter(block => block.textContent?.includes(cue.expression!));
+      if (candidates.length !== 1) return fail(candidates.length ? "expression-ambiguous" : "expression-missing");
+      const code = candidates[0]!;
+      const text = code.textContent!;
+      const begin = text.indexOf(cue.expression);
+      if (text.indexOf(cue.expression, begin + 1) >= 0) return fail("expression-ambiguous");
+      const end = begin + cue.expression.length;
+      const range = document.createRange();
+      const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+      let offset = 0;
+      for (let part = walker.nextNode(); part; part = walker.nextNode()) {
+        const after = offset + (part.textContent?.length ?? 0);
+        if (begin >= offset && begin < after) range.setStart(part, begin - offset);
+        if (end > offset && end <= after) { range.setEnd(part, end - offset); break; }
+        offset = after;
+      }
+      window.CSS.highlights.set("sc-beat-focus", new Highlight(range));
+    }
+    node.setAttribute("data-sc-beat-focus", cue.expression ? "expression" : "object");
+    activeFocus = node;
   }
 
   function renderAt(t: number): void {
@@ -2296,7 +2374,19 @@ window.__stage = (() => {
     const fx = scene.effects ?? {};
     const dur = scene.duration;
     // 0. Действия на странице — до всех замеров: они меняют раскладку, которую меряют камера и слой.
+    const names = scene.beatMoments;
+    if (names?.length) {
+      const starts = scene.starts ?? [];
+      let index = starts.length - 1;
+      while (index >= 0 && t < starts[index]!) index--;
+      const name = t < (scene.spoken ?? scene.duration) ? names[index] : undefined;
+      if (name) document.documentElement.dataset.scMoment = name;
+      else delete document.documentElement.dataset.scMoment;
+    } else if (document.documentElement.hasAttribute("data-sc-moment")) {
+      delete document.documentElement.dataset.scMoment;
+    }
     renderActions(t);
+    renderBeatFocus(t);
 
     // 1. Прокрутка к цели — мгновенно, до всех измерений.
     // Прокрутка идемпотентна и выполняется на каждом кадре: она не должна
@@ -2360,11 +2450,18 @@ window.__stage = (() => {
     // движение осталось в приближении) → общий план. Состояние в момент t
     // вычисляется только из t, поэтому кадр с середины совпадает с кадром
     // полного прогона.
-    const cam = cameraAt(t);
+    const cam = cameraAt(t, base);
     const cameraRect: Rect | null = cam.rect;
     let cameraPower = cam.power;
     const cue = cam.cue;
-    if (cam.active && cameraRect && !scene.__videoCamera) {
+    if (scene.__compositionFrame) {
+      // The camera interpolates from the same fitted overview it returns to. Page-edge clamps
+      // belong to full-page shots: a selected stage may move within its own clipped shot.
+      k *= cam.k;
+      tx = innerWidth / 2 - cam.cx * k;
+      ty = cam.screenY - cam.cy * k;
+      zp = 1;
+    } else if (cam.active && cameraRect && !scene.__videoCamera) {
       zp = 1;
       k = cam.k;
       tx = k === 1 ? 0 : innerWidth / 2 - cam.cx * k;
@@ -2377,14 +2474,6 @@ window.__stage = (() => {
       };
       tx = clampPan(tx, zr.left, zr.width, innerWidth);
       ty = clampPan(ty, zr.top, zr.height, innerHeight);
-    }
-    if (scene.__compositionFrame && !cam.active) {
-      // A named explanatory stage is the shot. Keep every object visible and reserve a caption lane.
-      const fit = Math.min(innerWidth * 0.94 / Math.max(1, base.width), innerHeight * 0.78 / Math.max(1, base.height));
-      k *= fit;
-      tx = innerWidth / 2 - cx * k;
-      ty = innerHeight * 0.45 - cy * k;
-      zp = 1;
     }
     // Остановленный кадр в другом формате: камера ведёт окно и подсветку, но не приближает.
     if (scene.__noZoom) { k = 1; tx = 0; ty = 0; zp = 1; }

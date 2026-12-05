@@ -1,7 +1,9 @@
 # Pronunciation without changing the screen text
 
 Prepare speech for the chosen language and engine while keeping exact identifiers,
-file paths and API names in visible code and captions. A technical term that sounds
+file paths and API names in visible code and captions. For Russian synthesis, give every
+English technical name a Cyrillic phonetic spelling in the speech preparation. Do not
+leave class, method or API names for the engine to guess. A technical term that sounds
 wrong or ambiguous needs a domain dictionary entry; a sentence needing a different
 spoken construction needs a complete explicit spoken variant. Do this during scenario
 writing, before paid synthesis. Agree the voice once; routine term corrections do not

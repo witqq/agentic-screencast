@@ -53,6 +53,8 @@ Capture writes `<take>.marks.json` beside the WebM. Named moments and element re
 
 ## Build a video
 
+For a filmed code walkthrough, the build report links spoken beats to sampled browser frames and the decoded export size. [Reading code-tour frame observations](docs/reference.md#code-tour-frames-and-narration).
+
 The scenario is the assembly source. Generated slides and build data live beside it and are replaced on the next build; recorded clips are referenced from it.
 
 ```sh
@@ -162,7 +164,7 @@ Open `tool-atlas/index.html` to play native slide and overlay previews. Add `--t
 
 ## Compose explanations and interface scenes
 
-[Directed scenes](docs/directed-scenes.md), also available as `agentic-screencast help composition`, maps a viewer's question to five ready Report compositions, stable groups/slots and ten timed actions. A report scene binds those actions to measured narration: values copy, move, change and reach their consumer beside the relevant code. The [three complete examples](example/directed-compositions/README.md) combine them with existing perspective, dolly, 3D entrances and transitions. These compositions require Agentic Report 0.21.0 or newer; the guide gives the installation command.
+[Directed scenes](docs/directed-scenes.md), also available as `agentic-screencast help composition`, maps a viewer's question to Report compositions, including predicate branches and event-driven lifecycles, stable groups/slots and ten timed actions. A report scene binds those actions to measured narration: values copy, move, change and reach their consumer beside the relevant code. The [three complete examples](example/directed-compositions/README.md) combine them with existing perspective, dolly, 3D entrances and transitions. These compositions require Agentic Report 0.22.0 or newer; the guide gives the installation command.
 
 Every system interface first appears as its complete application screen in any format, then the film moves to a detail whose location has been established. Automatic portrait conversion of pages and capture takes now fits the whole opening screen and smoothly enters the detail path without removing initial actions. Captions stay at output size. The [interface overview example](example/interface-overview/README.md) shows the full screen, travel and close-up. Native portrait pages still need the same authored introduction; unmarked supplied clips keep their existing crop path.
 
@@ -216,3 +218,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and the [rel
 ## License
 
 Agentic Screencast is licensed under [GPL-3.0-or-later](LICENSE). The GPL license matches the distributed `ffmpeg-static` dependency.
+
+For a contracted voice-over or silent export, pass the same `--narration spoken|silent` to build and handover. Spoken mode checks a measured sample of each source beat against the encoded mix. The receipt gives its engine, position, level and correlation. A stub, inaudible sample or unrelated soundtrack fails handover. This measures signal presence, not pronunciation.
+
+Use the native code scene with file and lines, or generate a safe HTML excerpt for a custom page with `agentic-screencast code-fragment --file source.ts --lines 3-10`. Put the result inside a named scene target. Pass `--code-style` to both build and handover for a technical walkthrough. Browser observations measure distinct visible token colours per block at sampled beats independently of expression focus; the gate rejects monochrome blocks. Use a page with stable code for line-by-line narration.

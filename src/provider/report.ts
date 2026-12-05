@@ -8,6 +8,10 @@
 //
 // Компилятор — необязательная зависимость: кто не снимает отчёты, его не ставит. Договор
 // поставщика синхронный, а `buildReport` — асинхронный, поэтому сборка идёт отдельным процессом.
+import { selectedComposition } from "../report-composition.js";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -22,7 +26,7 @@ import { PRODUCT_ROOT } from "../self-hash.js";
  * зритель узнаёт место, о котором говорит речь, а не читает страницу целиком.
  */
 const report: KindSpec = {
-  about: "a page built by agentic-report from Markdown; composition/object/cue actions bind bN anchors to measured narration, a composition target fits its whole stage with a caption lane, and other blocks use data-review-target or section id",
+  about: "a page built by agentic-report from Markdown; composition/object/cue actions bind bN anchors to measured narration, a composition target fits its overview and automatic close-ups outside the caption lane, and other blocks use data-review-target or section id",
   fields: ["report", "target", "mustRead", "zoom", "spotFrom", "focus", "at"],
   // Язык отчёта — язык его исходника: переводится файлом (`report.ru`), а не полем.
   shown: [],
@@ -78,6 +82,37 @@ function compilerEntry(filmDir: string): string {
  */
 const SCENE_DEFAULTS = { topbar: false, review: false, schemeToggle: false, themeSwitcher: false };
 
+interface ReviewedComposition {id:string; cues:Array<Record<string,string>>}
+export async function reviewCompositions(dir: string, fields: Record<string,string|undefined>): Promise<ReviewedComposition[]> {
+  const compiler = await import(pathToFileURL(compilerEntry(dir)).href);
+  const input = resolve(dir, fields.report!);
+  const {structure, observed} = await compiler.inspectReport({input, format: "single-file"});
+  if (!structure.compositions && observed.directives.includes("composition")) {
+    throw new SourceError("Visual script review of Report compositions needs agentic-report >=0.22.0.");
+  }
+  const all: ReviewedComposition[] = structure.compositions ?? [];
+  if (!all.length || !fields.target) return all;
+  // A direct ID selects the compiled stage without opening a browser. Other CSS
+  // selectors use the same DOM lookup as filming, including descendant targets.
+  const direct = /^\[data-composition-id\s*=\s*(?:"([\w-]+)"|'([\w-]+)'|([\w-]+))\s*\]$/.exec(fields.target);
+  const exact = direct && all.find(c => c.id === (direct[1] ?? direct[2] ?? direct[3]));
+  if (exact) return [exact];
+  const temporary = await mkdtemp(join(tmpdir(),"sc-review-scope-"));
+  try {
+    const output = join(temporary,"page.html");
+    await compiler.buildReport({input, output, format:"single-file", manifestDefaults:SCENE_DEFAULTS});
+    const {chromium} = await import("playwright");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({javaScriptEnabled:false});
+      await page.route(/^https?:/, route => route.abort());
+      await page.goto(pathToFileURL(output).href);
+      const id = await page.evaluate(selectedComposition,fields.target);
+      return id ? all.filter(c => c.id === id) : all;
+    } finally { await browser.close(); }
+  } finally { await rm(temporary,{recursive:true,force:true}); }
+}
+
 export const reportProvider: Provider = {
   name: "report",
   kinds: () => ({ report }),
@@ -94,12 +129,22 @@ export const reportProvider: Provider = {
     const output = join(outDir, `${scene.id}.html`);
     const script = "const [entry, input, output, defaults] = process.argv.slice(1);"
       + "import(require('node:url').pathToFileURL(entry).href)"
-      + ".then((m) => m.buildReport({ input, output, format: 'single-file', manifestDefaults: JSON.parse(defaults) }))"
+      + ".then(async m => {"
+      + " const result = await m.buildReport({ input, output, format: 'single-file', manifestDefaults: JSON.parse(defaults) });"
+      + " if (result.sourceFiles !== undefined) return result.sourceFiles;"
+      // Report 0.20 and 0.21 expose their input inventory through inspect, relative to projectPath.
+      + " const inspected = await m.inspectReport({ input, format: 'single-file' });"
+      + " return inspected.sourceFiles.map(file => require('node:path').resolve(inspected.projectPath, file));"
+      + "})"
+      + ".then(files => process.stdout.write(JSON.stringify(files)))"
       + ".catch((e) => { console.error(e && e.message ? e.message : String(e)); process.exit(1); });";
     const r = spawnSync(process.execPath, ["-e", script, entry, input, output, JSON.stringify(SCENE_DEFAULTS)], { encoding: "utf8" });
     if (r.status !== 0 || !existsSync(output)) {
       throw new SourceError(msg("report.buildFailed", { id: scene.id, why: (r.stderr || r.stdout || "").trim().split("\n")[0] ?? "" }));
     }
+    const inputs: unknown = JSON.parse(r.stdout);
+    if (!Array.isArray(inputs) || !inputs.every(path => typeof path === "string")) throw new SourceError("Report compiler must supply its source files.");
+    film.recordInputs?.(inputs);
     return output;
   },
 };

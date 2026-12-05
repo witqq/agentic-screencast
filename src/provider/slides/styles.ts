@@ -291,8 +291,6 @@ padding:var(--space-l) var(--space-xl) var(--space-l) calc(var(--space-3xl) + va
 .ctr-spark polyline{fill:none;stroke:var(--acc);stroke-width:var(--chart-line-width);stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .ctr-spark circle{fill:var(--acc)}
 .chain{position:relative}
-.beam{position:absolute;left:0;top:0;width:var(--space-l);height:var(--space-l);margin:calc(var(--space-l) / -2) 0 0 calc(var(--space-l) / -2);border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,var(--acc) 0,color-mix(in srgb,var(--acc) 40%,transparent) 35%,transparent 70%);filter:blur(1px)}
 .chart-line svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .chart-path{fill:none;stroke:var(--acc);stroke-width:var(--chart-line-width);stroke-linejoin:round;stroke-linecap:round}
 .chart-dot{position:absolute;width:22px;height:22px;margin:0 0 -11px -11px;border-radius:50%;background:var(--bg);border:var(--chart-dot-ring) solid var(--acc)}
@@ -737,7 +735,7 @@ function choreo() {
 }
 
 // Жизнь элемента после входа (\`alive\`): покачивание, парение или дрожь «кипящей линии» —
-// двенадцать смен в секунду, как у рисованной анимации. Без поля — еле заметное дыхание.
+// двенадцать смен в секунду, как у рисованной анимации. Без поля элемент остаётся на месте.
 const hash = (a, b) => ((Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1 + 1) % 1 - 0.5;
 function life(t, i, m) {
   const mode = document.body.dataset.alive;
@@ -748,8 +746,7 @@ function life(t, i, m) {
     const f = Math.floor(t * 12) + i * 17;
     return ' translate(' + (hash(f, 1) * 3 * m).toFixed(2) + 'px,' + (hash(f, 2) * 3 * m).toFixed(2) + 'px) rotate(' + (hash(f, 3) * 1.2 * m).toFixed(3) + 'deg)';
   }
-  const float = Math.sin(t * 0.8 + i * 0.7) * 1.5 * m;
-  return float ? ' translateY(' + float.toFixed(2) + 'px)' : '';
+  return '';
 }
 const OPACITY_IN = 0.4;
 // Карточки, чьи части входят с запаздыванием.
@@ -828,8 +825,7 @@ function enter(t) {
       });
     }
     if (cfg.origin) el.style.transformOrigin = cfg.origin;
-    // Появившийся элемент живёт: по умолчанию еле заметно дышит — полторы точки не читаются как
-    // движение, но не дают кадру застыть; поле \`alive\` даёт ему заметную жизнь. Фаза — по номеру.
+    // Движение после входа выбирает автор через alive.
     const alive = cfg.still ? '' : life(t, i, Math.min(1, e));
     el.style.transform = (tf + alive).trim() || 'none';
     if (cfg.mask) {
@@ -987,24 +983,6 @@ function spark(t) {
     line.style.strokeDashoffset = (1 - e).toFixed(4);
     dot.style.opacity = e >= 1 ? '1' : '0';
     dot.setAttribute('r', (2.6 + 3 * Math.max(0, 1 - (t - start(svg.closest('.el')) - 1.7) / 0.5) * (e >= 1 ? 1 : 0)).toFixed(2));
-  }
-}
-
-// Бегущий луч по цепочке: когда все узлы на месте, светящийся импульс идёт от узла к узлу по кругу —
-// «данные текут отсюда туда». Места узлов берутся по вёрстке, без трансформаций входа.
-function beams(t) {
-  for (const chain of document.querySelectorAll('.chain')) {
-    const nodes = [...chain.querySelectorAll('.node')];
-    if (nodes.length < 2) continue;
-    const ready = Math.max(...nodes.map((n) => start(n.closest('.el')))) + 0.8;
-    let beam = chain.querySelector(':scope>.beam');
-    if (!beam) { beam = document.createElement('span'); beam.className = 'beam'; chain.appendChild(beam); }
-    if (t < ready) { beam.style.opacity = '0'; continue; }
-    const at = (n) => { let x = n.offsetWidth / 2, y = n.offsetHeight / 2, e = n; while (e && e !== chain) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return [x, y]; };
-    const pts = nodes.map(at), seg = 1.1, u = ((t - ready) / seg) % (pts.length - 1), k = Math.floor(u), f = inOut(u - k);
-    const [ax, ay] = pts[k], [bx, by] = pts[k + 1];
-    beam.style.opacity = Math.min(1, (t - ready) / 0.3).toFixed(3);
-    beam.style.transform = 'translate(' + (ax + (bx - ax) * f).toFixed(2) + 'px,' + (ay + (by - ay) * f).toFixed(2) + 'px) scale(' + (0.8 + 0.6 * Math.sin(Math.PI * f)).toFixed(3) + ')';
   }
 }
 
@@ -1235,13 +1213,6 @@ function dollyRoom(kin) {
 // глубина) или медленный наезд к концу сцены.
 function move(t) {
   const amb = document.querySelector('.amb');
-  // Классические виды (шапка, колонки, цепочка, цитата, число) стоят потоком без секции кадра: их
-  // облёт — тот же сдвиг, но отдельным свойством \`translate\`, которое складывается со входом.
-  if (!document.querySelector('.k')) {
-    const tx = Math.sin(t * 0.13) * 7, ty = Math.cos(t * 0.19) * 5;
-    for (const el of document.querySelectorAll('body>.el')) el.style.translate = tx.toFixed(2) + 'px ' + ty.toFixed(2) + 'px';
-    if (amb) amb.style.transform = 'translate(' + (-tx * 0.5).toFixed(2) + 'px,' + (-ty * 0.5).toFixed(2) + 'px) scale(1.03)';
-  }
   for (const sec of document.querySelectorAll('.k[data-move]')) {
     const kin = sec.querySelector('.k-in');
     const mode = sec.dataset.move;
@@ -1439,6 +1410,7 @@ function ambient(t) {
     document.body.dataset.bgMode = ambMode;
   }
   if (ambMode === 'grid') {
+    if (!document.body.dataset.bg) t = 0;
     // Пятно света дышит, сетка плывёт, блик проходит кадр раз в двенадцать
     // секунд. Периоды несоизмеримы, поэтому рисунок не повторяется на глаз.
     const glow = root.querySelector('.amb-glow');
@@ -2017,7 +1989,6 @@ window.renderAt = (t) => {
   layers(t);
   race(t);
   spark(t);
-  beams(t);
   depth(t);
   perspective(t);
   kenBurns(t);

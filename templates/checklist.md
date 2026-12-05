@@ -1,8 +1,7 @@
 # Film checklist
 
 `agentic-screencast new` puts this file next to the scenario. It is short on purpose: one box per
-step, each closed once with its evidence (a file, a frame, a number) or `n/a:` and why. The film is
-handed over when `grep -c "\- \[ \]" checklist.md` prints 0. Below the boxes are the menu of
+step, each closed once with its evidence (a file, a frame, a number) or `n/a:` and why. Complete the applicable preparation items before running handover. Below the boxes are the menu of
 techniques and the film-craft rules — lists to consult, not boxes to fill.
 
 ## 1. Brief — `brief.md`
@@ -15,12 +14,11 @@ techniques and the film-craft rules — lists to consult, not boxes to fill.
 - [ ] The capability table (or, for a film without a product, the material table with licences): every
       line has a scene or a reason to leave it out; the strongest result gets the strongest shot.
 
-## 3. Story and the owner's agreement
+## 3. Story and content authority
 
 - [ ] The narration is one continuous text, read aloud: the claim in the first seconds, one next step
       at the end; film craft and the playbook's genre section read.
-- [ ] The owner agreed the outline — chapters, what each scene shows, which interfaces — before any
-      capture or build (evidence: their answer).
+- [ ] The outline is settled. Record the approved parent plan for delegated work or the applicable standalone agreement.
 
 ## 4. Material
 
@@ -31,42 +29,29 @@ techniques and the film-craft rules — lists to consult, not boxes to fill.
 
 ## 5. Scenario
 
+For a change of visual subject inside a sentence, compare the spoken parts and authored actions in `script --visual`. A held view is suitable while it still shows the mechanism being explained.
+
 - [ ] `agentic-screencast lint story.md` (and `--lang`, `--format` for each built format) has no blocking findings; its timing/motion advisories and each sign in its `cliches` is a
       decision you can name; scenes with a moment that must be right have `stills:`.
 - [ ] Staging and motion serve the scene's viewer question (docs/directing.md, docs/combinations.md):
       coordinated actions have one understandable focus, causal changes arrive in the intended order,
       transitions express the scenes' relation, and holds allow orientation and reading. Genre recipes
       are options to adapt. Interface scenes establish the complete screen before details in every
-      format; mechanisms show the relevant change with Report 0.21.0 or newer when using compositions (docs/directed-scenes.md). Technical speech uses
+      format; mechanisms show the relevant change with Report 0.22.0 or newer when using compositions (docs/directed-scenes.md). Technical speech uses
       a dictionary or complete spoken variants while preserving identifiers, captions and semantic
       cue anchors (docs/pronunciation.md); preview with `script --speech --json` when needed.
 
 ## 6. Draft
 
-- [ ] Built on `stub` at the chosen `cps`; inspect `frames` for readable video subtitles, the
-      recorded cursor-following camera and the rhythm of sparse trailer cards; compare the
-      camera's focused subject with the same moment in the draft, including fractional trim marks;
-      video material remains visible beneath its captions in every format; the report's `warnings` are empty or each is explained (`caption-lines`, `safe-zone`, `empty-area`, `still-stretch`, `silent-action`, `still-in-fade`, `still-note` and the rest name their film-craft rule); each still opened and compared with its note;
-      the stills match their notes; the owner has seen the draft and their remarks are fixed.
+- [ ] If a draft was needed, check it before production. When the current full build already provides the required observations, record that evidence here. No extra stub build is required to close this item.
 
 ## 7. Final
 
-- [ ] Built with the chosen voice, music and look (variants in parallel); its stills and report checked
-      once; `audit.issues` empty or every finding resolved, chapters match the authored parts, and
-      the MP4 watched for framing, captions and actual cursor/camera movement. Check that the named
-      subject stays visible through each move and that narrated actions occur in the intended order
-      relative to speech; write `n/a:` with a reason when a film has no such action. For report
-      scenes, verify the camera's `target` against the rebuilt original page. With measurable
-      sound, final AAC true peak is at most
-      −1 dBTP and achieved loudness is read from `audio.loudness.measured` (peak correction can put it
-      below the target); silence has a null peak and `audio: false` has no sound measurement.
+- [ ] The production build and delivery checks passed for the current source, voice and export. The report confirms each required focus or hold and lists the actual audio, caption, stream and size measurements. Diagnose discrepancies using source and JSON. Agents do not open media or transcribe audio.
 
-## 8. Handoff
+## 8. Handoff after the checks
 
-- [ ] `agentic-screencast handover` passed with a non-empty MP4 and its full-film report
-      (not `build --only`), or each failing check is named to the owner; the MP4
-      (and `web` output for a page) is with the owner, with the credits the licences ask for and the
-      decisions taken without the owner named.
+Run handover against the final file and its full build report. A failing check keeps the file local for repair. Report the blocker. After all checks pass, the parent workflow owns delivery for a delegated film. For a standalone film, use the authorized destination and keep the delivery confirmation separately. A delivery receipt is never an input to handover.
 
 ## Techniques — the menu, pick what serves the film
 
@@ -103,7 +88,7 @@ Use docs/knowledge.md to find directing, combinations and the original research;
 - Music, a track per part or a music stop, accents (a hit before the voice: `speechAt`), loudness, a film without sound — `music` (header and scene), `sfx`, `loudness`, `audio: false`, `help sound`
 - Voice agreed with the owner (or settled by the request): an engine built into the tool, the owner's own voice, or silent; drafts on `stub`; a system voice (`say`) only with the owner's explicit permission — `voice`, `agentic-screencast record`, `help voice`, skill section Voice
 - Whole interface first, then a detail with known location in every format; automatic portrait overview for pages and capture takes — `help composition`, example/interface-overview
-- Vertical and square films: choose margins for where the film is watched; reflow a `page` with `pageVertical` or use `pan` along a wide subject, then inspect the final phone frame for key UI at 48 px or more and subtitles clear of it (`legibility` in the build report) — `format`, `zone`, `--format`, `help vertical`, `docs/vertical-video.md`
+- Vertical and square films: choose margins for where the film is watched; reflow a `page` with `pageVertical` or use `pan` along a wide subject, then check measured legibility and caption clearance in the delivery data (`legibility` in the build report) — `format`, `zone`, `--format`, `help vertical`, `docs/vertical-video.md`
 - Several languages — `.ru` fields, `[ru]` blocks, `--lang`, `help vertical`
 - Control frames — `stills`, `help vertical`
 - Web page output, a GIF for a README or chat — `agentic-screencast web` (`--gif`), `help web`
@@ -111,3 +96,7 @@ Use docs/knowledge.md to find directing, combinations and the original research;
 ## Film-craft rules — consult; the ones this film leans on are named in `brief.md`
 
 <!-- film-craft rules -->
+
+For a contracted voice-over or silent export, pass the same `--narration spoken|silent` to build and handover. Spoken mode checks a measured sample of each source beat against the encoded mix. The receipt gives its engine, position, level and correlation. A stub, inaudible sample or unrelated soundtrack fails handover. This measures signal presence, not pronunciation.
+
+For scenes explaining code, verify syntax colours with --code-style on build and handover. Verify the spoken emphasis independently with its named focus target.
