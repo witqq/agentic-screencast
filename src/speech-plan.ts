@@ -4,8 +4,10 @@ import { speechFor } from "./speech.js";
 
 export interface SpeechBeatPlan {
   anchor: string;
+  moment?: string;
   text: string;
   speech: string;
+  focus?: import("./source.js").BeatFocus;
   preparation: "explicit" | "rules" | "original";
   spokenCharacters: number;
 }
@@ -20,7 +22,7 @@ export function speechPlan(source: Source, override?: VoiceData): {
     id: scene.id,
     beats: scene.beats.map((beat, i) => {
       const speech = beat.speech ?? speechFor(rules, beat.text, source.dir);
-      return { anchor: `b${i + 1}`, text: beat.text, speech,
+      return { anchor: `b${i + 1}`, ...(beat.moment ? {moment:beat.moment} : {}), text: beat.text, speech, ...(beat.focus ? { focus: beat.focus } : {}),
         preparation: beat.speech !== undefined ? "explicit" : rules ? "rules" : "original",
         spokenCharacters: speech.length };
     }),

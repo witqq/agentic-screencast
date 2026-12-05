@@ -27,6 +27,8 @@ A `report` scene rebuilds the original declarative Markdown with Agentic Report.
 | Question | Report `composition.kind` | Typical visible action |
 | --- | --- | --- |
 | What changed in this model, and which code does it? | `diagram-code` | Copy inherited content, replace the local value, focus the corresponding code lines |
+| Which branch runs? | `decision` | Establish the predicate and both outcomes, then trace one concrete input |
+| What changes state? | `lifecycle` | Name the current state and trigger, trace its transition, and hold the next state |
 | Where does the input travel? | `pipeline` | Connect stages, then transfer the value along the route |
 | What is different, or what two results come from one source? | `before-after` | Replace a result and compare the two objects |
 | Where does this fragment belong? | `overview-detail` | Keep the full interface beside its explanation and focus the relevant object |
@@ -87,7 +89,11 @@ The original and the local value now differ in one property.
 
 `target` selects and frames the complete composition stage, excluding surrounding page introductions and source links while reserving a caption lane; use a specific composition id rather than generic `[data-composition]`, which other Report section layouts also use. `zoom: 1` preserves the authored arrangement, while `spotFrom: 999s` prevents the page provider's default whole-stage spotlight from competing with object cues. Every selected stage cue anchor must refer to a paragraph present in this scene narration. A page can contain multiple stages with different beat counts; the target binds only its composition, including annotation end anchors. Without a composition target the whole page shares the scene's clock. Add an explicit film camera cue only when it earns a separate close-up.
 
-These examples require Agentic Report 0.21.0 or newer, which supplies `composition`, `object` and `cue`, and Screencast's composition clock bridge. Install the compiler in the film project with `npm install --save-dev agentic-report@0.21.0`. Ordinary Report pages remain compatible with 0.20.0. From a Screencast source checkout, run `node <checkout>/dist/agentic-screencast.js`.
+A spotlight camera holds its fitted scale after arrival. A requested `pan` continues along the target during the hold. On a static technical shot, compare successive frames within the reading beat; a code line and its label should retain their positions until the return starts.
+
+A named composition uses the same caption-free viewport for its overview, automatically fitted close-ups and return. The camera moves continuously from the fitted overview; a complete subject stays clear of top or bottom captions through the move and hold. Middle captions remain an overlay. `scale: 1` emphasizes the target while retaining that overview. Other explicit scales remain authored multipliers and can crop the subject. Ordinary page cameras retain their page framing. For code, select the actual `pre code` after establishing the source and owner; give separate fences separate reading moments, for example `pre:nth-of-type(2) code` within the named object.
+
+Use Agentic Report 0.22.0 or newer for these recipes. Its inspector exposes composition cues to `script --visual`, and its schema supports `decision` and `lifecycle`. Install the compiler in the film project with `npm install --save-dev agentic-report@0.22.0`. Ordinary Report pages remain compatible with 0.20.0. From a Screencast source checkout, run `node <checkout>/dist/agentic-screencast.js`.
 
 ## Show the operation in the real code
 
@@ -171,3 +177,35 @@ Captions, titles and cards render separately at output size, while interface hig
 `frames --format vertical` uses the final builder's original landscape viewport, opening overview and detail window for converted pages and captures. Native `pageVertical` sources keep their portrait layout. Preview timing uses estimated speech; final timing uses measured beats. Choose the camera with that actual window: an explicit `scale` is a multiplier, not a request to fit the whole target. Portrait conversion already enlarges the landscape height, so a small additional multiplier may suffice. Omit scale for the fitted target default, use `pan` for an intentionally wider reading area, or a loupe to retain context. For live capture, a broad text block may need a smaller explicit zoom or a `withFocusCard` without moving the camera.
 
 Inspect the target and its readable state in the existing draft step, including takes trimmed at fractional marks and previews between recorded frames. The decoded interface should remain visible beneath its captions. Changing captions or camera merely to erase a pixel warning does not improve the composition.
+
+## Follow the subject through a sentence
+
+A viewer can know what the product does and still have no way to identify the owner of a value. Establish the participants at the scale that reveals their relationship. Keep a familiar map in view when it lets the viewer follow a different call, move its value to the receiving object, or open the method responsible for the handoff. A different question may need a second map. Stable names connect the views. A still expression can support several spoken clauses while the viewer examines it. When the next clause describes a different operation, place emphasis where that operation becomes visible.
+
+A narration paragraph can contain several measured parts. Put a marker on its own line at the point where a new part begins.
+
+```text
+@moment dispatch
+@hold caller :: send(id)
+The caller sends the ID,
+~ The caller sends the eye dee,
+@moment accept
+@focus receiver :: accept(id)
+and the receiver accepts it.
+
+Both components now refer to the same value.
+```
+
+A plain HTML scene can reveal a value using CSS under `html[data-sc-moment="accept"]`. The stage removes that attribute for the next unnamed part and after speech ends. Keep the map in its original layout while changing emphasis or a small region of content. An ordinary Report page can use `::cue{at="b2@accept" action="trace" target="caller" to="receiver"}` to show the connection. In the film, the name binds that action to the measured part even after a new line of narration has been inserted before it. The standalone page uses its own b2 timing.
+
+Read `agentic-screencast script --source story.md --visual` alongside the authored scene. The overview resolves Report actions, destinations and expressions; plain HTML remains available at the listed material and target. Repeated focus is a question for the editor. It can be a good choice during an extended reading. The build receipt separately shows which moments and routes were sampled, which result objects were visible, and whether each had active emphasis. A sample can verify geometry and timing. To assess the explanation, identify the operation the viewer can follow from its cause to its consequence. The paired Report and Screencast lifecycle sources are in the [technical views example](../example/technical-views/README.md).
+
+Choose the view by the question. A structural view shows ownership and dependency, a dynamic view shows the order in which the same participants collaborate, and separate views can use different scales. Introduce project terms where a reader with the expected technical background first needs them. [C4 diagrams](https://c4model.com/diagrams), [C4 dynamic diagrams](https://c4model.com/diagrams/dynamic), [Google Technical Writing on audience](https://developers.google.com/tech-writing/one/audience).
+
+## Layered architecture and participant lanes
+
+Choose `composition kind="layers"` for responsibility boundaries. Give each layer a named `scene-group` and place its components inside as objects. With automatic layout, layers stack and peers share each tier. Label cross-layer calls with their operation and payload.
+
+Choose `composition kind="swimlane"` for a handoff between owners. Give each participant a named group and place its successive steps down that lane. Several lanes sit side by side where space permits. Use a labeled connection for a persistent relation. To demonstrate one actual transfer, bind a single transfer or trace to the corresponding event. Let the reader inspect the finished state at rest.
+
+The Report example `examples/directed-change-event/technical-views/dispatch.md` shows the same queue and worker both ways. A Screencast report scene can select either composition by its ID.

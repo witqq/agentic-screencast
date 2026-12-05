@@ -29,6 +29,10 @@
 //
 // Голос порождает движок — обычная программа, названная данными голоса.
 // Свои переменные окружения объявляет он сам; инструмент о них не знает.
+import { reviewCompositions } from "./provider/report.js";
+import { resolveSpeechAnchor } from "./report-composition.js";
+import { createHash } from "node:crypto";
+import { sceneSourceInputs, verifyDelivery } from "./delivery.js";
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { parseSource, toScript, SLIDES_DIR } from "./source.js";
@@ -37,7 +41,7 @@ import type { Source } from "./source.js";
 import { engineFor } from "./voice/index.js";
 import { builtinPaths } from "./voice/builtin.js";
 import { basename, dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { msg, useLang } from "./msg.js";
 import { KINDS as TRANSITIONS } from "./transition.js";
 import { KINETIC } from "./overlay.js";
@@ -86,10 +90,11 @@ const HELP = `Agentic Screencast ${VERSION}
 Build reproducible videos from one declarative scenario.
 
 Usage:
-  agentic-screencast build [--source story.md] [--out video.mp4] [--only scene] [--keys-only] [--lang ru] [--format vertical]
+  agentic-screencast build [--source story.md] [--code-style] [--summary] [--narration spoken|silent] [--out video.mp4] [--only scene] [--keys-only] [--lang ru] [--format vertical]
+  agentic-screencast delivery --source story.md --out video.mp4
   agentic-screencast record [--source story.md]
   agentic-screencast check|order|script|scenes [--source story.md]
-  agentic-screencast script [--source story.md] --speech [--json] [--voice-json '{...}']
+  agentic-screencast script [--source story.md] --visual | --speech [--json] [--voice-json '{...}']
   agentic-screencast schema [<kind> | film | pronounce] [--source story.md]
   agentic-screencast snapshot <config.json> [output-directory]
   agentic-screencast verify [--scene scene.json]
@@ -102,7 +107,9 @@ Usage:
   agentic-screencast voices [--voice-json '{...}']
   agentic-screencast voice-check [command]
   agentic-screencast provider-check <command>
-  agentic-screencast handover [story.md] [--film draft.mp4]
+  agentic-screencast check-code-page --file page.html
+  agentic-screencast code-fragment --file source.ts [--lines 4-9]
+  agentic-screencast handover [--code-style] [story.md] [--film draft.mp4] [--narration spoken|silent]
   agentic-screencast atlas [--json | --markdown | --out directory [--transitions]]
   agentic-screencast craft [<topic>] [--json]
   agentic-screencast paths
@@ -144,7 +151,8 @@ agentic-screencast schema <kind> prints a kind's fields.
 
   report  report: page.md — a report, presentation or landing written for
           agentic-report, rebuilt from its source for every scene, so the
-          film shows the latest edit. Needs agentic-report >=0.20.0 in the
+          film shows the latest edit. Directed recipes and composition review with
+          script --visual need Report >=0.22.0. Ordinary pages need >=0.20.0 in the
           project (npm i -D agentic-report) and the Node version it requires. The
           camera frames its blocks by id (#section-id) or
           [data-review-target=…]; target, mustRead, zoom, spotFrom and focus
@@ -373,7 +381,7 @@ from its folder, and let it record its takes without side effects on each
 run. AGENTIC_SCREENCAST_NO_LIVE_CAMERA=1 turns this off. A take recorded
 before actions were stored pushes in at each click. In a vertical cut of a
 landscape take, the crop also scales a small subject and follows that path;
-inspect the finished phone frame to confirm the interface remains readable.
+check target and crop measurements in the delivery data.
 from: @opened and to: @saved (or seconds) on a video scene play only that
 piece of the take, so one take serves several scenes; inside the scene
 every clip second — marks, speed, freezeAt, stills — counts from the start
@@ -395,7 +403,7 @@ enlarge the video, and a larger size: in capturePage without it puts a small
 picture in a corner; with your own browser, launch Chromium with
 --force-device-scale-factor=<scale> and pass size: viewport × scale. lint
 names a clip enlarged more than 1.25× to fill the frame (take-small). Record
-a three-second probe first and look at one frame at full size before
+a three-second probe first and compare source and export dimensions before
 scripting the whole take (film-craft rule 55).
 
 recordTake({ output, viewport, theme: "noir", prepare }, run) records the
@@ -1386,8 +1394,7 @@ Helpers that save a full build:
       a contact sheet of a raw clip with the second of every frame, to pick
       the pieces (from/to) of downloaded or recorded material before writing
       the scenario; the JSON lists the frames and their seconds. On the
-      finished film, sheet film.mp4 --every 1 is how an agent without a
-      player watches it: a frame a second, read in order beside the .srt
+      finished film, sheets are optional human previews. Agents check source and delivery JSON.
   stills: b2+0.3 :: the card is readable | 80% | @done   (a scene field)
       control frames of the finished film: a moment named like the rest of
       the scenario — a beat (b2, b2+0.3, b2.end-0.5), a share of the scene
@@ -1403,8 +1410,7 @@ Helpers that save a full build:
       start, for what happens between named moments — a page change in the
       middle of a shot. The build writes them to
       <film>.stills/ (a whole-film build; --only leaves them) and lists them in
-      its report ("stills": scene, moment, time, note, file); look at
-      them right after the build instead of guessing seconds. Naming stills
+      its report ("stills": scene, moment, time, note, file) for human preview. Naming stills
       does not re-render a scene. The report also gives every take's marks
       in film time after speed ("marks": scene, mark, clip, film) and the
       paths of the subtitle and chapter files ("srt", "chaptersFile").
@@ -1574,6 +1580,7 @@ Prepare Russian technical speech separately from exact screen identifiers:
 Or name a JSON file relative to the scenario: pronounce: pronunciation.json.
 A complete ~ variant overrides the dictionary for that beat. voice.rules
 replaces the film's pronounce rules; it does not merge with them.
+  agentic-screencast script --source story.md --visual
   agentic-screencast script --source story.md --speech [--json] [--voice-json '{...}']
 prints original text, prepared speech, bN and preparation method without
 synthesis, engine probes, cache writes or payment. Use the same voice override
@@ -1623,8 +1630,15 @@ function arg(k: string, d?: string): string | undefined {
  * `story.md` на её месте проверял бы не тот файл.
  */
 function sourceArg(): string {
-  const positional = rest[0] !== undefined && !rest[0].startsWith("-") ? rest[0] : undefined;
-  return arg("source") ?? positional ?? "story.md";
+  const named = arg("source");
+  if (named !== undefined) return named;
+  const switches = new Set(["--code-style", "--summary", "--keys-only", "--json", "--speech", "--visual"]);
+  for (let i = 0; i < rest.length; i++) {
+    const token = rest[i]!;
+    if (!token.startsWith("-")) return token;
+    if (!switches.has(token)) i++;
+  }
+  return "story.md";
 }
 
 // Команда работает в своём процессе, а тот — в своей группе процессов: прерывание команды
@@ -1739,10 +1753,43 @@ switch (cmd) {
     else { console.error(`${msg("cli.unknownTopic", { topic })}\n\n${HELP}`); process.exit(2); }
     break;
   }
+  case "check-code-page": {
+    const file = arg("file");
+    if (!file) throw new Error("check-code-page requires --file");
+    const {chromium} = await import("playwright");
+    const {observePage} = await import("./frame-observation.js");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      await page.goto(pathToFileURL(resolve(file)).href);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const blocks = page.locator("pre code, pre.code, [data-sc-code]");
+      const results = [];
+      for (const el of await blocks.all()) {
+        if (!await el.isVisible()) continue;
+        await el.scrollIntoViewIfNeeded();
+        await el.evaluate(node => node.setAttribute("data-sc-style-probe",""));
+        const sample = await page.evaluate(observePage, undefined);
+        results.push(...sample.codeStyles.filter(block=>block.probed));
+        await el.evaluate(node => node.removeAttribute("data-sc-style-probe"));
+      }
+      console.log(JSON.stringify({blocks:results, passed:results.length>0 && results.every(block=>block.distinct)}));
+      if (!results.length || results.some(block=>!block.distinct)) process.exitCode = 1;
+    } finally { await browser.close(); }
+    break;
+  }
+  case "code-fragment": {
+    const file = arg("file");
+    if (!file) throw new Error("code-fragment requires --file");
+    const { codeFragment } = await import("./provider/slides/code.js");
+    console.log(codeFragment(readFileSync(file,"utf8"),arg("lines")));
+    break;
+  }
   case "handover": {
     // Одни ворота перед сдачей: lint, отчёт последней сборки, контрольные кадры и чеклист.
     try {
-      const result = handover(sourceArg(), arg("film"));
+      const { narrationMode } = await import("./narration.js");
+      const result = await handover(sourceArg(), arg("film"), narrationMode(arg("narration")), rest.includes("--code-style"));
       console.log(JSON.stringify(result, null, 1));
       process.exit(result.verdict === "pass" ? 0 : 1);
     } catch (e) { console.error((e as Error).message); process.exit(2); }
@@ -1773,7 +1820,30 @@ switch (cmd) {
     // Читаемый сценарий ПЕЧАТАЕТСЯ, а не хранится файлом: копия ушла бы
     // жить своей жизнью, ради устранения чего всё и делалось.
     const source = readSource(sourceArg());
-    if (rest.includes("--speech")) {
+    if (rest.includes("--visual")) {
+      const voice = arg("voice-json");
+      const plan = speechPlan(source, voice ? JSON.parse(voice) : undefined);
+      const scenes = await Promise.all(plan.scenes.map(async (scene,i) => {
+        const raw = source.scenes[i]!;
+        const compositions = raw.provider === "report" ? await reviewCompositions(source.dir, raw.fields) : [];
+        const names = scene.beats.map(beat => beat.moment);
+        const resolveCue = (at: string) => resolveSpeechAnchor(at, names, names.length);
+        for (const composition of compositions) for (const cue of composition.cues) {
+          resolveCue(cue.at!);
+          if (cue.until) resolveCue(cue.until);
+        }
+        const spans = scene.beats.map(({anchor,moment,text,speech,focus},index) => {
+          const previous = scene.beats[index-1]?.focus;
+          const sameFocus = Boolean(focus && previous && focus.target === previous.target && focus.expression === previous.expression);
+          const actions = compositions.flatMap(composition => composition.cues
+            .filter(cue => /^b[1-9]\d*/.exec(resolveCue(cue.at!))?.[0] === anchor)
+            .map(cue => ({composition:composition.id,...cue})));
+          return {anchor,moment,text,speech,focus:focus ?? null,sameFocus,actions};
+        });
+        return {id:scene.id, provider:raw.provider, material:raw.fields.report ?? raw.fields.page ?? raw.fields.file, target:raw.fields.target, compositions, spans};
+      }));
+      console.log(JSON.stringify({scenes},null,2));
+    } else if (rest.includes("--speech")) {
       const voice = arg("voice-json");
       const plan = speechPlan(source, voice ? JSON.parse(voice) : undefined);
       console.log(rest.includes("--json") ? JSON.stringify(plan, null, 1)
@@ -1790,14 +1860,28 @@ switch (cmd) {
     console.log(JSON.stringify(readSource(sourceArg()).scenes, null, 1));
     break;
   }
+  case "delivery": {
+    try {
+      console.log(JSON.stringify(await verifyDelivery(sourceArg(), arg("out", `${HOME}/pitch.mp4`)!)));
+    } catch (error) {
+      console.error(JSON.stringify({status:"failed", reason:(error as Error).message}));
+      process.exitCode = 1;
+    }
+    break;
+  }
   case "build": {
     // Источник — вход по умолчанию; готовые данные берутся, только если
     // о них попросили явно.
     const source = arg("pitch") || arg("deck") ? arg("source") : sourceArg();
     if (source) {
-      const { src, pitchFile } = generate(source);
+      const storyDigest = createHash("sha256").update(readFileSync(source)).digest("hex");
+      const prepared = readSource(source);
+      const { src, pitchFile, sourceFiles } = generateSlides(prepared);
       const voiceJson = arg("voice-json") ?? JSON.stringify(src.voice ?? {});
-      run("build.js", ["--pitch", pitchFile, "--out", arg("out", `${HOME}/pitch.mp4`),
+      // Partial builds cannot be delivered and a key preview creates no export.
+      const sourceInputs = arg("only") || rest.includes("--keys-only")
+        ? [] : await sceneSourceInputs(prepared, sourceFiles, JSON.parse(voiceJson));
+      run("build.js", ["--pitch", pitchFile, ...(rest.includes("--code-style") ? ["--code-style"] : []), ...(rest.includes("--narration") ? ["--narration", arg("narration","")] : []), "--story-sha256", storyDigest, "--source-path", resolve(source), "--source-inputs", JSON.stringify(sourceInputs), ...(rest.includes("--summary") ? ["--summary"] : []), "--out", arg("out", `${HOME}/pitch.mp4`),
         ...(voiceJson && voiceJson !== "{}" ? ["--voice-json", voiceJson] : []),
         ...(arg("only") ? ["--only", arg("only")!] : []),
         ...(rest.includes("--keys-only") ? ["--keys-only"] : [])]);

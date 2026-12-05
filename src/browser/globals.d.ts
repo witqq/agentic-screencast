@@ -100,6 +100,8 @@ interface StageScene {
   captionEverywhere?: boolean;
   /** тексты тактов речи по порядку — для субтитров */
   beatTexts?: string[];
+  beatMoments?: Array<string | null>;
+  beatFocus?: Array<{ target: string; expression?: string; hold: boolean } | null>;
   /** конец речи сцены в секундах — граница последнего такта */
   spoken?: number;
   /** картинки стикеров, подставленные сборкой, по порядку стикеров оверлея */

@@ -27,6 +27,7 @@ import { DEVICE_CSS, deviceScene, type Device } from "./device.js";
 import { layerSafe } from "./part-label.js";
 import { anchorSeconds, estimateBeats, spotlightOverlay, type Spotlight } from "./spotlight.js";
 import { flatShare } from "./lint.js";
+import { verifyDelivery } from "./delivery.js";
 import { specOf } from "./source.js";
 import { msg } from "./msg.js";
 import { overlayEnd, type SceneOverlay } from "./overlay.js";
@@ -60,7 +61,7 @@ try { g = generateFrom(resolve(source), { ...(only ? { onlyScene: only } : {}), 
 }
 const SRC = dirname(g.pitchFile);
 const pitch = JSON.parse(readFileSync(g.pitchFile, "utf8")) as {
-  scenes: Array<RenderScene & { id: string; provider: string; kind: string; beats: Array<{ text: string; speech?: string }>; video?: boolean; tail?: number;
+  scenes: Array<RenderScene & { id: string; provider: string; kind: string; beats: Array<{ text: string; moment?: string; speech?: string; focus?: import("./source.js").BeatFocus }>; video?: boolean; tail?: number;
     freezeAt?: number; trim?: { from: number; to?: number }; captionsAt?: "bottom" | "top" | "middle" | "auto"; nativePortrait?: true; autoZoom?: AutoZoom; spotlight?: Spotlight[] }>;
   frame?: { width?: number; height?: number; fps?: number; scale?: number }; reframe?: { width: number; height: number }; theme?: Record<string, string>; tail?: number;
   safe?: { top: number; bottom: number; left: number; right: number };
@@ -68,6 +69,10 @@ const pitch = JSON.parse(readFileSync(g.pitchFile, "utf8")) as {
   captions?: { style?: "bar" | "subtitle" | "karaoke"; everywhere?: boolean; size?: number; look?: "outline" | "plate"; position?: "bottom" | "top" | "middle" | "auto" };
   providers?: Record<string, string>;
 };
+const referenceFilm = arg("timing-from");
+if (referenceFilm) await verifyDelivery(source, referenceFilm);
+const measured = referenceFilm ? JSON.parse(readFileSync(referenceFilm.replace(/\.[^./]+$/, "") + ".report.json","utf8")) as {
+  beats:Array<{scene:string; localStart:number; measuredDuration:number}> } : undefined;
 const voice = g.src.voice as { cps?: number } | null;
 const cps = Number(voice?.cps) > 0 ? Number(voice!.cps) : 15;
 const W = Number(pitch.frame?.width ?? DEFAULTS.width), H = Number(pitch.frame?.height ?? DEFAULTS.height);
@@ -116,7 +121,9 @@ const flatOf = (png: string): number => {
 for (const s of pitch.scenes) {
   if (only && s.id !== only) continue;
   // Оценка тактов: текст (или его произносимый вариант) на темп голоса.
-  const { starts, ends } = estimateBeats(s.beats, Number(s.speechAt ?? 0), cps);
+  const timed = measured?.beats.filter(b => b.scene === s.id);
+  if (!timed && s.beats.some(b => b.focus)) throw new Error("Beat focus preview requires --timing-from <current film.mp4>.");
+  const { starts, ends } = timed ? {starts:timed.map(b => b.localStart),ends:timed.map(b => b.localStart+b.measuredDuration)} : estimateBeats(s.beats, Number(s.speechAt ?? 0), cps);
   const spoken = ends.at(-1) ?? (s.beats.length ? Number(s.speechAt ?? 0) : 0);
   const page = resolve(SRC, String(s.page));
   if (!existsSync(page)) {
@@ -159,7 +166,7 @@ for (const s of pitch.scenes) {
     // `auto` uses the finished frame during a build; a preview shows its default position.
     ...((s.captionsAt ?? pitch.captions?.position) && (s.captionsAt ?? pitch.captions?.position) !== "auto" ? { captionPos: s.captionsAt ?? pitch.captions!.position } : {}),
     subMax: subtitleMax({ width: W, height: H }, pitch.safe, theme, pitch.captions?.size ?? 1),
-    beatTexts: s.beats.map((b) => b.text), spoken };
+    beatMoments: s.beats.map(b => b.moment ?? null), beatFocus: s.beats.map(b => b.focus ?? null), beatTexts: s.beats.map((b) => b.text), spoken };
   if (s.video) {
     const t = cut + (s.freezeAt ?? Math.min(at, Math.max(0, clip - 0.05)));
     source = Number(t.toFixed(2));
@@ -195,7 +202,7 @@ for (const s of pitch.scenes) {
           "-filter_complex",`[0:v]${fit}[bg];[bg][1:v]overlay=0:0:format=auto,scale=${sw}:${sh}:flags=lanczos[ui];color=c=${fill}:s=${W}x${H}[canvas];[canvas][ui]overlay=${place(sw,W,pose.x)}:${place(sh,H,pose.y)}:format=auto[in];[in][2:v]overlay=0:0:format=auto[v]`,
           "-map","[v]","-frames:v","1",file]);
       } finally { rmSync(temp,{recursive:true,force:true}); }
-      shots.push({scene:s.id,at:Number(at.toFixed(2)),file,estimated:s.beats.length>0,source});
+      shots.push({scene:s.id,at:Number(at.toFixed(2)),file,estimated:!timed && s.beats.length>0,source});
       continue;
     }
     const fill = ffmpegColour(theme["--sc-letterbox"]!);
@@ -254,7 +261,7 @@ for (const s of pitch.scenes) {
     if (share >= 0.3 && !specOf(s, pitch.providers).trailer) empty.push({ scene: s.id, share: Number(share.toFixed(2)),
       message: msg("frames.empty", { percent: Math.round(share * 100), at: at.toFixed(1) }) });
   }
-  shots.push({ scene: s.id, at: Number(at.toFixed(2)), file, estimated: s.beats.length > 0, ...(source !== undefined ? { source } : {}) });
+  shots.push({ scene: s.id, at: Number(at.toFixed(2)), file, estimated: !timed && s.beats.length > 0, ...(source !== undefined ? { source } : {}) });
 }
 
 // Лист: кадры по сетке с подписью сцены и момента. Собирается страницей, а не

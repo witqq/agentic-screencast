@@ -8,6 +8,7 @@
 // Каждый знак кладётся отдельным узлом: набор открывает знаки по одному на
 // их собственных местах, и строка не перекладывается, пока её набирают.
 import { SourceError } from "../../source.js";
+import { resolveTheme } from "../../theme.js";
 import { msg } from "../../msg.js";
 
 const KEYWORDS = new Set(`
@@ -83,6 +84,14 @@ export function highlight(text: string, range?: string): Array<{ no: number; htm
   const indent = Math.min(...picked.filter((l) => l.trim()).map((l) => /^ */.exec(l)![0].length));
   const state = { block: false };
   return picked.map((l, k) => ({ no: from + k, html: line(l.slice(Number.isFinite(indent) ? indent : 0), state) }));
+}
+
+/** An HTML scene can use the same tokenizer as a native code slide. */
+export function codeFragment(text: string, range?: string): string {
+  const palette = resolveTheme("neutral", undefined, "dark");
+  const lines = highlight(text,range).map(l => l.html.replace(/<\/?i>/g,"").replace(/<span class="tk-(\w+)">/g,
+    (_,role:string) => '<span class="tk-'+role+'" style="color:'+palette["--code-"+role]+'">'));
+  return '<pre style="background:var(--code-bg,'+palette["--code-bg"]+');color:var(--code-ink,'+palette["--code-ink"]+')"><code>'+lines.join("\n")+'</code></pre>';
 }
 
 /** «5 7-9» → [5, 7, 8, 9] */

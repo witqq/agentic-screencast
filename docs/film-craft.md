@@ -487,11 +487,9 @@ names its time zone.
 
 ## 57. Review at the size the viewer sees, and between the stills
 
-Watch a vertical film at the size of a phone screen, and look at a few frames at full size rather than
-as thumbnails of a contact sheet. Stills catch named moments; to catch what happens between them, sample
-every scene at about one frame a second (`stills: every 1s`).
+Use output dimensions, measured legibility, named beat focus and full-frame hold geometry to check the intended reading experience. The machine compares sampled regions with the final composite. Exported stills remain available for the human viewer.
 
-**Counter-example.** 180–360 px contact-sheet thumbnails can hide an empty grey lower third that is obvious on a phone, while single stills miss navigation between them. Inspect full-size frames and sample the interval.
+**Counter-example.** Good layout at the source size can become illegible after a crop. Inspect the reported crop, output measurements and focus failures before accepting the shot.
 
 ## 58. One subject per frame, large, in every format
 
@@ -576,3 +574,5 @@ readable final state; the karaoke word does not scale; a film for a page ships a
 a reader who asked for less motion (`web --poster`). Rule 9 asks the scene to develop, while allowing a stable result and purposeful reading holds.
 
 **Counter-example.** A breathing glow, drifting grid, travelling sheen and live particles behind the same slide create unrelated constant motion. Coordinate movement around the intended focus and quiet it for reading.
+
+For a technical explanation, a worked value should reveal the mechanism where the listener needs it. Keep a stable owner in view while its value changes, or show the two call sites together while control passes between them. Use the [named moments and scene examples](directed-scenes.md#follow-the-subject-through-a-sentence) to decide where emphasis should move or remain still.

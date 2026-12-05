@@ -5,7 +5,7 @@ These three films combine Report compositions with existing Screencast effects. 
 From a copy of this directory, with Screencast installed, use Node 24.18 or newer and install Report:
 
 ```sh
-npm install --save-dev agentic-report@0.21.0
+npm install --save-dev agentic-report@0.22.0
 node prepare.mjs
 agentic-screencast build first-edit.md --out first-edit.mp4
 agentic-screencast build theme-color.md --out theme-color.mp4

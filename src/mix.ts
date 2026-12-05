@@ -17,7 +17,7 @@
 //    лежит под словами: удар в паузе звучит в полную силу, а его хвост уходит под голос;
 //  - итог нормируется по громкости (LUFS) с потолком пика.
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { closeSync, openSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { msg } from "./msg.js";
 
@@ -209,6 +209,24 @@ export interface MixReport {
  */
 const PEAK = -1.5;
 
+/** Each filesystem write stays bounded even when the full PCM track exceeds 2 GiB. */
+export function* pcmChunks(samples: Float32Array): Generator<Uint8Array> {
+  const chunkBytes = 16 * 1024 * 1024;
+  for (let offset = 0; offset < samples.byteLength; offset += chunkBytes) {
+    yield new Uint8Array(samples.buffer, samples.byteOffset + offset,
+      Math.min(chunkBytes, samples.byteLength - offset));
+  }
+}
+
+export function writePcm(file: string, samples: Float32Array): void {
+  const descriptor = openSync(file, "w");
+  try {
+    for (const chunk of pcmChunks(samples)) writeFileSync(descriptor, chunk);
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
 /**
  * Свести звук ролика в стерео WAV. Речь сцен кладётся по их началам во
  * времени ролика (с учётом перекрытий переходов), подложка — с огибающей,
@@ -263,7 +281,7 @@ export function mixFilm(opts: {
       underSpeech: hit.length > 0, ...(hit.length ? { ducked: mode } : {}) });
   }
   const raw = `${opts.out}.f32`;
-  writeFileSync(raw, Buffer.from(mix.buffer, mix.byteOffset, mix.byteLength));
+  writePcm(raw, mix);
   const input = ["-f", "f32le", "-ar", String(RATE), "-ac", "2", "-i", raw];
   if (opts.loudness === undefined) {
     execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", ...input, "-c:a", "pcm_s16le", opts.out]);

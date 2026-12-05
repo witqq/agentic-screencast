@@ -83,7 +83,15 @@ export type { VoiceData } from "./voice/types.js";
  * ссылается на такты, поэтому оно тянется вместе с голосом, а не живёт
  * в секундах, назначенных до записи.
  */
+export interface BeatFocus {
+  target: string;
+  expression?: string;
+  hold: boolean;
+}
+
 export interface Beat {
+  moment?: string;
+  focus?: BeatFocus;
   text: string;
   speech?: string;
 }
@@ -168,6 +176,8 @@ export interface Progress {
 }
 
 export interface Film {
+  /** Collect local inputs consumed by a page compiler for the delivery receipt. */
+  recordInputs?: (files: string[]) => void;
   frame?: Frame;
   encode?: Encode;
   theme?: Theme;
@@ -190,6 +200,8 @@ export interface Film {
 }
 
 export interface Source {
+  /** Snapshots of optional inputs at the point where authoring references are resolved. */
+  resolvedInputs?: Array<{path: string; digest: string | null}>;
   title: string;
   /** языки, на которых написан сценарий: язык шапки и все `.xx` и `[xx]` */
   langs?: string[];
@@ -498,19 +510,36 @@ const err = (line: number, why: string): never => {
 
 export function beatsOf(prose: string[]): Beat[] {
   const beats: Beat[] = [];
+  const names = new Set<string>();
+  let moment: string | undefined;
   let text: string[] = [];
   let speech: string[] = [];
+  let focus: BeatFocus | undefined;
   const close = (): void => {
     const t = text.join(" ").replace(/\s+/g, " ").trim();
     const s = speech.join(" ").replace(/\s+/g, " ").trim();
-    if (t || s) beats.push(s ? { text: t || s, speech: s } : { text: t });
+    if (moment && !t && !s) throw new SourceError("A named moment needs narration: "+moment);
+    if (focus && !t && !s) throw new SourceError("A focus needs a narration beat.");
+    if (t || s) beats.push({ text: t || s, ...(moment ? {moment} : {}), ...(s ? { speech: s } : {}), ...(focus ? { focus } : {}) });
+    focus = undefined;
+    moment = undefined;
     text = [];
     speech = [];
   };
   for (const raw of prose) {
     const line = raw.trim();
     if (!line) { close(); continue; }
-    if (line.startsWith("~")) speech.push(line.slice(1).trim());
+    if (/^@moment\b/.test(line)) {
+      close();
+      const id = /^@moment\s+([a-z][a-z0-9-]*)$/.exec(line)?.[1];
+      if (!id || names.has(id)) throw new SourceError("Expected a unique @moment name in this scene: "+line);
+      names.add(id);
+      moment = id;
+    } else if (/^@(focus|hold)\b/.test(line)) {
+      const match = /^@(focus|hold)\s+([\w.:-]+)(?:\s+::\s+(.+))?$/.exec(line);
+      if (!match || focus) throw new SourceError("Use one @focus or @hold target [:: exact expression] per narration beat.");
+      focus = { target: match[2]!, hold: match[1] === "hold", ...(match[3] ? { expression: match[3] } : {}) };
+    } else if (line.startsWith("~")) speech.push(line.slice(1).trim());
     else text.push(line);
   }
   close();
@@ -788,6 +817,7 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
     const conflicts: string[] = [];
     const beats = beatsOf(prose);
     const caption = beats.map((b) => b.text).join(" ").replace(/\s+/g, " ").trim();
+    if (s.provider === "video" && beats.some(beat => beat.focus)) throw new SourceError("DOM beat focus needs a rendered scene, not captured video.");
     s.beats = beats;
     // Речь обязательна всем, кроме видов, объявивших себя молчаливыми:
     // ею задаётся длина сцены, и её отсутствие — почти всегда обрыв
@@ -837,7 +867,7 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
     // Отметки живого дубля: `@имя` в полях видеосцены становится секундами
     // из файла отметок рядом с роликом, до всех остальных проверок.
     if (!missingMaterial && spec(s).video && s.fields.file) {
-      const full = marksOf(resolve(out.dir, s.fields.file));
+      const full = marksOf(resolve(out.dir, s.fields.file), (path, digest) => { (out.resolvedInputs ??= []).push({path, digest}); });
       // Кусок дубля: `from`/`to` — секунды или отметки исходного клипа. Дальше все секунды клипа
       // в сцене — отметки, `speed`, `freezeAt`, `stills` — считаются от начала куска.
       let trim: Trim | undefined;

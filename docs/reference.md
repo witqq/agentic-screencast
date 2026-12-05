@@ -55,7 +55,7 @@ Open `tool-atlas/index.html` to play native slide and overlay previews. Add `--t
 
 ## Directed compositions and interface orientation
 
-The [directed-scenes guide](directed-scenes.md), also printed by `agentic-screencast help composition`, provides five Report layouts (`diagram-code`, `pipeline`, `before-after`, `overview-detail`, `ownership`) and ten actions (`reveal`, `focus`, `connect`, `trace`, `transfer`, `copy`, `replace`, `compare`, `camera`, `annotate`), with stable groups and dynamic slots. A `report` scene binds their speech anchors to measured narration. These compositions require Agentic Report 0.21.0 or newer; the guide gives the installation command. Select a stage with `target: [data-composition-id="first-edit"]`; the shot fits that complete stage and leaves surrounding page prose outside it; use `zoom: 1` and `spotFrom: 999s` when the composition owns the camera. [Three worked films](../example/directed-compositions/README.md) combine the actions with existing perspective, dolly, 3D entrances and transitions.
+The [directed-scenes guide](directed-scenes.md), also printed by `agentic-screencast help composition`, provides Report layouts (`diagram-code`, `pipeline`, `decision`, `lifecycle`, `before-after`, `overview-detail`, `ownership`) and ten actions (`reveal`, `focus`, `connect`, `trace`, `transfer`, `copy`, `replace`, `compare`, `camera`, `annotate`), with stable groups and dynamic slots. A camera hold keeps the fitted scale; an explicit pan travels across a wide target. A `report` scene binds their speech anchors to measured narration. These compositions require Agentic Report 0.22.0 or newer; the guide gives the installation command. Select a stage with `target: [data-composition-id="first-edit"]`; the shot fits that complete stage and leaves surrounding page prose outside it; use `zoom: 1` and `spotFrom: 999s` when the composition owns the camera. [Three worked films](../example/directed-compositions/README.md) combine the actions with existing perspective, dolly, 3D entrances and transitions.
 
 Show every system interface whole before focusing on a part, in landscape, portrait, square, still images and presentations alike. Automatic portrait conversion of a landscape page, or a capture video identified by `autoZoom` or capture marks, contains the whole source frame first and then moves smoothly to its detail. It does not postpone narration or source actions. With no focus, the overview remains. Native portrait layouts need an authored orientation shot; ordinary unmarked video keeps its existing framing. The [interface example](../example/interface-overview/README.md) shows the complete sequence.
 
@@ -244,7 +244,7 @@ A scene is a block: a heading with an identifier and a kind, several
 "key: value" fields, then speech as ordinary paragraphs without quotes. It can
 be prepared by an agent or a person, and the engine receives the text to voice.
 
-**A scene's speech is divided into beats: one paragraph is one beat.** A beat has its own
+A paragraph normally forms one beat. A line containing `@moment name` starts a measured part, including inside the paragraph. Names are unique within each scene. A `~` line replaces the speech of that part. Use `script --visual` to see the sequence of text, spoken form, focus and Report actions. A beat has its own
 recording, its own length and its own cache key; the scene duration is the sum of the beats
 plus a tail. Re-recording one beat does not touch its neighbours. A line starting with `~`
 sets the spoken variant of its beat: the ordinary text stays on screen and in front of the
@@ -598,6 +598,14 @@ npx agentic-screencast provider-check 'python3 /path/provider.py'
 
 ## Checks
 
+### Code-tour frames and narration
+
+The current build report identifies the scenario and exported bytes. Each beat includes display text, prepared speech, audio key, measured start and duration. For declared focus, the report names the target and expression, sampled film frames and any failed condition. The renderer observes hold geometry on every rendered frame. Uninstrumented beats carry `not-requested`.
+
+Write `@focus owner :: hit?.target` on its own line in the narration paragraph. Use `@hold owner` to require a stationary target. A Report object or slot (for example `owner:value`) already has an address. For a custom page set `data-scene-target="owner"`. One matching object and expression are required. The source receives the active `data-sc-beat-focus` attribute. Rendering uses measured narration starts. The build compares small regions of the actual export with enabled and disabled focus and tracks hold geometry. `build --summary` returns structured failures by beat. `delivery --source story.md --out film.mp4` checks the current build receipt and file digests. `frames --timing-from film.mp4` uses the measured timing for a human preview. An unrequested focus has no visibility guarantee. Agents use data; media playback is for the audience.
+
+For a soft image, compare `viewport`, `dpr`, PNG `capture`, then `audit.measured.video.width/height`. For raster images compare the selected file's physical `sourceWidth/sourceHeight` with its displayed bounds and density, accounting for `object-fit` and clipping. A vector or an unmeasured resource has null physical dimensions. For a crisp 1080p code shot at a 1280×720 CSS layout, the technical examples use `frame: {"width":1280,"height":720,"fps":24,"scale":1.5}`. Increase the original raster density or redraw the code from text when the source has too few pixels. The cache rechecks the local resources that Chromium actually loaded, including SVG documents inside an object, before reusing the matching segment and observations.
+
 **The build audits encoded streams and chapters, but does not judge the visual
 frame.** Too much text, a line overflowing the edge and an unreadable
 caption are the business of `check`, and you have to run it yourself.
@@ -943,3 +951,9 @@ so much that what was promised would be cut off by the edge.
 
 It does not decide for the author which story, meaning of an action, fact or voice to show:
 live actions are recorded, but checking that the viewer understood them is the agent's job.
+
+For a contracted voice-over or silent export, pass the same `--narration spoken|silent` to build and handover. Spoken mode checks a measured sample of each source beat against the encoded mix. The receipt gives its engine, position, level and correlation. A stub, inaudible sample or unrelated soundtrack fails handover. This measures signal presence, not pronunciation.
+
+Use the native code scene with file and lines, or generate a safe HTML excerpt for a custom page with `agentic-screencast code-fragment --file source.ts --lines 3-10`. Put the result inside a named scene target. Pass `--code-style` to both build and handover for a technical walkthrough. Browser observations measure distinct visible token colours per block at sampled beats independently of expression focus; the gate rejects monochrome blocks. Use a page with stable code for line-by-line narration.
+
+For a compiled standalone HTML page, run `agentic-screencast check-code-page --file page.html`. It scrolls visible code blocks into view and returns per-block browser measurements. Film receipts measure sampled states at capture time; the result does not rate code semantics or an entire layout.

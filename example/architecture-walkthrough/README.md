@@ -5,12 +5,12 @@ Four scenes teach one mechanism: content copying, the time/state/DOM call chain,
 Use Node 24.18 or newer and Screencast's installed package or built checkout. From a new film directory:
 
 ```sh
-npm install --save-dev agentic-report@0.21.0
+npm install --save-dev agentic-report@0.22.0
 node <screencast-root>/example/architecture-walkthrough/prepare.mjs --report ./node_modules/agentic-report
 node <screencast-root>/dist/agentic-screencast.js build story.md --out draft.mp4
 ```
 
-The helper does not replace an existing story or installed dependency. Report 0.21.0 or newer supplies the composition model, routing and companion source. `architecture.html` is also an ordinary built page. `execution.json` contains real function results; `SOURCE-MAP.md` locates the real callers, arguments, results, ownership and clock/resize boundaries.
+The helper does not replace an existing story or installed dependency. Report 0.22.0 or newer supplies the composition model, routing and companion source. `architecture.html` is also an ordinary built page. `execution.json` contains real function results; `SOURCE-MAP.md` locates the real callers, arguments, results, ownership and clock/resize boundaries.
 
 The packaged story uses the free silent draft voice. For an authorized spoken final, set `voice` to the selected engine/name (for example an already configured SpeechKit voice) and build once with that voice. Credentials belong in the engine's environment, never in the scenario. The actual audio durations bind the Report's bN cues automatically.
 

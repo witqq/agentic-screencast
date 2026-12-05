@@ -6,6 +6,7 @@
 // `speed` и `spotlight`, и секунды угадывать не нужно: переснятый дубль
 // приносит новые отметки, а сценарий остаётся прежним. След кликов даёт
 // `autoZoom`: камера сама наезжает туда, где был клик.
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { OverlayCamera } from "./overlay.js";
 import { pushScale } from "./camera.js";
@@ -30,10 +31,12 @@ export interface TakeMarks {
 }
 
 /** Отметки ролика или undefined, если ролик снят не через capture. */
-export function marksOf(video: string): TakeMarks | undefined {
+export function marksOf(video: string, record?: (path: string, digest: string | null) => void): TakeMarks | undefined {
   const file = `${video}.marks.json`;
-  if (!existsSync(file)) return undefined;
-  return JSON.parse(readFileSync(file, "utf8")) as TakeMarks;
+  if (!existsSync(file)) { record?.(file, null); return undefined; }
+  const bytes = readFileSync(file);
+  if (record) record(file, createHash("sha256").update(bytes).digest("hex"));
+  return JSON.parse(bytes.toString("utf8")) as TakeMarks;
 }
 
 /** Кусок дубля, который показывает сцена: секунды исходного клипа. */
