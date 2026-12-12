@@ -16,7 +16,7 @@ Use a diagram when topology, branching, containment, responsibility or causality
 
 ## Choose a view the reader can use
 
-Start with the user's action and its visible outcome. Write for an engineer following the implementation. At the call that depends on existing architecture, briefly explain the unfamiliar responsibility or contract that makes the call intelligible. For instance, identify who owns the value or which implementation answers this request, then return to the concrete argument and result. Use the audience's stated knowledge to set the depth.
+Introduce the task, the part of the system that owns it and the resulting behavior. A recognizable product action can make the opening concrete. Write for an engineer following the implementation. At the call that depends on existing architecture, briefly explain the unfamiliar responsibility or contract that makes the call intelligible. For instance, identify who owns the value or which implementation answers this request, then return to the concrete argument and result. Use the audience's stated knowledge to set the depth.
 
 | Reader's question | View and reading direction |
 | --- | --- |
@@ -30,13 +30,32 @@ For example, a cache hit and miss may involve the same three participants. An ow
 
 Align peers, group by responsibility, reserve one accent for the active path, and place each label on its own connection. Keep an object's name and position recognizable across views. When edges cross labels or multiple directions compete, split the question into two views sharing an anchor. Read every visible link at the intended size as a sentence with a sender, operation or value, and recipient. At each code excerpt locate the file and symbol, identify the caller on the map, follow the concrete input to the next owner, and show where the user sees the result.
 
-For film, establish the participants before the first transfer. Keep the receiving object, arrowhead and code locator visible through the settled reading beat. Pause the actual frame at delivery, mute it, trace the value, then play the cut into the next call. If the viewer has to reconstruct a clipped label or guess which of two lines moved, reframe or split that shot.
+For film, establish the participants before the first transfer. Keep the receiving object, arrowhead and code locator visible through the settled reading beat. Use the named cue, caption text and build observations to check the receiving object at delivery and the transition to the next call. A human can pause on delivery to trace the value. Agent preview follows the [media permissions](workflows.md#technical-verification-and-handoff). If the viewer has to reconstruct a clipped label or guess which of two lines moved, reframe or split that shot.
 
 The installed Report skill's **Match the question to the representation** table (in `skills/agentic-report/references/architecture-films.md` within the Report package) is the common authoring guide for pages and films. In a film, establish the predicate and both outcomes before tracing one branch; for a lifecycle, hold the object identity and change the state when the event is spoken. Use lifelines for ordered calls, a grouped map for owners, aligned values for transformations, and a table for dense pairwise lookup. Use a `report` scene with the same Markdown; bind a named composition when its changes follow narration beats. Check the installed compiler's schema before choosing a new kind.
 
 These distinctions draw on [C4 component diagrams](https://c4model.com/diagrams/component), [C4 dynamic diagrams](https://c4model.com/diagrams/dynamic), [sequence notation](https://mermaid.js.org/syntax/sequenceDiagram.html), [state notation](https://mermaid.js.org/syntax/stateDiagram.html), and the [controlled node-link/matrix comparison](https://mohammad.ghoniem.info/research/ivs-usability-2005.pdf). The study informs the choice between following a path and looking up adjacency; the proposed film staging is an authoring recommendation.
 
 The [decision and lifecycle film examples](../example/technical-views/README.md) use the same two sources as the standalone reports.
+
+## Clear technical explanations
+
+Apply these rules to authored prose, narration, captions and code explanations. Give the reader or viewer the context the authors shared while doing the work.
+
+1. State the task and what the person will understand or be able to do.
+2. Introduce each entity and unfamiliar term before using it. Explain its purpose, not only its expanded name.
+3. Name the actor and action. Prefer a precise verb: "The session stores the matrix."
+4. Develop ideas in an order the viewer can follow. Let each paragraph or beat answer a question and connect to the next. Use complete, connected sentences.
+5. Use the same term for the same entity. Preserve actual class, method, field and command names.
+6. Follow the initial state, operation and result in order. Put a condition before its action and make cause and effect explicit.
+7. For a component, show its inputs, owned state, computation and recipient. Explain its responsibility instead of paraphrasing code lines.
+8. Match each non-obvious mechanism to a concrete example when it helps explain the code. Show values before and after with the relevant real lines. Connect examples when the underlying mechanism has a meaningful link.
+9. Remove filler, repetition and bureaucratic phrases. Retain the reasons, limitations, intermediate relations and context needed for understanding.
+10. Do not invent facts. Distinguish observed behavior from assumptions and preserve material uncertainty and qualifications.
+
+Before handoff, check that the person can tell who acts, where the data comes from and why each operation exists without reading the conversation. For Russian, use natural grammar and full sentences; do not mechanically import English word limits or grammar rules. Diagrams, tables and code support the explanation rather than replacing its missing context. These are authoring rules, not a claim of formal ASD-STE100 compliance.
+
+Use the native code scene with a file and lines, or generate HTML with `code-fragment --file source.ts --lines 3-10`. Put the excerpt inside a named target. Keep stable code for detailed reading. Use `--code-style` on build and handover to check visible syntax colours independently of focus. For standalone compiled HTML, `check-code-page --file page.html` scrolls visible code blocks into view and returns the sampled colour measurements.
 
 ## Make the scene develop with the speech
 
@@ -75,6 +94,6 @@ Adapt these combinations to the operation and audience. A combination illustrate
 
 The architecture-walkthrough example uses the actual Report composition model, browser renderer, page clock and Screencast speech bridge. It varies ownership, pipeline, before/after and diagram/code staging, moves a value, changes concrete bodies and focuses real lines with measured narration. Its preparation helper records actual function results and object identities. Those example values illustrate this tool's behavior; they are not evidence of an unrelated product or a deep copy in its data model.
 
-Adapt the operation, evidence and arrangement to the subject. A teaser may begin on a surprising result; a debugging explanation may reconstruct a failure; a code tour may follow a caller. Whole-interface orientation remains the specific requirement for interface material, not a story shape imposed on every architecture.
+Adapt the operation, evidence and arrangement to the subject. A teaser may begin on a surprising result; a debugging explanation may reconstruct a failure; a code tour may follow a caller. Use whole-interface orientation when the viewer needs to locate a control or outcome in the product. A map of owners can introduce a mechanism that runs behind the screen.
 
 Keep the architecture map's responsibilities stable while named value slots or a separate example develop. Use short Report `annotate` notes tied to the actual code lines and receiving objects, then hand attention back to the map. `until` follows the measured narration; source code and copy text stay exact. A call, returned data, event and ownership use distinct connection meanings and concrete labels. The screen should explain the shown cause and consequence without voice or subtitles, while narration interprets them without competing with several reading tasks.

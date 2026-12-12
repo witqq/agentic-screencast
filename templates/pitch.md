@@ -1,13 +1,13 @@
-# Pitch: <company in one sentence>
+# Pitch: <the decision your audience faces>
 lang: en
 voice: {"engine":"stub","name":"silent","cps":15}
 captions: {"style":"subtitle","look":"plate","everywhere":true}
 flow: auto
 
 ## purpose · slides.hero
-kicker: <Company>
-title: <What the company does, in one ==declarative== sentence>
-body: <Who it serves and the change it makes for them.>
+kicker: <Who faces the problem>
+title: <The moment something ==changes== for them>
+body: <What is at stake and why it matters today.>
 image: pages/result.svg
 text: blur
 move: dolly
@@ -20,9 +20,9 @@ left: Today (bad) :: <how they cope now> | <what it costs them>
 right: What could be (good) :: <the outcome they want>
 at: b1 b1 b2
 
-<Act one: the audience is the hero. Name their current reality and the conflict in one sentence.>
+<Follow one person through the problem. What happens when they try to solve it today?>
 
-<Contrast: what could be instead. Keep "what is" and "what could be" alternating through the film.>
+<Name the outcome they want. Show the action that could get them there in the next scene.>
 
 ## solution · page
 page: pages/live-shot.html
@@ -39,14 +39,14 @@ at: b1 b1 b1
 <One sentence per trend, ending on why the product fits this moment.>
 
 ## traction · slides.counter
-kicker: Proof
-title: <The one number that proves demand>
+kicker: Evidence
+title: <What the measured result lets us say>
 values: 100 :: <what it measures> | 25% :: <what it measures>
 spark: 20 35 50 70 100 | 5 9 14 20 25
 pace: calm
 note: <where the numbers come from>, <month> <2026>
 
-<Take the numbers from the source, never estimate them on screen.>
+<Replace the example data with sourced observations and explain their limits. If demand is unknown, show a test instead.>
 
 ## ask · slides.outro
 kicker: The ask

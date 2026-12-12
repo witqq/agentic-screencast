@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -88,6 +89,8 @@ ${id} original
   assert.deepEqual(overview[0]!.cues.map(c=>c.at),["b2@handoff"]);
  }
  assert.throws(()=>resolveSpeechAnchor("b2.end@typo",[null,"handoff"],2),/Missing or ambiguous/);
+ await assert.rejects(reviewCompositions(dir, { report: "report.md", target: "[data-composition-id=missing]" }),
+  /Report camera target is missing/u);
 
  const browser = await chromium.launch();
  try {
@@ -115,6 +118,55 @@ ${id} original
    assert.ok(seen.rect.left>=0 && seen.rect.top>=0 && seen.rect.right<=viewport.width && seen.rect.bottom<=viewport.height*.9,JSON.stringify(seen.rect));
    assert.equal(seen.siblingsHit,false,"clipped siblings cannot occupy the filmed margin");
    await page.close();
+  }
+  writeFileSync(join(dir, "page.html"), '<h1>Other scene</h1>');
+  const story = `# Diagnose the scene camera
+lang: en
+voice: {"engine":"stub","cps":20}
+
+## report · report
+report: report.md
+target: h1)
+focusRoot: body
+zoom: 1
+spotFrom: 999s
+
+@focus value
+Explain the structure.
+
+## other · page
+page: page.html
+target: h1
+focusRoot: .absent
+mustRead: h1
+zoom: 1
+spotFrom: 999s
+
+@focus value
+Explain the next structure.
+`;
+  const cli = resolve(HERE, "../../agentic-screencast.js");
+  const home = join(dir, "cache");
+  const cases = [
+   ["h1)", { reason: "camera-target-invalid", target: "h1)" }],
+   ["[data-composition-id=missing]", { reason: "camera-target-missing", target: "[data-composition-id=missing]" }],
+   ["[data-composition-id=neighbor]", {
+    reason: "report-timing-invalid", detail: "Report cue b6 names a speech beat this scene does not have.",
+   }],
+  ] as const;
+  for (const [target, issue] of cases) {
+   writeFileSync(join(dir, "story.md"), story.replace("target: h1)", "target: " + target));
+   for (const [command, code, flags] of [["check", 1, []], ["build", 2, ["--summary", "--out", "never.mp4"]]] as const) {
+    const run = spawnSync(process.execPath, [cli, command, "--source", "story.md", ...flags], {
+     cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: home },
+    });
+    assert.equal(run.status, code, run.stderr + run.stdout);
+    const report = JSON.parse(run.stdout);
+    assert.deepEqual(report.sceneIssues, [{ scene: "report", ...issue }]);
+    assert.deepEqual(report.focus.map((row: { scene: string; status: string }) =>
+     [row.scene, row.status]), [["report", "deferred"], ["other", "failed"]]);
+    assert.equal(report.focus[1].reason, "focus-root-missing");
+   }
   }
  } finally { await browser.close(); rmSync(dir,{recursive:true,force:true}); }
 });

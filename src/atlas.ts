@@ -20,7 +20,7 @@ function examples(root: string): string[] {
   if (!existsSync(root)) return [];
   return readdirSync(root,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en')).flatMap(e=>{
     const file=join(root,e.name);
-    return e.isDirectory() ? examples(file) : e.name.endsWith('.md') && /^# [^#]/mu.test(readFileSync(file,'utf8')) && /^## .+ · /mu.test(readFileSync(file,'utf8')) ? [relative(PRODUCT_ROOT,file).split('\\').join('/')] : [];
+    return e.isDirectory() ? examples(file) : e.name.endsWith('.cinematic.json') || e.name.endsWith('.md') && /^# [^#]/mu.test(readFileSync(file,'utf8')) && /^## .+ · /mu.test(readFileSync(file,'utf8')) ? [relative(PRODUCT_ROOT,file).split('\\').join('/')] : [];
   });
 }
 function overlayCatalog(): Record<string, string[]> {

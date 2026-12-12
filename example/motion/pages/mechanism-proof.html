@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="post">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Граница тарифа</title>
+  <link rel="stylesheet" href="motion.css">
+</head>
+<body>
+<main data-at="b2">
+  <small>Игра в почту · сколько марок</small>
+  <div class="row" data-cinematic-target="flow">
+    <b>20 г</b><span>На границе</span><div class="stamp"><i></i></div>
+  </div>
+  <div class="answer">
+    <div class="row" data-cinematic-target="result">
+      <b>24 г</b><strong>На 4 г больше</strong><div class="stamp"><i></i><i></i></div>
+    </div>
+  </div>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

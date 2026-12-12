@@ -1,6 +1,10 @@
 name: Nightly browser and end-to-end checks
 
 on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/nightly.yml'
   schedule:
     - cron: '0 2 * * *'
 
@@ -13,7 +17,11 @@ concurrency:
 
 jobs:
   e2e:
-    name: Browser and end-to-end product gate
+    name: Nightly (${{ matrix.check }})
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [site, suite, 1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -23,7 +31,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.20.0
           cache: npm
@@ -34,16 +42,22 @@ jobs:
           npx playwright install chromium
 
       - name: Run the nightly gate
+        env:
+          CHECK: ${{ matrix.check }}
         run: |
           set -euo pipefail
           mkdir -p test-results
-          npm run nightly:verify 2>&1 | tee test-results/nightly.log
+          case "$CHECK" in
+            site) npm run ci:verify && node scripts/check-site.mjs ;;
+            suite) npm run suite ;;
+            *) NODE_OPTIONS="--test-shard=$CHECK/6" npm run e2e:tests ;;
+          esac 2>&1 | tee test-results/nightly.log
 
       - name: Upload diagnostics
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-results-${{ github.sha }}
+          name: nightly-results-${{ github.run_id }}-${{ matrix.check }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

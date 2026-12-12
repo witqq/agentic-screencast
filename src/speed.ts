@@ -162,7 +162,7 @@ export function parseSpeed(json: string): SpeedStep[] {
  * Возвращает `null`, когда делать нечего: вызывающему тогда не нужен ни временный файл, ни лишний
  * проход через кодек.
  */
-export function speedFilter(steps: SpeedStep[], duration: number, fps: number): string | null {
+export function speedFilter(steps: SpeedStep[], duration: number, fps: number, sourceFps = fps): string | null {
   if (!steps.length) return null;
   const last = steps[steps.length - 1]!;
   if (stepEnd(last) > duration + 0.001) {
@@ -185,22 +185,30 @@ export function speedFilter(steps: SpeedStep[], duration: number, fps: number): 
       : s.interpolate === "blend" ? `,minterpolate=fps=${fps}:mi_mode=blend` : "";
     parts.push(`[0:v]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS,setpts='(${spanOutExpr(s)})/TB'${smooth}${cfr}[p${parts.length}]`);
   };
-  for (const step of steps) {
-    plain(cursor, stepStart(step), 1);
-    if (isHold(step)) {
-      // Остановка времени — ОДИН кадр, достоенный до нужной длины: клип на этом месте не тратится,
-      // поэтому после остановки движение продолжается ровно с того же места.
-      parts.push(`[0:v]trim=start=${step.at}:end=${step.at + 1 / fps},setpts=(PTS-STARTPTS),`
-        + `tpad=stop_mode=clone:stop_duration=${step.hold}${cfr}[p${parts.length}]`);
-      cursor = step.at;
-    } else {
-      if (step.ramp || step.interpolate) span(step); else plain(step.from, step.to, step.rate);
-      cursor = step.to;
-    }
+  const spans = steps.filter((step): step is SpeedSpan => !isHold(step));
+  for (const step of spans) {
+    plain(cursor, step.from, 1);
+    if (step.ramp || step.interpolate) span(step); else plain(step.from, step.to, step.rate);
+    cursor = step.to;
   }
   plain(cursor, duration, 1);
   const labels = parts.map((_, i) => `[p${i}]`).join("");
-  return `${parts.join(";")};${labels}concat=n=${parts.length}:v=1:a=0[v]`;
+  const joined = `${parts.join(";")};${labels}concat=n=${parts.length}:v=1:a=0`;
+  const holds = steps.filter(isHold);
+  if (!holds.length) return `${joined}[v]`;
+
+  // Сдвигаем только кадры ПОСЛЕ остановки. Тогда видимый в этот момент кадр остаётся
+  // на экране, даже если исходник и фильм идут с разной частотой. Время после concat
+  // измеряется в микросекундах и уже учитывает переигранные участки, но ещё не паузы.
+  const us = (seconds: number) => Math.round(seconds * 1e6);
+  const shift = holds.map(step => `gt(PTS,${us(filmTimeOf(spans, step.at))})*${us(step.hold)}`);
+  // После setpts частота может быть неизвестна. Задаём её до клонирования последнего
+  // кадра для паузы на самом конце клипа, где сдвигать уже нечего.
+  // Редкий исходник не должен округлять паузу грубее кадра фильма.
+  const rate = cfr ? fps : Math.max(fps, sourceFps);
+  const padding = holds.reduce((sum, step) => sum + step.hold, 0);
+  return `${joined},setpts='PTS+${shift.join("+")}',fps=${rate},`
+    + `tpad=stop_mode=clone:stop_duration=${padding},trim=duration=${speedDuration(steps, duration)}[v]`;
 }
 
 /** На сколько удлинится клип после переигрывания и остановок. */

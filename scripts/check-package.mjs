@@ -44,7 +44,14 @@ const required = [
   "README.md",
   "README.ru.md",
   "docs/reference.md",
+  "dist/cinematic.js",
+  "dist/animatic.js",
+  "example/motion/mechanism-data.cinematic.json",
+  "example/technical-views/policy-story.md",
+  "example/storytelling/night.html",
   "docs/knowledge.md",
+  "docs/workflows.md",
+  "docs/technique-selection.md",
   "docs/directing.md",
   "docs/combinations.md",
   "docs/atlas.md",
@@ -107,7 +114,12 @@ try {
   if (!atlas.kinds.some((kind) => kind.name === "slides.perspective") || !atlas.commands.includes("atlas")) {
     throw new Error("installed tool atlas is incomplete");
   }
-  for (const topic of ["knowledge", "directing", "combinations", "atlas", "composition"]) {
+  const sourceGuide = JSON.parse(execFileSync(binary, ["craft", "landing", "--json"], {cwd:consumer, encoding:"utf8"}));
+  const checked = JSON.parse(execFileSync(binary, ["plan", "--source", sourceGuide.route.example], { cwd:consumer, encoding:"utf8" }));
+  if (checked.audio || checked.scenes[0]?.id !== "reply") throw new Error("Installed wordless page example is unavailable");
+  execFileSync(binary, ["new", "pitch", "--cinematic"], { cwd: consumer });
+  execFileSync(binary, ["plan", "--source", "film.cinematic.json"], { cwd: consumer });
+  for (const topic of ["knowledge", "workflows", "directing", "combinations", "atlas", "composition"]) {
     const guide = execFileSync(binary, ["help", topic], { cwd: consumer, encoding: "utf8" });
     if (!guide.startsWith("# ")) throw new Error(`installed ${topic} guide is unavailable`);
   }

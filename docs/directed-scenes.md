@@ -4,9 +4,30 @@ A film's scene should have an arrangement that explains the subject, an action t
 
 This guide covers interface orientation, Report compositions and their speech clock, worked scene recipes, existing effects, and automatic vertical conversion. Choose staging from [the viewer's understanding](directing.md) and [combination guidance](combinations.md); the worked examples offer alternatives to adapt. These are directing recommendations, not extra validation steps or per-film approval gates.
 
-## Show the whole interface before a detail
+## Keep the cause and the result in view
 
-Every system interface, in every format, first appears as its complete application screen. The viewer must be able to place the navigation, workspace and the panel being discussed before a spotlight, zoom, magnifier or crop draws attention to that panel. An isolated fragment is a poor opening because its location is unknowable. Establish a substantially different screen again after navigation.
+In the [print shop](../example/technical-views/README.md), two functions once chose their own rate. Restoring equality at the boundary changes the twenty-print order. Saying only “both now show 60” hides the cause and the risk that a shared rule could be wrong. Label an illustrative scenario as such.
+
+```text
+@moment equality
+@hold formula :: count >= 20
+@with test large for 1.5s
+The equality includes twenty prints. The lower rate applies to every print.
+```
+
+All lines belong to one paragraph. The camera target establishes the search root unless `focusRoot` selects another unique scope. The three names refer to `data-scene-target` objects. For a held expression use its exact text. Keep explanatory notes outside the copied code. In a Report excerpt, `lineStart` gives the original first line and a cue's line number is relative to that excerpt. A note can point back to the receiver as the result arrives.
+
+Use `@focus` for a moving subject, `@hold` for a stable frame around a readable anchor. Content inside a stable object can change. `@with` is optional and asks to check the other subjects throughout that same hold. The optional time is a minimum duration. A gap inside it fails the hold. Do not combine disconnected glimpses. This extra comparison costs render time, so use it when the explanation depends on seeing both objects together.
+
+If a shot fails, distinguish the words, the address and the time. Leaving out the old rule needs a script edit. Highlighting multiplication during an explanation of equality needs a target edit. Hiding the right line behind the caption needs a layout edit. The inspector can locate a real but irrelevant expression. Only comparing the source, the statement and the visible change establishes relevance.
+
+A standalone page can expose a log under disclosure. A filmed passage must supply the relevant entry itself. Inspect the selected composition before the shot, then use `script --visual --audience --timing-from film.mp4` and the actual frame to see what the viewer gets. Page preview time is illustrative. The build rebinds the steps to measured speech. Keep print and reduced-motion versions useful by preserving the final meaning in the page.
+
+## Orient the viewer before focusing on a detail
+
+<a id="show-the-whole-interface-before-a-detail"></a>
+
+When the explanation depends on locating a control or result, first establish the relevant application viewport, in any output format. The viewer must be able to place the navigation, workspace and the panel being discussed before a spotlight, zoom, magnifier or crop draws attention to that panel. A recognizable landmark or a prior overview can carry that context. After navigation, establish the new screen when its location matters to the next action.
 
 The whole screen is a map; it does not need to make every small label readable. The following detail shot is where the viewer reads the control or result. Put that movement on the narration: the first paragraph names the workspace and the location of the subject, the next names the detail and carries the push-in. Keep a recognizable landmark during the travel, or use `overlay.loupe` when the whole screen should stay visible throughout.
 
@@ -18,7 +39,7 @@ The whole screen is a map; it does not need to make every small label readable. 
 | Native portrait application | Show its whole portrait viewport first | The same narrated detail sequence |
 | Unmarked supplied recording | Default `fit: contain`, a device frame, or a separate full-view opening | Detail scenes cut from the same recording |
 
-A viewport is the complete screen currently captured, not a whole long scrollable document. Crop private data before capture while retaining enough of the application layout for orientation. A supplied fragment needs an accompanying whole-screen image or recording.
+A viewport is the complete screen currently captured, not a whole long scrollable document. Crop private data before capture while retaining enough of the application layout for orientation. For a supplied fragment, establish its location with a whole-screen image, a visible landmark or an existing overview when the viewer needs that context.
 
 ## Use Report as a scene composition tool
 
@@ -33,6 +54,8 @@ A `report` scene rebuilds the original declarative Markdown with Agentic Report.
 | What is different, or what two results come from one source? | `before-after` | Replace a result and compare the two objects |
 | Where does this fragment belong? | `overview-detail` | Keep the full interface beside its explanation and focus the relevant object |
 | Who owns the value before and after this step? | `ownership` | Copy into an independent owner, or transfer out of a temporary owner |
+| Where is each responsibility defined? | `layers` | Group peers by layer and label the cross-layer dependency |
+| Which owner acts or receives data next? | `swimlane` | Place steps in each participant’s lane and trace the handoff |
 
 Inside `::::composition{id="..." title="..." kind="..."}`, write `:::object{id="..." title="..." role="..."}` with ordinary Markdown, an image, diagram or code fence. Roles are `visual`, `source`, `result`, `code` and `detail`. Then write leaf cues:
 
@@ -50,6 +73,8 @@ Object names are local to the composition; destination objects must be distinct 
 ### Separate the stable map, changing values and attention
 
 Keep an architecture object's component name, responsibility and location stable. Use named `slot` regions for a changing example value, or a separate example/detail object for a different representation. `copy`, `transfer` and `replace` accept `slot` and destination `toSlot`, so the operation can develop without replacing the component's definition. A stable owner containing slots is changed through its named value. Report reserves the declared value states' height at the current width and reconstructs them on seek. Slots appear after the stable body; source assets still need dimensions for predictable sizing.
+
+In a split frame, keep the map or the original state readable in one region. Use the other region to bring in the called method, the value it receives and the result it produces. Reserve the space the detail will need before the first reveal. Give a wide listing its own reading view and return to the same landmark when the viewer needs the map again. For an interface action, show its initial state, the recorded action and the changed result during the relevant lines.
 
 `scene-group` keeps related objects within a named boundary; `layout="row|column|grid"` and `align="start|center|stretch"` arrange them independently of the explanation's `kind`. The automatic pipeline uses its actual number of spatial elements up to three columns. A common reading edge suits a chain, paired axes suit comparison, and groups suit common ownership or lifecycle. Use an existing Report flow diagram with groups and layered/orthogonal routing for a complex dependency network. Do not force every relationship into the same grid or fill intentional space merely because it is empty. Report's directed-scenes reference carries the exact syntax and complete grouping example.
 
@@ -76,7 +101,7 @@ report: reports/first-edit/report.md
 target: [data-composition-id="first-edit"]
 mustRead: [data-composition-object="shape"]
 zoom: 1
-spotFrom: 999s
+spotFrom: none
 
 The shape first inherits both effects from its layout.
 
@@ -87,13 +112,13 @@ The edit replaces the shadow and keeps the glow.
 The original and the local value now differ in one property.
 ```
 
-`target` selects and frames the complete composition stage, excluding surrounding page introductions and source links while reserving a caption lane; use a specific composition id rather than generic `[data-composition]`, which other Report section layouts also use. `zoom: 1` preserves the authored arrangement, while `spotFrom: 999s` prevents the page provider's default whole-stage spotlight from competing with object cues. Every selected stage cue anchor must refer to a paragraph present in this scene narration. A page can contain multiple stages with different beat counts; the target binds only its composition, including annotation end anchors. Without a composition target the whole page shares the scene's clock. Add an explicit film camera cue only when it earns a separate close-up.
+`target` selects and frames the complete composition stage, excluding surrounding page introductions and source links while reserving a caption lane; use a specific composition id rather than generic `[data-composition]`, which other Report section layouts also use. `zoom: 1` preserves the authored arrangement, while `spotFrom: none` prevents the page provider's default whole-stage spotlight from competing with object cues. Every selected stage cue anchor must refer to a paragraph present in this scene narration. A page can contain multiple stages with different beat counts; the target binds only its composition, including annotation end anchors. Without a composition target the whole page shares the scene's clock. Add an explicit film camera cue only when it earns a separate close-up.
 
-A spotlight camera holds its fitted scale after arrival. A requested `pan` continues along the target during the hold. On a static technical shot, compare successive frames within the reading beat; a code line and its label should retain their positions until the return starts.
+A spotlight camera holds its fitted scale after arrival. A requested `pan` continues along the target during the hold. On a static technical shot, read the reported hold geometry over the reading beat. A code line and its label should retain their positions until the return starts.
 
 A named composition uses the same caption-free viewport for its overview, automatically fitted close-ups and return. The camera moves continuously from the fitted overview; a complete subject stays clear of top or bottom captions through the move and hold. Middle captions remain an overlay. `scale: 1` emphasizes the target while retaining that overview. Other explicit scales remain authored multipliers and can crop the subject. Ordinary page cameras retain their page framing. For code, select the actual `pre code` after establishing the source and owner; give separate fences separate reading moments, for example `pre:nth-of-type(2) code` within the named object.
 
-Use Agentic Report 0.22.0 or newer for these recipes. Its inspector exposes composition cues to `script --visual`, and its schema supports `decision` and `lifecycle`. Install the compiler in the film project with `npm install --save-dev agentic-report@0.22.0`. Ordinary Report pages remain compatible with 0.20.0. From a Screencast source checkout, run `node <checkout>/dist/agentic-screencast.js`.
+Use Agentic Report 0.23.1 for the complete set of examples. Compositions such as decision and lifecycle also work with 0.22.0. Its inspector exposes composition cues to `script --visual`, and its schema supports `decision` and `lifecycle`. Install the compiler in the film project with `npm install --save-dev agentic-report@0.23.1`. Ordinary Report pages remain compatible with 0.20.0. From a Screencast source checkout, run `node <checkout>/dist/agentic-screencast.js`.
 
 ## Show the operation in the real code
 
@@ -139,7 +164,7 @@ A `slides.chain` with `enter: tilt3d` introduces the route, then a camera focus 
 
 ### A full interface becomes a readable detail
 
-Use the complete viewport first. The opening line names a landmark and the target's location; a camera cue at `b2` moves toward the target. Keep the target whole at the end, hold its reading shot and avoid placing subtitles over it. `captions: auto` can protect named flat controls; use an explicit top placement when the lower screen is the subject. A loupe is the better choice when the complete screen should stay in view.
+Use the complete viewport first when this establishes where the control is. The opening line names a landmark and the target's location. A camera cue at `b2` moves toward the target. Keep the target whole at the end and hold its reading shot. `captions: auto` can account for a measurable page target or a recording's camera area. Use an explicit top placement when the lower screen is the subject. A loupe can keep the complete screen in view.
 
 The buildable [interface-overview example](../example/interface-overview/story.md) shows a whole fictional operations board, a continuous move, and the orders panel. Its [README](../example/interface-overview/README.md) gives the local command. It demonstrates composition, not real product evidence.
 
@@ -164,19 +189,21 @@ Vary the composition when the viewer's question changes: a screen for orientatio
 
 ## Automatic vertical overview
 
-When converting a landscape scenario with `build --format vertical`, a `page` scene keeps its original landscape viewport. The camera first scales that complete screen to fit the portrait frame, with centered space around it, then blends into the authored detail path. This avoids both relaying out the application's screen and opening on an unexplained crop. A native `pageVertical` replacement is still laid out as its own page and must establish its own whole screen.
+When converting a landscape scenario with `build --format vertical`, a `page` scene keeps its original landscape viewport. The camera first scales that complete screen to fit the portrait frame, with centered space around it, then blends into the authored detail path. This avoids both relaying out the application's screen and opening on an unexplained crop. A native `pageVertical` replacement is laid out as its own page. Author an overview or landmark there if the audience needs orientation.
 
 The same overview applies to reframed capture takes identified by `.marks.json` or `autoZoom`. Opening actions continue at their recorded times; the conversion does not trim, freeze, repeat or postpone them. A capture without focus stays in its contained full view. A frozen video frame uses the page-camera path. Ordinary unmarked supplied video retains its existing crop behavior, so establish a UI recording explicitly with `contain`, `device`, or a full-view opening when it is not a capture take.
 
 The opening hold is at least the smaller of 1.2 seconds and one fifth of the scene, and continues until the first focus cue when that is later. The transition takes up to 0.9 seconds, also bounded by one fifth of the scene. This camera path is a function of scene time. Use a deliberate opening paragraph and `b2` focus for a meaningful orientation, rather than putting the first action into a tiny crop at time zero. The automatic overview protects spatial context; it cannot invent a missing establishing screen or restore detail absent from a low-resolution source.
 
-Captions, titles and cards render separately at output size, while interface highlights follow the material's camera. For a messenger or embedded film use `zone: plain`; a feed uses its platform zone. Whole-screen labels may be small during orientation, but the target must be readable in the following close-up. Check those two moments in the normal draft review; no extra round of validations is required.
+Captions, titles and cards render separately at output size, while interface highlights follow the material's camera. For a messenger or embedded film use `zone: plain`; a feed uses its platform zone. Whole-screen labels may be small during orientation, but the target must be readable in the following close-up. Check those two moments in the authored plan and build observations.
 
 ## Preview the actual portrait window
 
 `frames --format vertical` uses the final builder's original landscape viewport, opening overview and detail window for converted pages and captures. Native `pageVertical` sources keep their portrait layout. Preview timing uses estimated speech; final timing uses measured beats. Choose the camera with that actual window: an explicit `scale` is a multiplier, not a request to fit the whole target. Portrait conversion already enlarges the landscape height, so a small additional multiplier may suffice. Omit scale for the fitted target default, use `pan` for an intentionally wider reading area, or a loupe to retain context. For live capture, a broad text block may need a smaller explicit zoom or a `withFocusCard` without moving the camera.
 
-Inspect the target and its readable state in the existing draft step, including takes trimmed at fractional marks and previews between recorded frames. The decoded interface should remain visible beneath its captions. Changing captions or camera merely to erase a pixel warning does not improve the composition.
+For takes trimmed at fractional marks and previews between recorded frames, the decoded interface must remain visible beneath its captions. Use the existing geometry and warnings, checking the camera and caption positions in the source. A preview is available to the human reviewer. Agent preview follows the [media permissions](workflows.md#technical-verification-and-handoff).
+
+For a moving clip with `speed` or `spotlight.slow`, use `frames --timing-from film.mp4` to retrieve the exported frame at its edited timing.
 
 ## Follow the subject through a sentence
 
@@ -201,6 +228,28 @@ A plain HTML scene can reveal a value using CSS under `html[data-sc-moment="acce
 Read `agentic-screencast script --source story.md --visual` alongside the authored scene. The overview resolves Report actions, destinations and expressions; plain HTML remains available at the listed material and target. Repeated focus is a question for the editor. It can be a good choice during an extended reading. The build receipt separately shows which moments and routes were sampled, which result objects were visible, and whether each had active emphasis. A sample can verify geometry and timing. To assess the explanation, identify the operation the viewer can follow from its cause to its consequence. The paired Report and Screencast lifecycle sources are in the [technical views example](../example/technical-views/README.md).
 
 Choose the view by the question. A structural view shows ownership and dependency, a dynamic view shows the order in which the same participants collaborate, and separate views can use different scales. Introduce project terms where a reader with the expected technical background first needs them. [C4 diagrams](https://c4model.com/diagrams), [C4 dynamic diagrams](https://c4model.com/diagrams/dynamic), [Google Technical Writing on audience](https://developers.google.com/tech-writing/one/audience).
+
+## Start from a buildable explanation
+
+Choose a source by the question the viewer is following. A map can stay in view when the action needs an anchor. Reframe when the question changes.
+
+| Viewer question | Example source | What the author replaces |
+| --- | --- | --- |
+| Who depends on whose contract? | [Architecture walkthrough](../example/architecture-walkthrough/README.md) | Layers, owners, kinds of edges and exact names. |
+| Who calls and receives the result? | [Layers and participant lanes](../example/technical-views/dispatch-story.md) | Participant lanes, calls, payloads and named handoffs. |
+| Why does this input take a branch? | [Decision](../example/technical-views/decision-story.md) | Real condition, inputs and visible outcomes. |
+| How does the same state move? | [Lifecycle](../example/technical-views/lifecycle-story.md) | Object identity, states, events and transitions. |
+| What changed at the API boundary? | [Contract comparison](../example/technical-views/interface-boundary-story.md) | The same input on both sides, old and new operations, the changed guarantee. |
+| Can the subject be shown in a real running interface? | [Live capture](../example/live-capture.mjs) | Authorized start state, selectors and an observable result; keep the recording and marks. |
+| Does the idea need a surface of its own? | [Authored page and capture](../example/technical-views/guided-story.md) | A purpose-built diagram, chart or interactive model. Bind its changes to named events or record its controls with `capture-guided.mjs`. |
+
+For a chart or spatial model, keep the scale, labels and meaningful reference points consistent while the subject changes. Use exact values alongside the visible transformation when precision matters. For an original page, draw the data in any suitable DOM, SVG or canvas representation. Reserve the stable places and the changing region deliberately. Show the code at a readable scale and give the viewer the time needed to connect it to the result. A running demonstration is evidence about its actual source. An author-made model is an illustration of the documented mechanism.
+
+### JavaScript on the scene clock
+
+A page marked `<html data-sc-page>` can implement `window.renderAt(t, timeline)`. The callback receives scene time in seconds and a timeline with `duration` and `moment(name)`. The latter returns the start and end of an `@moment name` in the same scene. A missing or ambiguous name is an error. Recalculate the visible state from `t` each time so pauses, direct seeks and backward seeks work. Code outside Screencast can run the page as an ordinary interactive model; guard for an absent timeline. Existing one-argument callbacks remain usable. Build supplies measured timing and the pre-render geometry and order checks use estimated timing.
+
+Open the [technical views examples](../example/technical-views/README.md) for copyable code and commands. The examples illustrate possible treatments. Select or mix them when they explain something the viewer needs to understand.
 
 ## Layered architecture and participant lanes
 

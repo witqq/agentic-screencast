@@ -1,0 +1,50 @@
+* { box-sizing: border-box }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden }
+body { color: var(--fg); background: var(--paper); font: 500 4.4vmin/1.26 system-ui, sans-serif }
+main { --p: 1; position: absolute; inset: 14% 9% 21%; display: grid; align-content: center; gap: 4vmin }
+h1, p { margin: 0 }
+h1 { font-size: 8.5vmin; line-height: 1; letter-spacing: -.05em }
+small { display: block; font: bold 3vmin/1.25 monospace; letter-spacing: .075em; text-transform: uppercase; color: var(--tone) }
+strong { color: var(--tone) }
+.answer { opacity: var(--p); translate: 0 calc((1 - var(--p)) * 3vmin) }
+.punctuation { --paper: #221438; --fg: #fffaeb; --tone: #f9b5ff }
+.punctuation h1 { font-weight: 850; font-size: 12vmin }
+.punctuation .sentence { border-top: .2vmin solid #886ca7; padding-top: 3vmin; display: flex; justify-content: space-between; align-items: center }
+.sentence b { font-size: 7vmin; letter-spacing: -.03em }
+.sentence em { display: inline-block; font: 900 1.3em/.82 Georgia, serif; text-align: center; color: #141221; background: #cef871; border-radius: .2em; width: .63em; margin-left: .1em; padding-bottom: .14em; vertical-align: .04em }
+.sentence span { color: var(--tone); font-weight: 700 }
+.map { --fg: #183330; --tone: #8d3926; --paper: #f3ead6 }
+.map main { grid-template-columns: 50% 46%; gap: 4%; align-items: center }
+.map h1 { font: 500 8vmin/1.02 Georgia,serif; margin: 2vmin 0 3vmin }
+.map svg { width: 100%; max-height: 62vh }
+.map .place { display: grid }
+.map .place > * { grid-area: 1 / 1 }
+.map .place:has(.is-result) > :first-child, .map:not([data-cinematic-kind]) .place > :first-child { visibility: hidden }
+.post { --fg: #fff3da; --tone: #ffca7b; --paper: #073e40 }
+.post .scales { display: flex; align-items: center; gap: 9vmin }
+.post .scales svg { width: 50vmin }
+.post .scales h1 { font-size: 12vmin; margin-bottom: 3vmin }
+.post .row { font-weight: 600; font-variant-numeric: tabular-nums; display: grid; grid-template-columns: 1fr 1.4fr 1.2fr; align-items: center; gap: 4vmin; padding-top: 3vmin; border-top: .24vmin solid #77aaa9 }
+.post .stamp { min-height: 11vmin; display: flex; gap: 2vmin }
+.post .stamp i { height: 11vmin; width: 9vmin; background: #ed7a49; border: 1vmin dotted #fff5db; display: grid; place-items: center }
+.post .stamp i::after { content: ""; display: block; width: 68%; aspect-ratio: 1; background: #ffebac; border-radius: 50% }
+.train { --fg: #f6f1e7; --tone: #a4cdfd; --paper: #10233a }
+.train .ticket { width: 78%; background: #d3ebff; color: var(--paper); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3vmin; padding: 3.2vmin 5vmin; border-radius: 2vmin }
+.train .ticket small { color: #32506a; margin-bottom: 1vmin }
+.train .ticket time { font-size: 9vmin; font-weight: 750; border-left: .35vmin dashed #799ebd; padding-left: 5vmin }
+.train .ticket b { font-size: 5.3vmin }
+.train .route { display: flex; justify-content: space-between; border-top: .5vmin solid var(--tone); margin-top: 3vmin }
+.route p { display: grid; gap: 1vmin; position: relative; padding-top: 2.4vmin }
+.route p::before { content: ""; width: 2.5vmin; aspect-ratio: 1; border-radius: 50%; position: absolute; top: -1.5vmin; background: var(--tone) }
+.route p:last-child::before { right: 0 }
+.route p:nth-child(2)::before { left: 50% }
+.route p:nth-child(2) { text-align: center }
+.route p:last-child { text-align: right }
+.stamp-print { --fg: #15392f; --tone: #b13626; --paper: #ffefd5 }
+.stamp-print main { inset: 13% 20% 33% 7%; text-align: center; justify-items: center }
+.stamp-print .print { width: 68vmin; height: 49vmin; display: grid; place-content: center; gap: 3vmin; border: 1.6vmin solid; border-radius: 4vmin; rotate: -6deg }
+.stamp-print .word { font-size: 18vmin; line-height: 1; font-weight: 950; letter-spacing: .04em }
+.stamp-print .trees { display: flex; justify-content: center; gap: 4vmin }
+.stamp-print .trees i { width: 12vmin; height: 15vmin; display: block; background: currentColor; clip-path: polygon(50% 0,85% 43%,70% 43%,100% 80%,56% 80%,56% 100%,44% 100%,44% 80%,0 80%,30% 43%,15% 43%) }
+.stamp-print small { font-size: 3.8vmin; margin-bottom: 5vmin }
+.stamp-print h1 { margin-top: 6vmin; font-size: 6.4vmin }

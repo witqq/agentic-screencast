@@ -30,6 +30,7 @@ export function takeOverlay(overlay: SceneOverlay | undefined, take: TakeMarks |
     ? { ...autoZoom, size: Math.min(0.36, portraitShare / 2) } : autoZoom;
   const clicks = take?.clicks ?? [];
   const cues = take?.actions?.length ? actionZoomCues(take.actions, clicks, options) : autoZoomCues(clicks, options);
+  if (!cues.length) return overlay;
   const ordered = [...(overlay?.camera ?? []).map(cue => ({ cue, automatic: false })),
     ...cues.map(cue => ({ cue, automatic: true }))].sort((a,b) => a.cue.at-b.cue.at);
   const checked = parseOverlay(JSON.stringify({ ...overlay, camera: ordered.map(({cue}) => cue) }));

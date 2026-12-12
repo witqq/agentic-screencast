@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-sc-page>
+<head>
+<meta charset="utf-8">
+<title>A zero crosses the API boundary</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg,#111929);color:var(--ink,#e8effa);font:clamp(16px,1.8vw,25px)/1.35 system-ui}
+main{width:min(94vw,1300px);margin:4vh auto}
+h1{font-size:clamp(26px,4vw,55px);line-height:1.04;margin:.25em 0}
+p{margin:.5em 0}
+small{color:var(--acc,#81d9ef)}
+.stage{display:grid;grid-template-columns:1fr 1.15fr;gap:3vw;margin-top:3vh}
+.map,.workbench{position:relative;border:1px solid var(--line,#435269);background:var(--card,#1a2639);border-radius:1rem;padding:1.2em}
+.map ol{position:relative;display:grid;grid-template-rows:repeat(3,3.8em);gap:.65em;padding:0;list-style:none;margin:.75em 0 0}
+.map li{padding:.35em .7em;border-left:3px solid var(--line,#435269)}
+.map li[aria-current]{border-color:var(--acc,#81d9ef);background:color-mix(in srgb,var(--acc,#81d9ef) 14%,transparent)}
+#packet{position:absolute;right:1.3em;top:3.6em;border-radius:1rem;padding:.1em .55em;background:var(--acc,#81d9ef);color:#102030;font-weight:700}
+pre{margin:.7em 0;background:var(--bg,#111929);padding:.6em;border-radius:.5em;font-size:.81em}
+label,button{font:inherit}
+button,select{font:inherit;border:1px solid var(--line,#435269);border-radius:.5em;padding:.2em .5em}
+output{display:block;min-height:1.5em;color:var(--acc,#81d9ef);font-weight:700}
+</style>
+</head>
+<body>
+<main id="stage">
+  <small>RUNNABLE ILLUSTRATION</small>
+  <h1>Does zero count as a value?</h1>
+  <p>The form sends a number. The adapter decides whether to supply a default.</p>
+  <div class="stage">
+    <section class="map" aria-label="System map">
+      <strong>Path through the system</strong>
+      <ol>
+        <li id="form"><strong>Form</strong><br>Owns the requested limit</li>
+        <li id="adapter"><strong>Adapter</strong><br>Applies a default</li>
+        <li id="consumer"><strong>Consumer</strong><br>Receives the final limit</li>
+      </ol>
+      <span id="packet" aria-hidden="true">0</span>
+    </section>
+    <section class="workbench" aria-label="Result comparison">
+      <strong>Run the same input through both contracts</strong>
+      <pre><code>prior: limit || 12
+current: limit ?? 12</code></pre>
+      <label>Input
+        <select id="input"><option value="0">0</option><option value="">missing</option><option value="3">3</option></select>
+      </label>
+      <button id="run">Compare</button>
+      <p>Delivered limit</p>
+      <output id="result" data-sc-outcome="delivered" aria-live="polite">Ready</output>
+    </section>
+  </div>
+</main>
+<script>
+const input = document.querySelector("#input");
+const result = document.querySelector("#result");
+const packet = document.querySelector("#packet");
+const positions = [...document.querySelectorAll(".map li")];
+function run(limit) {
+  return `Prior: ${limit || 12} · Current: ${limit ?? 12}`;
+}
+document.querySelector("#run").addEventListener("click", () => {
+  result.textContent = run(input.value === "" ? undefined : Number(input.value));
+});
+window.renderAt = (t, timeline) => {
+  if (!timeline) return;
+  const handoff = timeline.moment("handoff");
+  const delivery = timeline.moment("delivery");
+  const travel = (start, end) => Math.min(1, Math.max(0, (t - start) / Math.max(.001, end - start)));
+  const arrival = Math.min(delivery.start + .7, delivery.end);
+  const progress = travel(handoff.start, Math.min(handoff.end, delivery.start)) +
+    travel(delivery.start, arrival);
+  const positionStep = positions[1].offsetTop - positions[0].offsetTop;
+  packet.style.transform = `translateY(${positionStep * progress}px)`;
+  const phase = t >= arrival ? 2 : t >= handoff.start ? 1 : 0;
+  positions.forEach((element, index) => {
+    if (index === phase) element.setAttribute("aria-current", "step");
+    else element.removeAttribute("aria-current");
+  });
+  result.textContent = t >= arrival ? run(0) : "Ready";
+};
+</script>
+</body>
+</html>

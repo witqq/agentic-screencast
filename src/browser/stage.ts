@@ -70,6 +70,7 @@ window.__stage = (() => {
   .__title{position:absolute;left:50%;width:calc(var(--u)*86);text-align:center;text-wrap:balance;
     font-family:var(--display);font-weight:var(--display-weight,680);text-transform:var(--display-case,none);font-size:calc(var(--u)*5.6);line-height:1.04;letter-spacing:max(-.025em,calc(-.02em + var(--display-tracking,0em)));
     color:var(--sc-title-ink);text-shadow:var(--sc-title-shadow)}
+  [data-cinematic-kind] .__title{width:calc(var(--u)*82);font-size:calc(var(--u)*4.6);line-height:1.08;overflow-wrap:anywhere}
   .__title[data-pos="center"]{top:50%}
   /* Титр сверху стоит на шаг ниже верхнего края зоны, титр снизу — там же, где нижний титр:
      на шаг выше края зоны или полосы субтитров. Двигаются они от этого края, а не от середины. */
@@ -175,6 +176,19 @@ window.__stage = (() => {
   #__st[data-format] .__badge{font-size:calc(var(--u)*1.6)}
   #__st[data-format] .__think[data-free]{width:calc(var(--sw) - var(--sc-edge) * 2)}
   #__st[data-format] .__think em{font-size:calc(var(--u)*2.2)}
+  [data-cinematic-kind="reveal"] [data-cinematic-target]:not(.is-intro):not(.is-revealed):not(.is-result){opacity:0!important;transform:scale(.96)!important;filter:blur(4px)!important}
+  [data-cinematic-kind="reveal"]:has(.is-revealed) [data-cinematic-target].is-intro:not(.is-revealed):not(.is-result){opacity:0!important;transform:scale(.96)!important;filter:blur(4px)!important}
+  [data-cinematic-kind="reveal"] [data-cinematic-target].is-intro,[data-cinematic-kind="reveal"] [data-cinematic-target].is-revealed,[data-cinematic-kind="reveal"] [data-cinematic-target].is-result,
+  [data-cinematic-kind="proof"] [data-cinematic-target].is-intro,[data-cinematic-kind="proof"] [data-cinematic-target].is-proven,[data-cinematic-kind="proof"] [data-cinematic-target].is-result{opacity:1!important;transform:none!important;filter:none!important}
+  [data-cinematic-kind="reveal"][data-cinematic-settled]:has(.is-result) [data-cinematic-target]:not(.is-result){opacity:0!important;transform:scale(.96)!important;filter:blur(4px)!important}
+  [data-cinematic-kind="proof"] [data-cinematic-target]:not(.is-intro):not(.is-proven):not(.is-result){opacity:.4!important;transform:scale(.94)!important;filter:blur(4px)!important}
+  [data-cinematic-kind="transformation"] [data-cinematic-target].is-transforming{opacity:.65!important;transform:scale(.94)!important;filter:blur(2px)!important}
+  [data-cinematic-kind="transformation"] [data-cinematic-target].is-transformed{opacity:1!important;transform:scale(1.04)!important;filter:none!important}
+  [data-cinematic-kind="assembly"] [data-cinematic-target].is-assembling,[data-cinematic-kind="assembly"] [data-cinematic-target].is-assembled{display:flex!important;align-items:center;gap:var(--space-s);flex-wrap:wrap}
+  [data-cinematic-kind="assembly"] [data-cinematic-target].is-assembled>*{flex:1 1 auto}
+  [data-cinematic-kind="mechanism"] [data-cinematic-target].is-active{transform:translateX(2%)!important}
+  [data-cinematic-kind="mechanism"] [data-cinematic-target].is-complete{transform:translateX(0)!important}
+  [data-cinematic-kind="contrast"] [data-cinematic-target].is-contrasted{transform:scale(1.03)!important}
   `;
   const CURSOR = `<svg id="__cur" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
     <path d="M4 2 L4 20 L9 15.5 L12 22 L15 20.5 L12 14.2 L19 14 Z"/></svg>`;
@@ -420,52 +434,60 @@ window.__stage = (() => {
   let pageKinetic: HTMLElement[] = [];
   let own = false;
   const kineticUnits = new WeakMap<HTMLElement, { units: HTMLElement[]; style: string; letters: boolean;
-    plain: Node[]; split: Node[]; showing: "plain" | "split" }>();
+    attribute: string | null; plain: Node[]; split: Node[]; showing: "plain" | "split" }>();
 
   /** Разбить узел на единицы кинетики. Разбивка делается один раз. */
   function kineticMount(node: HTMLElement, style: string): void {
     if (kineticUnits.has(node)) return;
-    let text = "";
-    for (const n of Array.from(node.childNodes)) {
-      text += n instanceof HTMLImageElement && n.classList.contains("__emoji") ? n.alt : n.textContent ?? "";
-    }
     const letters = LETTER_STYLES.includes(style);
     // Исходный текст сохраняется: собравшаяся фраза снова показывает его целиком.
     // Буквы отдельными узлами теряют кернинг пар, и без возврата устоявшаяся
     // строка стояла бы чуть шире обычной.
     const plain = Array.from(node.childNodes);
-    node.textContent = "";
+    node.replaceChildren(...plain.map(child => child.cloneNode(true)));
+    node.normalize();
     const units: HTMLElement[] = [];
-    for (const part of text.split(/(\s+)/)) {
-      if (!part) continue;
-      if (/^\s+$/.test(part)) { node.appendChild(document.createTextNode(" ")); continue; }
-      // Слово не рвётся: буквы лежат внутри неразрывного узла слова.
-      const word = document.createElement("span");
-      word.className = "__kw";
-      word.style.cssText = "display:inline-block;white-space:nowrap";
-      if (letters) {
-        for (const ch of graphemes(part)) {
-          const u = document.createElement("span");
-          u.className = "__ku";
-          u.style.display = "inline-block";
-          const picture = emojiImage(ch);
-          if (picture) u.appendChild(picture); else u.textContent = ch;
-          if (style === "flap" && !picture) {
-            // Шум рисуется поверх настоящей буквы, а сама буква держит место.
-            u.style.position = "relative";
-            const noise = document.createElement("b");
-            noise.className = "__kn";
-            noise.style.cssText = "position:absolute;left:0;right:0;top:0;text-align:center;font-weight:inherit";
-            u.appendChild(noise);
+    const textNodes: Array<Text | HTMLImageElement> = [];
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    while (walker.nextNode()) {
+      const current = walker.currentNode;
+      if (current instanceof Text || (current instanceof HTMLImageElement && current.classList.contains("__emoji"))) textNodes.push(current);
+    }
+    for (const textNode of textNodes) {
+      if (textNode instanceof HTMLImageElement) { units.push(textNode); continue; }
+      const fragment = document.createDocumentFragment();
+      for (const part of (textNode.data ?? "").split(/(\s+)/)) {
+        if (!part) continue;
+        if (/^\s+$/.test(part)) { fragment.appendChild(document.createTextNode(" ")); continue; }
+        // Слово не рвётся: буквы лежат внутри неразрывного узла слова.
+        const word = document.createElement("span");
+        word.className = "__kw";
+        word.style.cssText = "display:inline-block;white-space:nowrap";
+        if (letters) {
+          for (const ch of graphemes(part)) {
+            const u = document.createElement("span");
+            u.className = "__ku";
+            u.style.display = "inline-block";
+            const picture = emojiImage(ch);
+            if (picture) u.appendChild(picture); else u.textContent = ch;
+            if (style === "flap" && !picture) {
+              // Шум рисуется поверх настоящей буквы, а сама буква держит место.
+              u.style.position = "relative";
+              const noise = document.createElement("b");
+              noise.className = "__kn";
+              noise.style.cssText = "position:absolute;left:0;right:0;top:0;text-align:center;font-weight:inherit";
+              u.appendChild(noise);
+            }
+            word.appendChild(u);
+            units.push(u);
           }
-          word.appendChild(u);
-          units.push(u);
+        } else {
+          setRichText(word, part);
+          units.push(word);
         }
-      } else {
-        setRichText(word, part);
-        units.push(word);
+        fragment.appendChild(word);
       }
-      node.appendChild(word);
+      textNode.replaceWith(fragment);
     }
     // Искры и холст частиц — часть собираемой фразы: они живут среди единиц и уходят вместе с ними.
     if (style === "sparkle" || style === "swarm") {
@@ -488,14 +510,25 @@ window.__stage = (() => {
       node.appendChild(cv);
       swarms.set(node, { cv, pts: null, pad: [0, 0] });
     }
+    const attribute = node.getAttribute("data-kinetic");
     node.dataset.kinetic = style;
-    kineticUnits.set(node, { units, style, letters, plain, split: Array.from(node.childNodes), showing: "split" });
+    kineticUnits.set(node, { units, style, letters, attribute, plain, split: Array.from(node.childNodes), showing: "split" });
+  }
+
+  function kineticPlain(node: HTMLElement): void {
+    const k = kineticUnits.get(node);
+    if (!k) return;
+    if (k.attribute === null) node.removeAttribute("data-kinetic");
+    else node.setAttribute("data-kinetic", k.attribute);
+    if (k.showing !== "plain") node.replaceChildren(...k.plain);
+    k.showing = "plain";
   }
 
   /** Состояние фразы в момент t: вход начинается в `at`. Возвращает долю готовности всей фразы. */
   function kineticAt(node: HTMLElement, t: number, at: number): number {
     const k = kineticUnits.get(node);
     if (!k) return 1;
+    node.dataset.kinetic = k.style;
     const n = k.units.length;
     // Фраза собирается не дольше секунды с небольшим, сколько бы в ней ни было единиц.
     const step = Math.min(k.letters ? 0.03 : 0.08, 1.1 / Math.max(1, n));
@@ -625,9 +658,10 @@ window.__stage = (() => {
     // Показ зависит только от t: собрано — исходный текст, иначе — единицы. Дуга, сбой и доля
     // остаются единицами и собранными: их вид после сборки — не исходная строка.
     const want = done >= 1 && !LASTING.includes(k.style) ? "plain" : "split";
-    if (k.showing !== want) {
-      node.replaceChildren(...(want === "plain" ? k.plain : k.split));
-      k.showing = want;
+    if (want === "plain") kineticPlain(node);
+    else if (k.showing !== "split") {
+      node.replaceChildren(...k.split);
+      k.showing = "split";
     }
     return done;
   }
@@ -681,7 +715,8 @@ window.__stage = (() => {
     const textOn = smoothIn(P, 0.78, 1);
     for (const u of units) { u.style.opacity = textOn.toFixed(3); u.style.transform = "none"; u.style.filter = "none"; }
     const want = P >= 1 ? "plain" : "split";
-    if (k.showing !== want) { node.replaceChildren(...(want === "plain" ? k.plain : k.split)); k.showing = want; }
+    if (want === "plain") kineticPlain(node);
+    else if (k.showing !== "split") { node.replaceChildren(...k.split); k.showing = "split"; }
     return P;
   }
   /** Плавный вход доли `p` в промежутке [a, b]: 0 до a, 1 после b. */
@@ -770,6 +805,10 @@ window.__stage = (() => {
     pageBoxCache = null;
     compositionViewCache = null;
     scene = s;
+    if (s.__cinematicMaterial) document.documentElement.dataset.cinematicKind = s.__cinematicMaterial;
+    else delete document.documentElement.dataset.cinematicKind;
+    if (s.__cinematicMaterial && s.captionPos) document.documentElement.dataset.cinematicSettled = "";
+    else delete document.documentElement.dataset.cinematicSettled;
     at = timing(s);
     if (s.subScale) document.documentElement.style.setProperty("--sc-sub-scale", String(s.subScale));
     // Моменты появления элементов страницы записаны якорями, а разбирает
@@ -953,8 +992,21 @@ window.__stage = (() => {
     // Не затираем её, а вызываем вместе со своей: иначе элементы слайда
     // никогда не появятся — они ждут именно её.
     const pageRenderAt = typeof window.renderAt === "function" ? window.renderAt : null;
+    const pageTimeline: AuthoredPageTimeline | undefined = own && pageRenderAt ? {
+      duration: s.duration,
+      moment(name: string) {
+        const names = s.beatMoments ?? [];
+        const index = names.indexOf(name);
+        if (!name || index < 0 || names.lastIndexOf(name) !== index) {
+          throw new Error(`Missing or ambiguous authored page moment: ${name}`);
+        }
+        const beat = `b${index + 1}`;
+        return { start: at(beat), end: at(`${beat}.end`) };
+      },
+    } : undefined;
     window.renderAt = (t: number): void => {
-      if (pageRenderAt) pageRenderAt(t);
+      if (pageTimeline) pageRenderAt?.(t, pageTimeline);
+      else pageRenderAt?.(t);
       renderAt(t);
     };
     renderAt(0);
@@ -1018,7 +1070,9 @@ window.__stage = (() => {
     // Низ кадра делят нижний титр, титр снизу и субтитры (или плашка подписи). Привязанное к
     // низу стоит на шаг выше края зоны; при субтитрах — ещё и над полосой, отведённой под две их
     // строки, с тем же шагом: та же мера, что у карточки, считается от той же зоны.
-    const subs = (s.captionStyle ?? "bar") !== "bar" && (s.beatTexts ?? []).length > 0, bar = (s.captionStyle ?? "bar") === "bar" && Boolean(s.caption);
+    const style = s.captionStyle ?? "bar";
+    const subs = (style === "subtitle" || style === "karaoke") && (s.beatTexts ?? []).length > 0;
+    const bar = style === "bar" && Boolean(s.caption);
     const band = subs ? "calc(var(--sub-size) * 2.6 + var(--sc-edge))"
       : bar ? "calc(var(--cap-size) * 2.84 + var(--sc-pad-y) * 2 + var(--sc-cap-bar-size) + var(--sc-edge))" : "0px";
     // Линия ставится на корень слоя: по ней стоят и титры с нижним титром (примитивы), и
@@ -1934,7 +1988,7 @@ window.__stage = (() => {
     const sub = prims.sub;
     // В предметной половине слоя (она увеличивается вместе с видео) субтитров
     // нет: иначе они выходили бы дважды — увеличенными и обычными.
-    if (prims.subOff) { sub.style.display = "none"; return; }
+    if (prims.subOff || scene.captionStyle === "none") { sub.style.display = "none"; return; }
     const style = scene.captionStyle ?? "bar";
     const texts = scene.beatTexts ?? [];
     const shown = style !== "bar" && texts.length > 0
@@ -2083,12 +2137,13 @@ window.__stage = (() => {
         rec.open ??= node.open;
         node.open = on;
       } else setAttr(node, "aria-expanded", String(on));
+      if (scene?.__cinematicMaterial) setAttr(node, "hidden", on ? null : "");
       const panel = panelOf(node);
       if (panel) setAttr(panel, "hidden", on ? null : "");
       setClass(node, a.class ?? "open", on);
     } else if (a.kind === "class") {
       setClass(node, a.class!, !node.classList.contains(a.class!));
-    } else {
+    } else if (a.kind === "reorder") {
       // Новый порядок — относительно того, в каком дети стоят к этому действию; неназванные — следом.
       const rec = touch(node);
       rec.children ??= [...node.childNodes];
@@ -2116,10 +2171,17 @@ window.__stage = (() => {
   function renderActions(t: number): void {
     const list = [...(scene?.overlay?.actions ?? [])].sort((a, b) => a.at - b.at);
     if (!list.length) return;
+    const kinetic = list.filter(a => a.kind === "kinetic");
+    for (const action of kinetic) {
+      const node = document.querySelector<HTMLElement>(action.target);
+      if (!node) throw new Error(`sc-stage:primitiveTarget:${action.target}`);
+      kineticMount(node, action.style!);
+    }
     const done = list.filter((a) => t >= a.at).length;
     const moving = list.map((a, i) => ({ a, i })).filter(({ a }) => t >= a.at && t < a.at + GLIDE);
-    if (String(done) === actionsKey && !moving.length && !glided.size) return;
+    if (String(done) === actionsKey && !moving.length && !glided.size && !kinetic.length) return;
     actionsKey = String(done);
+    pageBoxCache = null;
     for (const n of glided) n.style.translate = "";
     glided.clear();
     const shift = new Map<HTMLElement | SVGElement, [number, number]>();
@@ -2144,6 +2206,12 @@ window.__stage = (() => {
     }
     restoreActions();
     list.slice(0, done).forEach(applyAction);
+    const latest = new Map<string, StageAction>();
+    for (const action of kinetic) if (t >= action.at || !latest.has(action.target)) latest.set(action.target, action);
+    for (const action of latest.values()) {
+      const node = document.querySelector<HTMLElement>(action.target)!;
+      if (t < action.at) kineticPlain(node); else kineticAt(node, t, action.at);
+    }
     for (const [n, [dx, dy]] of shift) {
       if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) continue;
       n.style.translate = `${dx.toFixed(2)}px ${dy.toFixed(2)}px`;
@@ -2157,10 +2225,31 @@ window.__stage = (() => {
    * Цель по селектору. `el3` — третий появляющийся элемент слайда: так к нему
    * обращаются без знания разметки.
    */
-  function findTarget(sel: string): Element | null {
+  function findTargets(sel: string): Element[] {
     const nth = /^el(\d+)$/.exec(sel.trim());
-    if (nth) return document.querySelectorAll(".el")[Number(nth[1]) - 1] ?? null;
-    return document.querySelector(sel);
+    if (nth) {
+      const node = document.querySelectorAll(".el")[Number(nth[1]) - 1];
+      return node ? [node] : [];
+    }
+    if (scene?.cinematic !== undefined || scene?.__cinematicMaterial) return [...document.querySelectorAll(sel)];
+    const node = document.querySelector(sel);
+    return node ? [node] : [];
+  }
+  function findTarget(sel: string): Element | null {
+    return findTargets(sel)[0] ?? null;
+  }
+  function compositionRegion(): Rect | null {
+    const kind = scene?.__cinematicComposition;
+    if (!kind) return null;
+    const view = scene?.__cropWidth ?? innerWidth;
+    const shares = {
+      "full-bleed": [0, 0.14, 1, 0.72],
+      poster: [0.08, 0.18, 0.84, 0.6],
+      console: [0.04, 0.17, 0.66, 0.64],
+      column: [0.3, 0.12, 0.66, 0.72],
+    } as const;
+    const [x, y, width, height] = shares[kind];
+    return { left: innerWidth / 2 + (x - 0.5) * view, top: y * innerHeight, width: width * view, height: height * innerHeight };
   }
   interface CamPose { k: number; cx: number; cy: number; screenY: number; power: number; rect: Rect | null; cue: StageCamera | null }
   let compositionViewCache: Rect | null = null;
@@ -2187,9 +2276,15 @@ window.__stage = (() => {
   function cuePose(c: StageCamera, home?: CamPose): CamPose {
     let rect: Rect;
     if (c.target) {
-      const node = findTarget(c.target);
-      if (!node) throw new Error(`sc-stage:cameraTarget:${c.target}`);
-      rect = contentRect(node);
+      const nodes = findTargets(c.target);
+      if (!nodes.length) throw new Error(`sc-stage:cameraTarget:${c.target}`);
+      const rects = nodes.map(node => contentRect(node)).filter(box => box.width > 0 && box.height > 0);
+      const boxes = rects.length ? rects : [contentRect(nodes[0]!)];
+      const left = Math.min(...boxes.map(box => box.left));
+      const top = Math.min(...boxes.map(box => box.top));
+      const right = Math.max(...boxes.map(box => box.left + box.width));
+      const bottom = Math.max(...boxes.map(box => box.top + box.height));
+      rect = { left, top, width: right - left, height: bottom - top };
     } else {
       rect = { left: c.area![0] * innerWidth, top: c.area![1] * innerHeight,
         width: c.area![2] * innerWidth, height: c.area![3] * innerHeight };
@@ -2202,13 +2297,16 @@ window.__stage = (() => {
     // и может дойти до трёх крат — иначе подпись узкой цели оставалась бы мелкой на телефоне.
     const framed = scene?.__compositionFrame === true;
     if (framed && c.scale === 1) return { ...(home ?? overview()), power: 1, rect, cue: c };
-    const viewport = framed ? compositionView() : null;
-    const view = scene?.__cropWidth ?? viewport?.width ?? innerWidth, most = scene?.__cropWidth ? 3 : 1.65;
+    const region = compositionRegion();
+    const viewport = framed ? compositionView() : region;
+    const view = region?.width ?? scene?.__cropWidth ?? viewport?.width ?? innerWidth, most = scene?.__cropWidth ? 3 : 1.65;
     // A reading hold keeps the fitted pose until an authored pan or return.
-    const fitHeight = viewport?.height ?? 0.9 * innerHeight;
-    const fitWidth = viewport ? view : 0.9 * view;
-    const k = c.scale ?? (c.pan ? Math.max(framed ? 0 : 1, Math.min(3, 0.3 * (viewport?.height ?? innerHeight) / Math.max(1, rect.height)))
-      : Math.max(framed ? 0 : 1, Math.min(most, fitWidth / Math.max(1, rect.width), fitHeight / Math.max(1, rect.height))));
+    const fitHeight = framed ? viewport!.height : 0.9 * (region?.height ?? innerHeight);
+    const fitWidth = framed ? view : 0.9 * view;
+    const fit = Math.min(most, fitWidth / Math.max(1, rect.width), fitHeight / Math.max(1, rect.height));
+    const k = (region || (scene?.cinematic !== undefined && c.target)) && !c.pan ? Math.min(c.scale ?? most, fit)
+      : c.scale ?? (c.pan ? Math.max(framed ? 0 : 1, Math.min(3, 0.3 * (viewport?.height ?? innerHeight) / Math.max(1, rect.height)))
+      : Math.max(framed ? 0 : 1, fit));
     const span = panSpan(c, k, rect);
     return { k, cx: span ? span[0] : rect.left + rect.width / 2, cy: rect.top + rect.height / 2, screenY: viewport ? viewport.top + viewport.height / 2 : innerHeight / 2, power: 1, rect, cue: c };
   }
@@ -2323,14 +2421,86 @@ window.__stage = (() => {
     return { ...pose, active: pose.power > 0, travelling: false };
   }
 
+  type BeatFocus = NonNullable<NonNullable<StageScene["beatFocus"]>[number]>;
+  type FocusBinding = { node: Element; selector: string; code?: Element; begin?: number } | { error: string };
+
+  function resolveBeatFocus(cue: BeatFocus): FocusBinding {
+    const scope = scene?.focusRoot ?? scene?.target;
+    let root: Document | Element = document;
+    if (scope) {
+      let roots: NodeListOf<Element>;
+      try { roots = document.querySelectorAll(scope); }
+      catch { return { error: "focus-root-invalid" }; }
+      if (roots.length !== 1) return { error: roots.length ? "focus-root-ambiguous" : "focus-root-missing" };
+      root = roots[0]!;
+    }
+    const selector = '[data-scene-target="' + window.CSS.escape(cue.target) + '"]';
+    const nodes = Array.from(root.querySelectorAll(selector));
+    if (root instanceof Element && root.matches(selector)) nodes.unshift(root);
+    if (nodes.length > 1) return { error: "target-ambiguous" };
+    if (!nodes.length) return { error: document.querySelector(selector) ? "target-outside-root" : "target-missing" };
+    const node = nodes[0]!;
+    const binding = { node, selector: scope ? `:is(${scope})${node === root ? "" : " "}${selector}` : selector };
+    if (!cue.expression) return binding;
+    const blocks = Array.from(node.querySelectorAll("pre code"));
+    const candidates = (blocks.length ? blocks : [node]).filter(block => block.textContent?.includes(cue.expression!));
+    if (candidates.length !== 1) return { error: candidates.length ? "expression-ambiguous" : "expression-missing" };
+    const code = candidates[0]!;
+    const text = code.textContent!;
+    const begin = text.indexOf(cue.expression);
+    return text.indexOf(cue.expression, begin + 1) >= 0
+      ? { error: "expression-ambiguous" }
+      : { ...binding, code, begin };
+  }
+
+  function setBeatMoment(name: string | null | undefined): void {
+    if (name) document.documentElement.dataset.scMoment = name;
+    else delete document.documentElement.dataset.scMoment;
+  }
+
+  function inspectFocus(authoredMotion = false): StageFocusInspection[] {
+    const root = scene?.focusRoot ?? scene?.target ?? "document";
+    const timedContent = pageKinetic.length > 0 || (own && !!document.querySelector("[data-at], [data-type], [data-morph]"));
+    const bindingCanChange = authoredMotion || timedContent || !!scene?.overlay?.actions?.length;
+    const previousMoment = document.documentElement.dataset.scMoment;
+    const previousFocus = activeFocus?.getAttribute("data-sc-beat-focus");
+    if (!bindingCanChange) activeFocus?.removeAttribute("data-sc-beat-focus");
+    try {
+      return (scene?.beatFocus ?? []).flatMap((cue, index) => {
+        if (!cue) return [];
+        // The stage always installs the active beat's named state before resolving the cue.
+        // This part of the DOM does not depend on the duration of recorded speech.
+        if (!bindingCanChange) setBeatMoment(scene?.beatMoments?.[index]);
+        const binding = resolveBeatFocus(cue);
+        let reason = "error" in binding ? binding.error : undefined;
+        for (const target of cue.alsoVisible ?? []) {
+          const companion = resolveBeatFocus({ target, hold: true });
+          if ("error" in companion) reason ??= companion.error + " (@with " + target + ")";
+        }
+        // CSS and SVG animation can hide an existing binding without changing the DOM lookup.
+        const deferred = reason ? bindingCanChange && reason !== "focus-root-invalid"
+          : bindingCanChange || Boolean(window.__clock?.hasAnimations?.());
+        return [{ ...cue, index, root, ...(deferred ? { deferred: true } : {}),
+          ...(reason ? { reason } : {}) }];
+      });
+    } finally {
+      if (!bindingCanChange) {
+        setBeatMoment(previousMoment);
+        if (previousFocus) activeFocus?.setAttribute("data-sc-beat-focus", previousFocus);
+      }
+    }
+  }
+
   // Rebuild the range on seek: a custom scene can replace its DOM between ticks.
   let activeFocus: Element | undefined;
+  let companions: string[] | undefined;
   function renderBeatFocus(t: number): void {
     if (!scene?.beatFocus?.some(Boolean) && !activeFocus) return;
     delete document.documentElement.dataset.scFocusError;
     const fail = (why: string) => { document.documentElement.dataset.scFocusError = why; };
     activeFocus?.removeAttribute("data-sc-beat-focus");
     activeFocus = undefined;
+    companions = undefined;
     window.CSS.highlights.delete("sc-beat-focus");
     const starts = scene?.starts;
     if (!starts || starts.length !== scene?.beatFocus?.length) return fail("missing-measured-starts");
@@ -2338,21 +2508,10 @@ window.__stage = (() => {
     while (index >= 0 && t < starts[index]!) index--;
     const cue = scene.beatFocus[index];
     if (!cue || t >= (scene.spoken ?? scene.duration)) return;
-    const root = scene.target ? document.querySelector(scene.target) : document;
-    if (!root) return fail("scene-target-missing");
-    const selector = '[data-scene-target="' + window.CSS.escape(cue.target) + '"]';
-    const nodes = Array.from(root.querySelectorAll(selector));
-    if (root instanceof Element && root.matches(selector)) nodes.unshift(root);
-    if (nodes.length !== 1) return fail(nodes.length ? "target-ambiguous" : "target-missing");
-    const node = nodes[0]!;
-    if (cue.expression) {
-      const blocks = Array.from(node.querySelectorAll("pre code"));
-      const candidates = (blocks.length ? blocks : [node]).filter(block => block.textContent?.includes(cue.expression!));
-      if (candidates.length !== 1) return fail(candidates.length ? "expression-ambiguous" : "expression-missing");
-      const code = candidates[0]!;
-      const text = code.textContent!;
-      const begin = text.indexOf(cue.expression);
-      if (text.indexOf(cue.expression, begin + 1) >= 0) return fail("expression-ambiguous");
+    const binding = resolveBeatFocus(cue);
+    if ("error" in binding) return fail(binding.error);
+    const { node, code, begin } = binding;
+    if (code && begin !== undefined && cue.expression) {
       const end = begin + cue.expression.length;
       const range = document.createRange();
       const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
@@ -2367,6 +2526,244 @@ window.__stage = (() => {
     }
     node.setAttribute("data-sc-beat-focus", cue.expression ? "expression" : "object");
     activeFocus = node;
+    companions = cue.alsoVisible;
+  }
+
+  /** Read the actual browser effect left by the last clock tick. */
+  function observeFocus(clip?: { x: number; y: number; width: number; height: number }): StageFocusState {
+    let focusError = document.documentElement.dataset.scFocusError;
+    const active = activeFocus;
+    const mode = active?.getAttribute("data-sc-beat-focus");
+    if (!active?.isConnected || !mode) return { focus: null, focusError };
+    const range = window.CSS.highlights.get("sc-beat-focus")?.values().next().value as Range | undefined;
+    if (mode === "expression" && (!range || !active.contains(range.commonAncestorContainer))) {
+      return { focus: null, focusError };
+    }
+    const rect = (range ?? active).getBoundingClientRect();
+    const left = clip?.x ?? 0, top = clip?.y ?? 0;
+    let visible = rect.width > 0 && rect.height > 0 && rect.left >= left && rect.top >= top
+      && rect.right <= left + (clip?.width ?? innerWidth) && rect.bottom <= top + (clip?.height ?? innerHeight);
+    const canPaint = (element: Element) => {
+      if (getComputedStyle(element).visibility !== "visible") return false;
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === "none" || Number(style.opacity) === 0 || style.contentVisibility === "hidden") return false;
+      }
+      return true;
+    };
+    if (visible && range) {
+      const root = range.commonAncestorContainer;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const piece = range.cloneRange();
+      const first = root.nodeType === Node.TEXT_NODE ? root : walker.nextNode();
+      for (let part = first; part && visible; part = walker.nextNode()) {
+        if (!range.intersectsNode(part)) continue;
+        const from = part === range.startContainer ? range.startOffset : 0;
+        const to = part === range.endContainer ? range.endOffset : (part.textContent?.length ?? 0);
+        if (!part.textContent?.slice(from, to).trim()) continue;
+        const host = part.parentElement;
+        if (!host || !canPaint(host)) { visible = false; break; }
+        piece.setStart(part, from);
+        piece.setEnd(part, to);
+        visible = Array.from(piece.getClientRects()).some(box => intersectsVisibleRect(box, host, clip));
+      }
+    } else if (visible) visible = canPaint(active) && intersectsVisibleRect(rect, active, clip, false);
+    const unobstructed = (node: Element) => {
+      const box = node.getBoundingClientRect();
+      if (!canPaint(node) || !intersectsVisibleRect(box, node, clip, false, true)) return false;
+      // Only a fully opaque foreground at all probes is definitive. A transparent hit area is common in diagrams.
+      return [0.2, 0.5, 0.8].some(fraction => {
+        const stack = document.elementsFromPoint(box.x + box.width * fraction, box.y + box.height / 2);
+        for (const front of stack) {
+          if (node.contains(front) || front.contains(node)) return true;
+          if (!canPaint(front)) continue;
+          const style = getComputedStyle(front);
+          if (Number(style.opacity) === 1 && style.backgroundColor.startsWith("rgb(")) return false;
+        }
+        return true;
+      });
+    };
+    const alsoVisible: string[] = [];
+    const companionRects: NonNullable<StageFocusState["companionRects"]> = [];
+    for (const target of companions ?? []) {
+      const other = resolveBeatFocus({ target, hold: true });
+      if ("error" in other) focusError ??= other.error + " (@with " + target + ")";
+      else if (!unobstructed(other.node)) {
+        focusError ??= "companion-out-of-frame: " + target;
+      } else {
+        alsoVisible.push(target);
+        const { x, y, width, height } = other.node.getBoundingClientRect();
+        companionRects.push({ target, selector: other.selector, x, y, width, height });
+      }
+    }
+    return { focusError, ...(companions ? { alsoVisible, companionRects } : {}), focus: { target: active.getAttribute("data-scene-target"), expression: range?.toString(),
+      x: rect.x, y: rect.y, width: rect.width, height: rect.height, visible } };
+  }
+
+  function sourceMaterialRects(lz: number): Rect[] {
+    if (!scene?.__cinematicMaterial || scene.__overlayOnly) return [];
+    const shown = (node: HTMLElement): boolean => {
+      for (let current: HTMLElement | null = node; current; current = current.parentElement) {
+        const css = getComputedStyle(current);
+        if (css.display === "none" || css.visibility === "hidden" || Number(css.opacity) <= 0.05) return false;
+      }
+      return true;
+    };
+    const rect = (node: Element): Rect => {
+      const r = node.getBoundingClientRect();
+      return { left: r.left / lz, top: r.top / lz, width: r.width / lz, height: r.height / lz };
+    };
+    const nodes = [...el.zoom.querySelectorAll<HTMLElement>("*")].filter(node => shown(node)
+      && ([...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent?.trim())
+        || (node.hasAttribute("data-cinematic-target") && !node.textContent?.trim())));
+    const W = innerWidth / lz, H = innerHeight / lz;
+    return nodes.map(rect).filter(r => r.left > 1 || r.top > 1 || r.left + r.width < W - 1 || r.top + r.height < H - 1);
+  }
+
+  function settleScreenText(t: number, lz: number): void {
+    if (!prims || !scene?.__cinematicMaterial || scene.__layerPart === "scene") return;
+    const zone = safeRect(lz), gap = Math.max(6, innerWidth / lz * 0.008);
+    const shown = (node: HTMLElement): boolean => {
+      const css = getComputedStyle(node);
+      return css.display !== "none" && css.visibility !== "hidden" && Number(css.opacity) > 0.05;
+    };
+    const rect = (node: Element): Rect => {
+      const r = node.getBoundingClientRect();
+      return { left: r.left / lz, top: r.top / lz, width: r.width / lz, height: r.height / lz };
+    };
+    const intersects = (a: Rect, b: Rect): boolean => a.left < b.left + b.width && a.left + a.width > b.left
+      && a.top < b.top + b.height && a.top + a.height > b.top;
+    const around = (r: Rect): Rect => ({ left: r.left - gap, top: r.top - gap, width: r.width + gap * 2, height: r.height + gap * 2 });
+    const material = scene?.__materialFrames?.length
+      ? scene.__materialFrames.reduce((nearest, frame) => Math.abs(frame.at - t) < Math.abs(nearest.at - t) ? frame : nearest).rects
+      : sourceMaterialRects(lz);
+    const region = compositionRegion();
+    const virtual = region ? {
+      left: region.left + region.width * 0.05, top: region.top + region.height * 0.05,
+      width: region.width * 0.9, height: region.height * 0.9,
+    } : null;
+    const obstacles = material.length ? material : virtual ? [virtual] : [];
+
+    const speech = shown(el.cap) ? el.cap : shown(prims.sub) ? prims.sub : null;
+    if (speech && scene.captionPos && (!scene.captionsAt || scene.captionsAt === "auto")) {
+      const W = innerWidth / lz, H = innerHeight / lz;
+      const kind = scene.__cinematicComposition;
+      let side = W >= H && (kind === "column" || kind === "console") ? kind : null;
+      const reflow = (): void => {
+        subBox = null;
+        fitCache.clear();
+        subKey = "";
+        captionMost = { lines: 0, text: "" };
+        renderSubtitles(t);
+      };
+      speech.style.right = "auto";
+      speech.style.bottom = "auto";
+      speech.style.translate = "0";
+      speech.style.scale = "";
+      speech.style.textAlign = side ? "left" : "center";
+      speech.style.fontSize = side ? "calc(var(--u) * 1.8)" : "";
+      if (side) {
+        const width = W * (side === "column" ? 0.28 : 0.27);
+        speech.style.width = `${width.toFixed(1)}px`;
+        speech.style.left = `${(side === "column" ? zone.l : zone.r - width).toFixed(1)}px`;
+        speech.style.transform = "none";
+        reflow();
+        const r = rect(speech);
+        const top = Math.max(zone.t, Math.min(zone.b - r.height, (zone.t + zone.b - r.height) / 2));
+        if (obstacles.some(b => intersects({ ...r, top }, around(b)))) side = null;
+        else speech.style.top = `${top.toFixed(1)}px`;
+      }
+      if (!side) {
+        let chosen: number | undefined;
+        for (const scale of [1, 0.85, 0.7, 0.55, 0.4]) {
+          speech.style.width = "";
+          speech.style.left = "50%";
+          speech.style.transform = "translateX(-50%)";
+          speech.style.textAlign = "center";
+          speech.style.fontSize = "";
+          speech.style.scale = scale === 1 ? "" : String(scale);
+          reflow();
+          let r = rect(speech);
+          const candidates = [zone.t, zone.b - r.height].filter(top => !obstacles.some(b => intersects({ ...r, top }, around(b))));
+          const preferred = scene.captionPos === "bottom" ? zone.b - r.height : zone.t;
+          chosen = candidates.includes(preferred) ? preferred : candidates[0];
+          if (chosen !== undefined) break;
+
+          const width = W * 0.27;
+          speech.style.width = `${width.toFixed(1)}px`;
+          speech.style.transform = "none";
+          speech.style.textAlign = "left";
+          speech.style.fontSize = "calc(var(--u) * 1.8)";
+          reflow();
+          for (const left of [zone.l, zone.r - width]) {
+            speech.style.left = `${left.toFixed(1)}px`;
+            r = rect(speech);
+            const middle = Math.max(zone.t, Math.min(zone.b - r.height, (zone.t + zone.b - r.height) / 2));
+            const top = [middle, zone.t, zone.b - r.height]
+              .find(candidate => candidate >= zone.t && candidate + r.height <= zone.b
+                && !obstacles.some(b => intersects({ ...r, top: candidate }, around(b))));
+            if (top !== undefined) { chosen = top; break; }
+          }
+          if (chosen !== undefined) break;
+        }
+        const camera = el.zoom.style.transform;
+        for (const retreat of [0.85, 0.7, 0.55]) {
+          if (chosen !== undefined || scene?.__materialFrames?.length) break;
+          el.zoom.style.transform = `${camera} scale(${retreat})`;
+          obstacles.splice(0, obstacles.length, ...sourceMaterialRects(lz));
+          for (const scale of [0.7, 0.55, 0.4]) {
+            speech.style.width = "";
+            speech.style.left = "50%";
+            speech.style.transform = "translateX(-50%)";
+            speech.style.textAlign = "center";
+            speech.style.fontSize = "";
+            speech.style.scale = String(scale);
+            reflow();
+            const r = rect(speech);
+            const candidates = [zone.t, zone.b - r.height].filter(top => top >= zone.t && top + r.height <= zone.b
+              && !obstacles.some(b => intersects({ ...r, top }, around(b))));
+            const preferred = scene.captionPos === "bottom" ? zone.b - r.height : zone.t;
+            chosen = candidates.includes(preferred) ? preferred : candidates[0];
+            if (chosen !== undefined) break;
+          }
+        }
+        if (chosen === undefined) throw new Error("sc-stage:cinematicTextLane");
+        const r = rect(speech), cssTop = Number.parseFloat(getComputedStyle(speech).top);
+        speech.style.top = `${((Number.isFinite(cssTop) ? cssTop : r.top) + chosen - r.top).toFixed(1)}px`;
+      }
+    }
+
+    const blockers: Rect[] = [...obstacles];
+    for (const node of [el.cap, prims.sub, ...prims.lower]) if (shown(node)) blockers.push(rect(node));
+    const cards = Array.from(el.cards.children) as HTMLElement[];
+    for (const node of [...prims.titles, ...cards]) {
+      if (!shown(node)) continue;
+      const position = node.dataset.pos ?? "";
+      if (node.classList.contains("__title") || !["center", "near-focus"].includes(position)) {
+        node.style.top = "";
+        node.style.bottom = "";
+      }
+      node.style.scale = "";
+      const css = getComputedStyle(node);
+      let chosen: { r: Rect; top: number } | null = null;
+      for (const scale of [1, 0.85, 0.7, 0.55, 0.4]) {
+        node.style.scale = scale === 1 ? "" : String(scale);
+        const r = rect(node), desired = Math.max(zone.t, Math.min(zone.b - r.height, r.top));
+        const candidates = [desired, zone.t, zone.b - r.height,
+          ...blockers.flatMap(b => [b.top - r.height - gap, b.top + b.height + gap])];
+        const top = candidates.filter(candidate => candidate >= zone.t - 0.5 && candidate + r.height <= zone.b + 0.5)
+          .filter(candidate => !blockers.some(b => intersects({ ...r, top: candidate }, b)))
+          .sort((a, b) => Math.abs(a - r.top) - Math.abs(b - r.top))[0];
+        if (top !== undefined) { chosen = { r, top }; break; }
+      }
+      if (!chosen) throw new Error("sc-stage:cinematicTitleLane");
+      const delta = chosen.top - chosen.r.top;
+      if (Math.abs(delta) > 0.5) {
+        node.style.top = `${(parseFloat(css.top) + delta).toFixed(1)}px`;
+        node.style.bottom = "auto";
+      }
+      blockers.push({ ...chosen.r, top: chosen.top });
+    }
   }
 
   function renderAt(t: number): void {
@@ -2380,10 +2777,9 @@ window.__stage = (() => {
       let index = starts.length - 1;
       while (index >= 0 && t < starts[index]!) index--;
       const name = t < (scene.spoken ?? scene.duration) ? names[index] : undefined;
-      if (name) document.documentElement.dataset.scMoment = name;
-      else delete document.documentElement.dataset.scMoment;
+      setBeatMoment(name);
     } else if (document.documentElement.hasAttribute("data-sc-moment")) {
-      delete document.documentElement.dataset.scMoment;
+      setBeatMoment(undefined);
     }
     renderActions(t);
     renderBeatFocus(t);
@@ -2464,16 +2860,17 @@ window.__stage = (() => {
     } else if (cam.active && cameraRect && !scene.__videoCamera) {
       zp = 1;
       k = cam.k;
-      tx = k === 1 ? 0 : innerWidth / 2 - cam.cx * k;
-      ty = k === 1 ? 0 : innerHeight / 2 - cam.cy * k;
-      const zr = pageBox();
-      const clampPan = (v: number, edge: number, size: number, frame: number): number => {
-        const lo = frame - (edge + size) * k;
-        const hi = -edge * k;
-        return lo > hi ? (frame - size * k) / 2 - edge * k : Math.max(lo, Math.min(hi, v));
+      const zr = pageBox(), region = compositionRegion();
+      const screenX = region ? innerWidth / 2 + (region.left + region.width / 2 - innerWidth / 2) * cam.power : innerWidth / 2;
+      tx = k === 1 && !region ? 0 : screenX - cam.cx * k;
+      ty = k === 1 && !region ? 0 : cam.screenY - cam.cy * k;
+      const clampPan = (v: number, edge: number, size: number, frame: number, offset: number): number => {
+        const lo = offset + frame - (edge + size) * k;
+        const hi = offset - edge * k;
+        return lo > hi ? offset + (frame - size * k) / 2 - edge * k : Math.max(lo, Math.min(hi, v));
       };
-      tx = clampPan(tx, zr.left, zr.width, innerWidth);
-      ty = clampPan(ty, zr.top, zr.height, innerHeight);
+      tx = clampPan(tx, zr.left, zr.width, region?.width ?? innerWidth, region?.left ?? 0);
+      ty = clampPan(ty, zr.top, zr.height, region?.height ?? innerHeight, region?.top ?? 0);
     }
     // Остановленный кадр в другом формате: камера ведёт окно и подсветку, но не приближает.
     if (scene.__noZoom) { k = 1; tx = 0; ty = 0; zp = 1; }
@@ -2553,8 +2950,8 @@ window.__stage = (() => {
         : { left: base.left * k + zoomState.tx, top: base.top * k + zoomState.ty,
             width: base.width * k, height: base.height * k };
     const sp = fx.spot ?? { from: "55%" };
-    const spOn = scene.overlay?.camera?.length ? cameraPower * 0.9
-      : t >= at(sp.from, 0) ? context : 0;
+    const spOn = sp.hidden ? 0 : scene.overlay?.camera?.length ? cameraPower * 0.9
+      : spotEl && t >= at(sp.from, 0) ? context : 0;
     const pad = 10;
     el.spot.style.opacity = String(spOn);
     const R = Math.round;
@@ -2567,9 +2964,10 @@ window.__stage = (() => {
       box = { left: box.left + box.width / 2 - d / 2, top: box.top + box.height / 2 - d / 2, width: d, height: d };
     }
     el.spot.style.borderRadius = cue?.shape === "circle" ? "50%" : "";
-    // Кинонаезд: без рамки вокруг цели и с затемнением слабее темы (или без него). Токены темы
-    // переопределяются на самом пятне, поэтому тень пятна (--sc-spot-shadow) рисует ту же форму.
-    el.spot.style.setProperty("--sc-spot", cue?.ring === false ? "transparent" : "");
+    // Кинонаезд: без рамки вокруг цели и с затемнением слабее темы (или без него). Полный кадр
+    // рамки не получает: иначе от неё остаются случайные углы по краям изображения.
+    const ring = cue?.ring !== false && box.width < innerWidth / lz * 0.96 && box.height < innerHeight / lz * 0.96;
+    el.spot.style.setProperty("--sc-spot", ring ? "" : "transparent");
     const themeDim = getComputedStyle(document.documentElement).getPropertyValue("--sc-dim").trim();
     el.spot.style.setProperty("--sc-dim", cue?.dim !== undefined && themeDim
       ? `color-mix(in srgb, ${themeDim} ${(cue.dim * 100).toFixed(1)}%, transparent)` : "");
@@ -2580,7 +2978,7 @@ window.__stage = (() => {
     // Размытие и обесцвечивание всего вне фокуса: пелена во весь кадр с
     // отверстием по пятну. Над готовым видео слой прозрачен и размывать ему
     // нечего — там фокус держится одним затемнением.
-    const veilOn = !scene.__overlayOnly && cue && (cue.blur || cue.desaturate) ? cameraPower : 0;
+    const veilOn = !sp.hidden && !scene.__overlayOnly && cue && (cue.blur || cue.desaturate) ? cameraPower : 0;
     el.veil.style.opacity = veilOn.toFixed(3);
     if (veilOn > 0) {
       const W = innerWidth / lz, H = innerHeight / lz;
@@ -2881,6 +3279,7 @@ window.__stage = (() => {
     el.capBar.style.width = `${(Math.round(barP * 1000) / 10).toFixed(1)}%`;
 
     renderPrimitives(t, lz);
+    settleScreenText(t, lz);
 
     // 7. Переход: затемнение на входе и выходе сцены.
     const tr = fx.fade ?? { from: 0, in: 0.35, out: 0.35 };
@@ -3106,19 +3505,19 @@ window.__stage = (() => {
    * срезанная строка на экране не читается, а по сценарию этого не видно.
    */
   /**
-   * Видна ли цель на экране сейчас: она есть, у неё есть размер, и ни она, ни её предки не скрыты.
-   * Пункт слайда до своего момента стоит скрытым — фокус на нём шёл к пустому углу кадра.
+   * Видна ли цель на экране сейчас: у одиночного или хотя бы одного из составного селектора есть
+   * размер, и ни сам элемент, ни его предки не скрыты. Пункт слайда до своего момента стоит скрытым.
    */
   function shown(sel: string): boolean {
-    const node = findTarget(sel);
-    if (!node) return false;
-    const r = node.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1) return false;
-    for (let x: Element | null = node; x && x !== document.documentElement; x = x.parentElement) {
-      const cs = getComputedStyle(x);
-      if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.05) return false;
-    }
-    return true;
+    return findTargets(sel).some(node => {
+      const r = node.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return false;
+      for (let x: Element | null = node; x && x !== document.documentElement; x = x.parentElement) {
+        const cs = getComputedStyle(x);
+        if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.05) return false;
+      }
+      return true;
+    });
   }
 
   function cutText(sel: string): string[] {
@@ -3183,6 +3582,7 @@ window.__stage = (() => {
     return y;
   }
 
-  return { mount, renderAt, targetRect, moving, focusX: () => focusPoint, rectOf, fontPx, cutText, smallText, floor,
+  return { mount, renderAt, inspectFocus, observeFocus, targetRect, moving, focusX: () => focusPoint, rectOf, fontPx, cutText, smallText, floor,
+    materialRects: () => sourceMaterialRects(parseFloat(getComputedStyle(document.documentElement).zoom) || 1),
     captionLines: () => captionMost, outsideSafe, visibleText, shown, get scene() { return scene; } };
 })();

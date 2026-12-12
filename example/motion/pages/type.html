@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="punctuation">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Одна запятая</title>
+  <link rel="stylesheet" href="motion.css">
+</head>
+<body>
+<main data-at="b2">
+  <small>Знак препинания · два решения</small>
+  <h1 data-cinematic-target="claim">Ехать нельзя<br>ждать<strong>.</strong></h1>
+  <p class="answer">Куда поставить запятую?</p>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

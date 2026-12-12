@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="coast">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Маяк</title>
+  <link rel="stylesheet" href="starter.css">
+</head>
+<body>
+<main data-at="b2">
+  <svg class="art" viewBox="0 0 480 430" aria-label="Маяк на скалистом берегу" role="img">
+    <circle cx="240" cy="210" r="189" fill="#38758a"/>
+    <circle cx="314" cy="134" r="75" fill="#ffcc89"/>
+    <path d="M56 254H424L386 354H94Z" fill="#18384c"/>
+    <path d="M57 265H421M82 290H408M120 322H355" fill="none" stroke="#76a5ac" stroke-width="4" stroke-dasharray="19 9 44 31 12 23"/>
+    <path d="M138 320L158 144H206L226 320Z" fill="#f3d9ae"/>
+    <path d="M147 239L207 181 211 215 143 281Z" fill="#c15543"/>
+    <path d="M137 149H227 M156 147V107H208V147" fill="#091c2f" stroke="#091c2f" stroke-width="9"/>
+    <path d="M143 105L182 75 221 105Z" fill="#ef8059"/>
+    <path d="M183 115L183 135" stroke="#ffce76" stroke-width="24" class="lamp"/>
+    <path d="M181 126L456 54V186Z" fill="#ffe5ab" opacity=".56" class="lamp"/>
+    <path d="M14 364L110 297 192 286 259 319 340 333 405 380 266 410 80 392Z" fill="#091c2f"/>
+  </svg>
+  <section>
+    <small>14 ноября · 02:10</small>
+    <div class="swap">
+      <h1 data-cinematic-target="hook">Маяк погас</h1>
+      <h1 data-cinematic-target="product">Шорох<br>в эфире</h1>
+    </div>
+  </section>
+</main>
+<script>
+window.renderAt = t => {
+  for (const light of document.querySelectorAll(".lamp")) light.style.opacity = Math.max(0, 1 - t * 1.6);
+};
+</script>
+</body>
+</html>

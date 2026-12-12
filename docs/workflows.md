@@ -1,0 +1,99 @@
+# Choose the production route
+
+Use the caller's request to decide which work is needed. The [knowledge map](knowledge.md) points to craft and examples. The [reference](reference.md) and CLI help describe the callable interface.
+
+## Standalone production
+
+Establish the audience, what the film should make clear and where it will play. Use the request and existing material first. Keep consequential choices with the working source. A separate brief helps when another person needs to act on those choices. Ask only when an unresolved choice would change the film materially or requires permission. For a large interactive commission, agree on the content before an expensive capture or production run. When the request settles the content or authorizes an autonomous draft, proceed on that basis and record any assumptions. A small, reversible draft can answer a staging question more cheaply than an approval round.
+
+Read the branch, product or data that supports the explanation. For a feature inventory, reconcile the requested scope with the evidence. For a single decision, select only what changes it. Choose the most explanatory evidence for the important questions. For a licensed footage or music project, keep the full source URL, author, licence and scene assignment in the material record, and credit downloads in `assets/CREDITS.md`. [Visual assets](visual-assets.md), [sound](sound.md) and the [scenario playbook](scenario-playbook.md) cover the material and genre choices.
+
+Use an existing scenario, start from a blank page or run `agentic-screencast new <genre>` for an editable Markdown outline. Add `--cinematic` for a working [directed example](cinematic.md). Add `--checklist` only if a separate review list is useful. For an original story, choose [an opening that earns its ending](scenario-playbook.md#write-for-a-listener). Build a coherent narration and decide what changes on screen, then divide it into usable beats and scenes. Read [directing](directing.md) and the [combinations guide](combinations.md) when staging relations or timing several actions. Check factual claims against their sources. For multiple languages or formats, validate each built version. For a vertical output, consult [visual staging on a phone](vertical-video.md).
+
+For real takes, use `recordTake` and keep the runnable capture script and `.marks.json`. Read `help capture` and `craft capture` before recording. Check unique-frame budget, actual cursor path and theme, destination on a drag, focus and unfocus events, and both sides of navigation. The capture script allows the build to record a sharp browser push-in again. Use the product's real behavior, and label any mockup or reconstruction as illustrative.
+
+Author the scene with `schema <kind>` open. Use `script --visual` for the expected focus and action, and `script --speech --json` for the exact prepared text. Anchor actions to the words that explain them. A take can run during its explanation, or hold the introductory image before the action starts. Automatic zoom and cursor follow use retimed capture events when speed changes. Declare moments worth checking with named targets and `stills: @mark`. Rebuild a draft only when it answers a new question. If the project uses a checklist, close the applicable items with evidence and mark the others inapplicable. Use the [technical checks below](#technical-verification-and-handoff) to verify the current export.
+
+## Video for a page
+
+A landing page may need a small story, an interview, an atmospheric loop or a demonstration. Take the audience, point of the section, intended placement, aspect ratio, sound policy and static alternative from the request or [Agentic Report](https://github.com/witqq/agentic-report/blob/main/skills/agentic-report/SKILL.md). A full page, a second tool and a formal transfer document are optional. If the task is a standalone film, deliver the requested film directly.
+
+For the [window story](../example/storytelling/story.md), the first window answers “who is awake?” and the neighbouring lights resolve the question. A poster at 1.2 seconds preserves the surprise. One at 7.4 seconds conveys the payoff to a reader who skips playback. Choose according to the purpose of the page.
+
+```sh
+agentic-screencast build --source story.md --out night.mp4 --narration silent
+agentic-screencast web night.mp4 --poster 1.2 --out media
+```
+
+Return the whole media directory including `night.web.json`. The relative paths inside it travel together. For speech, keep captions separate from chapter navigation. When the player shows captions by default, use `captions: {"style":"none","srt":true}` for a clean master with selectable text and check the track in the actual player. A clip with burned-in text can already contain the same words. Choose a single visible rendition. A CTA or crucial finding also needs a readable equivalent on the page.
+
+In the reverse direction, ask Report for the actual source and stable object names. A working [example](../example/technical-views/README.md) follows one rule from code to price. Report owns its layout and interaction. Screencast controls the filmed passage, timing and verification.
+
+## Delegated production
+
+A parent workflow can supply the audience, format, approved narration and subjects, permissions and required checks. Start with the specified production operation. A parent-approved story and teaching review already settle the outline. Ask through the parent only about missing production input or authorization that prevents the requested operation. Follow its restrictions on sources, viewing, costs and delivery. A Report page used as video material stays within the delegated task.
+
+Use `plan` to resolve the actual build settings before rendering. Keep the approved scenario, language, frame and voice settings aligned with the build. Communicate a missing source or a mismatch from the compact reports, naming the affected scene and beat. Return the final file, full build report and technical receipt to the parent for its delivery step.
+
+Compare the effective voice with the caller's approved choice. For SpeechKit, confirm the language and speed shown in the plan as well as the name. For a recording, resolve a detected missing beat before production.
+
+## Existing material and revisions
+
+For an existing scenario or film, locate its source, assets, trusted build report, permissions and requested change. Run `plan` with the intended options. Use `script --visual` or `script --speech --json` for changed cues or voice text. Use `build --only <id>` when a focused probe will resolve a specific issue. A final export needs a full build. Leave cache and inputs intact so unchanged speech and segments can be reused. Keep the preceding export if the task asks to preserve it.
+
+A timing, focus or layout failure should be repaired in the responsible source. See [cached assembly and frame budgets](assembly.md) when the native build reports drift or final assembly fails. Revisit the story when changed evidence or audience makes the previous structure unsuitable. Otherwise make the smallest edit that resolves the request, verify the current build and return the evidence.
+
+## Technical verification and handoff
+
+For an authored source, available checks include `lint`, `script --visual`, `check` and `order`. Use the checks that can answer the current question. For the finished export, read the current build summary and receipt alongside the authored sources. The report lists beat timing, declared targets, encoded streams, frame size and warnings. Use `handover story.md --film film.mp4 --technical` for technical verification of an existing export or when a caller owns editorial approval. A complete standalone handoff uses `handover story.md --film film.mp4`, which also checks lint and the standalone checklist. Supply the agreed `--narration spoken|silent` and `--code-style` flags as applicable to both build and handover. [Beat and frame evidence](reference.md#code-tour-frames-and-narration) explains the measurements and their limits.
+
+On an authored page, `target` selects the camera subject and is the default search scope for `@focus` and `@hold`. Use `focusRoot` to set a separate CSS selector for that scope. It must match one element. For example, `target: h1` with `focusRoot: article.code` keeps the heading as the camera subject and searches for code targets inside the article.
+
+For a page or diagram, use `check --source story.md` to catch layout and binding problems before production. Its `focus` entries identify the scene, beat, scope, target, optional expression and a status. `resolved` confirms the binding in the inspected scene state. `failed` reports a definitive binding problem such as a missing scope, a target outside the scope or an ambiguous expression. `deferred` means the state depends on the running page or its timing. `sceneIssues` names separate camera or Report setup errors. An ordinary `build --summary` stops before voice and frame capture on definitive errors and returns `phase: "preflight"` with the same diagnostics.
+
+After measuring the narration, the build samples every declared `@focus` and `@hold` on the actual scene clock before a fresh capture. Automatic caption placement can take a probe image first. The timing check uses the same scene settings as capture, including that placement. A failure returns `phase: "timing"`, `fps`, `checkedFrames` and, when a sampled frame caused the failure, `failedFrame`. Frame numbers start at zero within the scene. Cached segments retain their capture observations. The export audit checks the rendered focus signal and reports loss of the target separately from movement of a visible held focus.
+
+Use `frames --source story.md --scene example --at b2+0.5` for a source-based preview with estimated speech timing. To retrieve a frame at measured timing, add `--timing-from film.mp4` and keep the full build report beside the file. The command checks the source, report and export, then extracts the corresponding frame of the final film, including transitions and film-wide effects. The frame report identifies the timing as `estimated`, `measured`, or `silent`. The boolean `estimated` is true in the estimated mode. Measured frames also report `imageSource: "export"` and include browser focus data when focus was observed on that exact frame.
+
+For a moving video scene, the source preview prepares the trimmed and retimed material. Timing tied to speech is still an estimate. Use `--timing-from film.mp4` for a frame from the verified output. Use `script --visual --scene <id> --audience` to check the communication channels separately from authoring notes.
+
+For `freezeAt`, the source preview and build use the same rules to prepare the clip and camera window. The result matches when the format, scene moment and resolved cue times agree. A speech anchor in `spotlight.slow` can move a stop and change which frame `freezeAt` selects when the estimated speech differs from the measured speech. With `sourceTimebase: "retimed-clip"`, `source` is the second after applying `speed` or `spotlight.slow`. Use `--timing-from film.mp4` to retrieve the exported frame.
+
+Timing observations such as `still-hold`, `still-scene`, `long-scene`, `still-stretch`, `motion-stack`, `harsh-push`, `empty-area` and `loop-start` are advisories. A hold can help the viewer read. A count of cliché observations has no quality verdict. Use reported hard failures and the relevant source to diagnose a crop, absent target, wrong state, torn frame or stream problem.
+
+Inspect a passage at the intended viewing size. Listen to the actual voice across a join when speech matters. Respect explicit limits on media access, external uploads and paid operations. When playback is unavailable, state which judgments remain open. A timing report cannot establish natural pronunciation or artistic quality. A full export without a checklist can pass. Ordinary handover honours an existing checklist, and `handover --checklist` requires one.
+
+After receipt passes, return the film and evidence in the requested way. The parent owns delivery in delegated production. For a standalone film, use the authorized destination and keep the delivery confirmation separately from the acceptance checklist.
+
+## Brief decisions
+
+Keep only the dimensions that matter to the film. Prefer evidence and inexpensive choices when an autonomous request leaves aesthetic details open. Name the important assumptions in the handoff. For an interactive decision, group only unresolved material options and use the host's structured input when available.
+
+| Group | Dimension | Options |
+|---|---|---|
+| 1 · what film | genre and purpose | product demo (`product-demo`) · pitch (`pitch`) · trailer or teaser (`trailer`; for a launch teaser the playbook's release section says when it is a trailer and when a release) · explainer (`explainer`) · release notes (`release`) · vertical short (`reel`) — use the name in parentheses with `new` |
+| 1 | frame and where it is watched | landscape 16:9 (`format: landscape`) · vertical 9:16 in a Reels, Shorts or TikTok feed, whose buttons cover the right side and the bottom (`format: vertical`, `zone: platform`) · vertical 9:16 on a phone outside a feed — a messenger, colleagues, a page — with even margins (`format: vertical`, `zone: plain`) · square (`format: square`). The answer also places the subtitles: at the bottom by default, at the top when the lower frame carries the subject (`captions.position`). A request that names the platform or the audience answers this; do not ask it again |
+| 1 | length | ≈ 1 minute · ≈ 30 seconds · 2–3 minutes · a full walkthrough |
+| 1 | depth | the result and why it matters · a shot per capability, including control surfaces and behaviour under load |
+| 2 · how it sounds and reads | narration | synthesized by an engine built into the tool (set one up if none is configured, see [voice and permissions](#voice-and-permissions)) · read by the owner (`agentic-screencast record`) · silent film with captions — use `stub` for pre-production timing |
+| 2 | sound | none · a free music bed the agent finds, downloads and credits (`music`, the sound guide) · music plus accents on cuts and words (`sfx`, transition `sound`) · the owner's own files |
+| 2 | captions | a bottom caption plate (`bar`) · subtitles · karaoke subtitles with the spoken word lit, plus an `.srt` (`captions:`) |
+| 2 | language and pace | the request's language at a normal pace · slower for a dense subject · another language |
+| 3 · how it looks | theme and look | the general default `neutral`, `midnight` with `scheme: dark` for architecture/code, or another shipped theme (`help themes` lists each with its mood, fonts and subtitle face; `synthwave` and `blockbuster` need a subject and audience that suit their strong character) · the brand's colours (`agentic-screencast theme --from logo.png`) · a part of the film in another theme (`theme:` on a scene) · plus a film look (`look: cinematic`) — and the scheme: the theme's default, or `scheme: light` / `scheme: dark` to match the product the takes were recorded in or the page the film is embedded in (visual-design "Choosing the scheme"; `blockbuster` is dark only) |
+| 3 | transitions | plain fades between scenes (no `transition` field) · energetic WebGL cuts (`help transitions`) · a shared element carried across (`morph`) |
+| 3 | material | live capture of the running product (`recordTake`) · saved pages and screenshots (`page`, `slides.shot`) · clips the owner supplies (`video`) · free-licence footage with credits · slides only |
+| 3 | scenario structure | the genre skeleton from the playbook · the owner's own outline · the playbook's shape for a branch result or a new feature |
+
+## Voice and permissions
+
+Resolve whether the film should speak, which voice is authorized and which language is intended. Use the owner's current request or accepted choice for this work. An unattended draft can use the local stub with captions. An explicitly silent export uses `--narration silent` and contains no audio stream. An explicitly spoken export uses `--narration spoken` and requires an authorized real voice. Check actual settings with `plan` before production.
+
+- For synthesis, see `help voice` and `voices`. Keep credentials in the environment or a local `.env` and outside the scenario, command arguments and report. Network engines can charge per beat. Request authorization before first use where it is missing.
+- For the owner's voice, `record --source story.md` opens a loopback recorder and stores samples by beat text. It can start when footage or pages are still pending. The `recorded` engine reuses the saved beats.
+- Use an operating system voice such as macOS `say` only with specific permission. Explain its sound before asking. An engine being present or inexpensive does not authorize its use.
+
+To check timing without real synthesis, use the local stub and, if needed, a `cps` from the calibrated presets in `help voice`. Use a sample from the authorized engine when exact pace is a material unknown. The final build measures actual speech lengths, and the cache identifies audio by prepared speech and effective voice data.
+
+[Pronunciation](pronunciation.md) explains same-paragraph `~` variants, `pronounce.say` and how to keep exact identifiers and captions unchanged. Check the prepared phonetics with `script --speech --json` and the same voice override used in the build. Anchor a cue to the operation the viewer hears. The encoded speech measurement verifies audio presence and timing. Review wording and pronunciation from the prepared text.
+
+For transient SpeechKit failures, see [pacing and recovery](sound.md#network-narration-pacing-and-recovery). `SPEECHKIT_REQUEST_INTERVAL_MS` and `SPEECHKIT_MAX_ATTEMPTS` configure spacing and bounds in the environment. Keep the approved text, voice and cache while recovering. Diagnose the reported failure before attributing it to a quota.

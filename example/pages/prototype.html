@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Illustrative choice prototype</title>
+<html lang="en" data-sc-page><head><meta charset="utf-8"><title>From platform four to the street</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}
 body{font:20px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;color:#edf7ff;background:#0b1525}
@@ -13,17 +13,30 @@ h1{font-size:42px;line-height:1.1;margin:13px 0 10px}p{margin:0;color:#bdcddd}
 .option.active{border-color:#66dce2;background:#123e53;color:#f7ffff;box-shadow:0 0 0 2px #66dce229}
 .result{padding:30px;border:1px solid #70e7c1;border-radius:17px;background:linear-gradient(140deg,#143f4b,#173857);margin-top:25px}
 .result strong{display:block;font-size:32px;margin-bottom:8px}.result span{color:#c6f4e5}
+.option,.result {transition:none}.result{opacity:.08;transform:translateY(15px)}
 .foot{position:absolute;bottom:30px;color:#91a8bb;font-size:14px}
 </style></head><body><main class="shell">
-<div class="eyebrow">ILLUSTRATIVE PROTOTYPE</div>
-<h1>Choose a route without losing the reason</h1>
-<p>This saved page demonstrates a proposed interface; it does not report a tested outcome.</p>
-<div class="grid"><section class="panel"><h2>Possible routes</h2>
-<div class="option">Fastest path · fewest steps</div>
-<div class="option active">Explained path · visible trade-off</div>
-<div class="option">Conservative path · extra review</div></section>
-<section class="panel"><span class="badge">PROPOSED STATE</span>
-<div class="result" data-demo-result><strong>Explained path</strong>
-<span>The interface would keep the trade-off beside the selected route.</span></div></section></div>
-<div class="foot">Prototype illustration — no user study or performance claim.</div>
-</main></body></html>
+<div class="eyebrow">CENTRAL STATION &nbsp; / &nbsp; ILLUSTRATIVE MAP</div>
+<h1>From platform 4 to the street</h1>
+<p>Choose an exit before the two routes split.</p>
+<div class="grid"><section class="panel"><h2>Walking time</h2>
+<div class="option active">West gate &nbsp; · &nbsp; 6 min &nbsp; · &nbsp; 2 flights of stairs</div>
+<div class="option">East gate &nbsp; · &nbsp; 10 min &nbsp; · &nbsp; Lift</div>
+<svg viewBox="0 0 480 105" width="100%" aria-label="The lift is by the east gate">
+<path d="M240 94V60H45V15" fill="none" stroke="#859ab8" stroke-width="6"/>
+<path id="route" d="M240 94V60H435V15" stroke="#70e7c1" fill="none" stroke-width="6" stroke-dasharray="274"/>
+<g fill="#e1efff"><circle cx="45" cy="15" r="10"/><circle cx="435" cy="15" r="10"/><circle cx="240" cy="94" r="10"/></g></svg></section>
+<section class="panel"><span class="badge">TRAVELLING WITH LUGGAGE</span>
+<div class="result" data-demo-result><strong>East gate · 10 min</strong>
+<span>Take the lift to street level. Allow four more minutes than the west route.</span></div></section></div>
+<div class="foot">Prototype · Example travel times for a fictional station</div>
+</main><script>
+window.renderAt = (t, clock) => {
+  const k = Math.min(1, Math.max(0, (t-clock.moment("lift").start)/.6));
+  document.querySelectorAll(".option").forEach((el,i) => el.classList.toggle("active",i===Number(k>0)));
+  document.getElementById("route").style.strokeDashoffset = 274*(1-k);
+  const el=document.querySelector(".result");
+  el.style.opacity=.08+.92*k;
+  el.style.transform="translateY("+(15*(1-k))+"px)";
+};
+</script></body></html>

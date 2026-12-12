@@ -43,10 +43,10 @@ import { spanOut } from "../../speed.js";
 const ffmpeg = (createRequire(import.meta.url)("ffmpeg-static") as string);
 
 /** Клип с движением: каждый кадр исходника отличается от соседнего. */
-function movingClip(): string {
+function movingClip(rate = 10): string {
   const dir = mkdtempSync(join(tmpdir(), "sc-speed-"));
   const file = join(dir, "c.mp4");
-  execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=10:duration=2", "-pix_fmt", "yuv420p", file]);
+  execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", `testsrc2=size=160x90:rate=${rate}:duration=2`, "-pix_fmt", "yuv420p", file]);
   return file;
 }
 /** Переиграть клип фильтром сборки и вернуть число неповторяющихся кадров при 10 к/с. */
@@ -56,6 +56,29 @@ function uniqueFrames(clip: string, speed: string): number {
     "-map", "[o]", "-f", "framemd5", "-"], { encoding: "utf8" });
   return out.split("\n").filter((l) => /^\d/.test(l)).length;
 }
+
+function frames(clip: string, filter = "[0:v]null[v]"): string[] {
+  return execFileSync(ffmpeg, ["-loglevel", "error", "-i", clip,
+    "-filter_complex", filter, "-map", "[v]", "-f", "framemd5", "-"], { encoding: "utf8" })
+    .split("\n").filter(line => /^\d/.test(line)).map(line => line.split(",").at(-1)!.trim());
+}
+
+test("a hold extends just the visible frame and resumes on its neighbour, even at another film rate", () => {
+  const clip = movingClip();
+  const original = frames(clip);
+  assert.equal(original.length, 20);
+  const held = frames(clip, speedFilter([{ at: 0.4, hold: 1 }, { at: 2, hold: 0.5 }], 2, 6, 10)!);
+  assert.deepEqual(held, [...original.slice(0, 5), ...Array(10).fill(original[4]),
+    ...original.slice(5), ...Array(5).fill(original[19])]);
+});
+
+test("a half-second hold adds exactly 15 film frames to a 5 fps source at 30 fps", () => {
+  const clip = movingClip(5);
+  const original = frames(clip);
+  assert.equal(original.length, 10);
+  const held = frames(clip, speedFilter([{ at: 0.4, hold: 0.5 }], 2, 30, 5)!);
+  assert.deepEqual(held, original.flatMap((frame, i) => Array(i === 2 ? 21 : 6).fill(frame)));
+});
 
 test("interpolation draws the frames a slowed stretch lacks instead of repeating them", () => {
   const clip = movingClip();

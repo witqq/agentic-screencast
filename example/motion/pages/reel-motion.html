@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="stamp-print">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Штамп и оттиск</title>
+  <link rel="stylesheet" href="motion.css">
+</head>
+<body>
+<main data-at="b2">
+  <small data-cinematic-target="request">Зеркальное письмо</small>
+  <div class="print" style="transform:perspective(130vmin) rotateY(calc((1 - var(--p)) * 180deg))">
+    <div class="word">ЛЕС</div>
+  </div>
+  <h1 data-cinematic-target="result" class="answer">Оттиск</h1>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

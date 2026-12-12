@@ -1,14 +1,8 @@
 # Scenario skeletons by genre
 
-Each file is a buildable scenario for one kind of film, shaped by the
-[scenario playbook](../docs/scenario-playbook.md): pitch, product demo, trailer, explainer and
-release, plus `reel.md` — a vertical 9:16 short (hook, value, proof, call to action) shaped by the
-[vertical video guide](../docs/vertical-video.md). `agentic-screencast new <genre> [--format
-vertical|square]` copies a skeleton, its `pages/` and the film's `checklist.md` next to your
-material; replace every `<placeholder>`, swap each `page: pages/live-shot.html` scene for a
-`video` scene recorded with `agentic-screencast/capture`, and replace `pages/result.svg` with a frame
-of the product's real result: every skeleton opens on it and ends over it (film craft 64, 65), and
-kickers are written in sentence case. Every skeleton already moves — a camera move on its slides, a
+Choose a starting point that suits the material. `agentic-screencast new <genre>` writes an editable Markdown outline and its page assets. Replace the instructions in angle brackets, illustrative numbers and demo assets. Drop sections that do not serve the question. Use the actual evidence for a claim. Use a hypothetical calculation when the pitch is about an experiment and label it accordingly.
+
+`new <genre> --cinematic` creates a [complete example](../docs/cinematic.md) in Russian with named subjects, a timed scene sequence and editable HTML. Try `new trailer --cinematic` for a fictional lighthouse story or `new pitch --cinematic` for a bakery's pricing experiment. `--format vertical` changes the frame, while the purpose determines the story. Both forms take an optional `--checklist`. For an original piece you can start directly with your own source. See [the playbook](../docs/scenario-playbook.md#write-for-a-listener). Every skeleton already moves — a camera move on its slides, a
 connected flow between scenes, a pointer or a mark on its pages — and passes `lint`; which recipe
 of [the motion-design guide](../docs/motion-design.md) each genre follows is in the playbook's
 **Motion** paragraph for it.
@@ -34,5 +28,4 @@ the genre.
 | `release` | the capability as a promise, what changed, before and after, where to find it | `flow: auto`; `slides.hero` over the result with `move: dolly`; `slides.compare` of before and now with the old way struck out and the new one marked (not a grid of emoji cards); `before`/`after` pages, the `after` press answered by a boop and a toast; `slides.outro` with `url` over the result |
 | `reel` | hook in the first seconds, 9:16 safe zone, captions always on, push-ins on the detail | `flow: auto` (seams go up, like a feed); `slides.hero` of 2.5 s over the result with `move: push`; `slides.steps` at `pace: brisk`; `format: vertical`, karaoke `captions` with `srt`, `spotlight` |
 
-Music is recommended for the trailer and the reel, but the tool ships no audio: add a bed with
-`music:` once you have downloaded one through the [sound guide](../docs/sound.md).
+For a Markdown music bed follow the [sound guide](../docs/sound.md). Cinematic scenes can supply generated music or accents. Use `"sound": false` in the cinematic JSON to turn off automatic sound, or request a video without an audio stream using `--narration silent` with a stub voice.

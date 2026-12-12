@@ -187,7 +187,7 @@ function App(): JSX.Element {
     setPreview("");
     setBuilding(true);
     try {
-      const res = await fetch(`/api/preview/${id}`);
+      const res = await fetch(`/api/preview/${encodeURIComponent(id)}`);
       if (!res.ok) {
         const said = (await res.json().catch(() => ({}))) as { error?: string };
         setError(said.error ?? w.buildRefused);
@@ -247,7 +247,7 @@ function App(): JSX.Element {
           </nav>
 
           <figure>
-            <img src={`/api/picture/${scene.id}`} alt={`${w.scene} ${scene.id}`} />
+            <img src={`/api/picture/${encodeURIComponent(scene.id)}`} alt={`${w.scene} ${scene.id}`} />
             <figcaption>
               {w.scene} <b>{scene.id}</b> · {scene.kind} · {w.beats(scene.beats.length)}
             </figcaption>

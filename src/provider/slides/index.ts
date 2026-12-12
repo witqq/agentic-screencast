@@ -191,7 +191,7 @@ export const KINDS: Record<string, KindSpec> = {
   // Живые виды: кадр держит движение, пока идёт речь, — лента едет, стопка листается,
   // орбита вращается, чат пишет (docs/motion-design.md, «Effect vocabulary»).
   marquee: {
-    about: "an endless strip of logos or short labels that runs sideways, one row or two in opposite directions: «🟣 Linear | 🟢 Notion | …» — \"many use it and the list goes on\"",
+    about: "an endless strip of logos or short labels that runs sideways, one row or two in opposite directions: «🟣 Notes | 🟢 Photos | …» — \"many use it and the list goes on\"",
     fields: [...staged, "items", "rows", "speed"],
     required: [["items"]],
     icons: "items",
@@ -209,7 +209,7 @@ export const KINDS: Record<string, KindSpec> = {
     check,
   },
   orbit: {
-    about: "icons circling the product on one or two orbits around the centre (kicker and title in the middle): «🟣 Linear | 🟢 Notion | …» — integrations, an ecosystem",
+    about: "icons circling the product on one or two orbits around the centre (kicker and title in the middle): «🟣 Notes | 🟢 Photos | …» — integrations, an ecosystem",
     fields: [...staged, "items"],
     required: [["items"]],
     icons: "items",
@@ -251,7 +251,7 @@ export const KINDS: Record<string, KindSpec> = {
     check,
   },
   cloud: {
-    about: "labels or icons on a turning sphere, near ones large and bright, far ones small and dim: «🟣 Linear | 🟢 Notion | …» — everything revolves around the product, in depth",
+    about: "labels or icons on a turning sphere, near ones large and bright, far ones small and dim: «🟣 Notes | 🟢 Photos | …» — everything revolves around the product, in depth",
     fields: [...staged, "items"],
     required: [["items"]],
     icons: "items",

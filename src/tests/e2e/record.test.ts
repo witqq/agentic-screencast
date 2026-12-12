@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { request } from "node:http";
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { rmSync, cpSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -438,4 +438,42 @@ test("остановка интерфейса не оставляет ни се�
   const left = [...pictureDirs()].filter((n) => mine.includes(n));
   assert.deepEqual(left, [], "каталог картинок убран");
   await assert.rejects(fetch(url), "адрес не должен отвечать: сервера больше нет");
+});
+
+test("the recording session keeps a Unicode scene accessible after another selection is prepared", async () => {
+  const dir = mkdtempSync(join(tmpdir(),"sc-recorder-plan-"));
+  const file = join(dir,"story.md");
+  const id = "итог #2";
+  writeFileSync(join(dir,"page.html"),'<html data-sc-page><h1>Real page</h1></html>');
+  writeFileSync(file, '# Test\nframe: {"width":320,"height":180,"fps":5}\n' +
+    ["first",id].map(name=>"\n## "+name+" · page\npage: page.html\nduration: 1\n").join(""));
+  const server = await serve({source:file,voice});
+  try {
+    generate(parseSource(file),{onlyScene:"first"});
+    for (const kind of ["picture","preview"]) {
+      const result = await fetch(new URL("/api/"+kind+"/"+encodeURIComponent(id),server.url));
+      assert.equal(result.status,200,result.ok ? "" : await result.text());
+      assert.ok((await result.arrayBuffer()).byteLength>100);
+      const invalid = await fetch(new URL("/api/"+kind+"/invalid%2Fname",server.url));
+      assert.equal(invalid.status,404);
+    }
+  } finally { await server.close(); }
+});
+
+test("record serves a picture from the same cinematic preparation", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cinematic-record-"));
+  const source = join(dir, "film.cinematic.json");
+  writeFileSync(source, JSON.stringify({scenes:[{id:"answer",kind:"proof",material:{source:"page.html"},
+    beats:[{text:"The order now appears in the queue.",target:"answer"}]}]}));
+  writeFileSync(join(dir, "page.html"), "<html data-sc-page><body><main data-cinematic-target=\"answer\">Answer</main></body></html>");
+  const server = await serve({ source, voice: { engine: "recorded", dir: join(dir, "recordings") } });
+  try {
+    const response = await fetch(`${server.url}api/picture/answer`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "image/png");
+    assert.ok((await response.arrayBuffer()).byteLength > 100);
+  } finally {
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

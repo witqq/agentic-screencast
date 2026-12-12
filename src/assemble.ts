@@ -14,6 +14,7 @@ import { resolve } from "node:path";
 import { createRequire } from "node:module";
 import { CUT, framesOf, isJoint, renderMorph, renderTransition, type MorphInput, type Renderer, type Transition } from "./transition.js";
 import { msg } from "./msg.js";
+import { lookGraph, type Look } from "./look.js";
 
 const require = createRequire(import.meta.url);
 const FFMPEG = require("ffmpeg-static") as string;
@@ -25,7 +26,8 @@ export interface AssembleScene { id: string; seg: string; frames: number; transi
   /** входящий переход общим элементом: кадры обеих сцен с предметом и без, его места */
   morph?: MorphInput;
   /** тема сцены: входящий в неё переход рисуется её цветами */
-  theme?: Record<string, string> }
+  theme?: Record<string, string>;
+  look?: Look }
 
 export interface Encoding { fps: number; width: number; height: number; crf: number; preset: string; pix: string }
 
@@ -40,6 +42,8 @@ export const transitionFrames = (t: Transition, fps: number): number =>
 export const overlapFrames = (t: Transition, fps: number): number => (isJoint(t.kind) ? 0 : transitionFrames(t, fps));
 /** Сколько кадров переход на стыке берёт у каждой сцены: у первой — больше половины при нечётном. */
 const jointSplit = (k: number): { out: number; in: number } => ({ out: k - Math.floor(k / 2), in: Math.floor(k / 2) });
+
+export const durationFrames = (duration: number, fps: number): number => Math.ceil(duration * fps - 1e-9);
 
 /**
  * Начала сцен во времени ролика и его длина. Сцена с переходом начинается
@@ -82,13 +86,19 @@ export async function assembleVideo(opts: {
       // Тема входящей сцены — часть ключа: свет и просветы перехода рисуются её цветами.
       const key = md5(JSON.stringify({ a: segHash[i - 1], b: segHash[i], kind: s.transition!.kind, k: kIn, enc, self: opts.self,
         theme: s.theme ?? null, color: s.transition!.color ?? null, direction: s.transition!.direction ?? null, at: s.transition!.at ?? null,
-        area: s.transition!.area ?? null,
+        area: s.transition!.area ?? null, look: prev.look ?? null,
         morph: morph ? { ...morph, files: [morph.aBg, morph.bBg, morph.aFull, morph.bFull].map((f) => md5(readFileSync(f))) } : null }));
       const clip = resolve(cache, `transition-${key}.mp4`);
       const meta = `${clip}.json`;
+      const complete = existsSync(clip) && existsSync(meta) && (() => {
+        try {
+          const entry = JSON.parse(readFileSync(meta, "utf8")) as { renderer?: Renderer };
+          return entry.renderer === "webgl" || entry.renderer === "ffmpeg" ? entry.renderer : undefined;
+        } catch { return undefined; }
+      })();
       let renderer: Renderer;
-      if (!existsSync(clip)) {
-        const work = resolve(cache, `transition-${key}.work`);
+      if (!complete) {
+        const work = resolve(cache, `transition-${key}-${process.pid}.work`);
         let got: { frames: string[]; renderer: Renderer };
         if (morph) {
           got = await renderMorph({ ...morph, width: enc.width, height: enc.height, n: kIn, out: resolve(work, "t") });
@@ -117,11 +127,17 @@ export async function assembleVideo(opts: {
             ...(s.transition!.area ? { area: s.transition!.area } : {}) });
         }
         renderer = got.renderer;
+        const grade = prev.look ? lookGraph(prev.look, enc, "[0:v]", "[v]") : null;
+        const next = `${clip}.partial-${process.pid}.mp4`;
         execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-framerate", String(enc.fps),
-          "-i", resolve(work, "t", "%05d.png"), ...encodeArgs(enc), clip]);
-        writeFileSync(meta, JSON.stringify({ renderer }));
+          "-i", resolve(work, "t", "%05d.png"),
+          ...(grade ? ["-filter_complex", grade, "-map", "[v]"] : []), ...encodeArgs(enc), next]);
+        renameSync(next, clip);
+        const nextMeta = `${meta}.partial-${process.pid}`;
+        writeFileSync(nextMeta, JSON.stringify({ renderer }));
+        renameSync(nextMeta, meta);
         rmSync(work, { recursive: true, force: true });
-      } else renderer = (JSON.parse(readFileSync(meta, "utf8")) as { renderer: Renderer }).renderer;
+      } else renderer = complete;
       parts.push(clip);
       const transitionStart = starts[i]! - (isJoint(s.transition!.kind) ? jointSplit(kIn).out / enc.fps : 0);
       done.push({ scene: s.id, kind: s.transition!.kind, renderer, at: Number(transitionStart.toFixed(3)),
@@ -138,12 +154,17 @@ export async function assembleVideo(opts: {
         "-of", "default=nw=1:nk=1", s.seg], { encoding: "utf8" }).trim());
     if (!Number.isInteger(actual) || actual < s.frames)
       throw new Error(`Scene "${s.id}" requires ${s.frames} frames but its segment contains ${actual}.`);
-    if (!from && to === actual) { parts.push(s.seg); continue; }
-    const key = md5(JSON.stringify({ seg: segHash[i], from, to, enc }));
+    const grade = s.look ? lookGraph(s.look, enc, "[base]", "[v]") : null;
+    if (!from && to === actual && !grade) { parts.push(s.seg); continue; }
+    const key = md5(JSON.stringify({ seg: segHash[i], from, to, enc, look: s.look ?? null }));
     const part = resolve(cache, `part-${key}.mp4`);
     if (!existsSync(part)) {
+      const graph = `[0:v]trim=start_frame=${from}:end_frame=${to},setpts=PTS-STARTPTS[base]`
+        + (grade ? `;${grade}` : "");
+      const next = `${part}.partial-${process.pid}.mp4`;
       execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-i", s.seg,
-        "-vf", `trim=start_frame=${from}:end_frame=${to},setpts=PTS-STARTPTS`, "-an", ...encodeArgs(enc), part]);
+        "-filter_complex", graph, "-map", grade ? "[v]" : "[base]", "-an", ...encodeArgs(enc), next]);
+      renameSync(next, part);
     }
     parts.push(part);
   }

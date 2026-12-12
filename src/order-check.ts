@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { REPORT_COMPOSITION_BRIDGE } from "./report-composition.js";
 // Порядок появления элементов слайда.
 //
 // Признак кадра меряет УСТОЯВШЕЕСЯ состояние и потому слеп к тому, как
@@ -23,18 +22,14 @@ import { REPORT_COMPOSITION_BRIDGE } from "./report-composition.js";
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { assetsForCheck } from "./stage-assets.js";
+import { mountScenePage, seekScenePage } from "./scene-browser.js";
+import { approximateScene, stageFrame } from "./scene-stage.js";
 import { msg } from "./msg.js";
 
 // Слой композиции нужен и здесь: моменты появления записаны ЯКОРЯМИ
 // (`b2`, `40%`), и разрешает их он. Без него в разметке лежали бы строки,
 // `Number(...)` давал бы NaN, а сравнение моментов молча проходило бы
 // на любом порядке — проверка зеленела бы, ничего не проверив.
-const HERE = dirname(fileURLToPath(import.meta.url));
-const CLOCK = readFileSync(resolve(HERE, "browser", "clock.js"), "utf8");
-const STAGE = readFileSync(resolve(HERE, "browser", "stage.js"), "utf8") + "\n" + REPORT_COMPOSITION_BRIDGE;
-
 const file = process.argv[2];
 if (!file) {
   console.error(msg("orderCheck.usage"));
@@ -72,13 +67,8 @@ for (const s of pitch.scenes) {
   // Готовый файл проверять нечем: элементы расписания рисует страница,
   // а тут её никто не рисовал. Что материал готовый, говорит сцена.
   if (s.video || s.page?.endsWith(".mhtml")) continue;
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  await ctx.addInitScript({ content: CLOCK });
-  await ctx.addInitScript({ content: STAGE });
-  const p = await ctx.newPage();
-  await p.goto(pathToFileURL(resolve(SRC, s.page)).href, { waitUntil: "load" });
-  await p.evaluate((sc) => window.__stage.mount(sc),
-    { ...s, ...assetsForCheck(s, SRC, pitch), duration: s.duration ?? 6, beats: s.beats?.length ?? 1 });
+  const prepared = approximateScene({ ...s, beats: s.beats ?? [] }, pitch, SRC);
+  const { context: ctx, page: p } = await mountScenePage(browser, prepared, stageFrame(pitch, s));
   const ats = await p.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>(".el")].map((e) => Number(e.dataset.at || 0)));
   const declared = await p.evaluate(() => document.body.dataset.slidecastElements ?? null);
@@ -105,11 +95,9 @@ for (const s of pitch.scenes) {
   const end = Math.max(0, ...ats) + 0.6;
   let seen = false;
   for (let t = 0; t <= end && !seen; t += STEP) {
-    const vis = await p.evaluate((tt) => {
-      window.renderAt?.(tt);
-      return [...document.querySelectorAll<HTMLElement>(".el")]
-        .map((e) => Number(e.style.opacity) > 0.5);
-    }, t);
+    await seekScenePage(p, t);
+    const vis = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>(".el")]
+      .map((e) => Number(e.style.opacity) > 0.5));
     for (let i = 1; i < vis.length; i++) {
       if (vis[i] && !vis[i - 1]) {
         bad.push({ scene: s.id, kind: "appearedBeforePrevious",

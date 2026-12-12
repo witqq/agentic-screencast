@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="album">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Поворот серии снимков</title>
+  <link rel="stylesheet" href="starter.css">
+</head>
+<body>
+<main data-at="b2">
+  <h1>Горный перевал</h1>
+  <div class="photos side marked" data-cinematic-target="product">
+    <figure><i></i><figcaption>1</figcaption></figure>
+    <figure><i></i><figcaption>2</figcaption></figure>
+    <figure><i></i><figcaption>3</figcaption></figure>
+    <figure><i></i><figcaption>4</figcaption></figure>
+  </div>
+  <div class="bar">
+    <p>Выбрано 3 из 4</p>
+    <b data-cinematic-target="result">↻ 90° вправо</b>
+  </div>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

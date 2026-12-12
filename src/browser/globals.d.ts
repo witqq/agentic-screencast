@@ -62,8 +62,8 @@ interface StageOverlay {
 interface StageBoop { at: number; target: string; kind: "pop" | "shake" | "jelly" | "nod" | "pulse"; hold?: number }
 interface StagePing extends StageAnchor { at: number; hold?: number }
 interface StageToast { at: number; title: string; body?: string; icon?: string; hold?: number }
-interface StageAction { at: number; target: string; kind: "toggle" | "tab" | "open" | "close" | "class" | "reorder";
-  class?: string; order?: number[]; glide?: string }
+interface StageAction { at: number; target: string; kind: "toggle" | "tab" | "open" | "close" | "class" | "reorder" | "kinetic";
+  class?: string; order?: number[]; glide?: string; style?: string }
 interface StageTorch { at: number; hold: number; size?: number }
 interface StageThinking extends StageAnchor { at: number; hold: number; text?: string; lines?: number }
 
@@ -71,6 +71,7 @@ interface StageScene {
   id?: string;
   page?: string;
   target?: string;
+  focusRoot?: string;
   mustRead?: string;
   caption?: string;
   duration: number;
@@ -85,11 +86,13 @@ interface StageScene {
   /** эмодзи сцены картинками из поставляемого набора: знак → data-URI */
   emoji?: Record<string, string>;
   /** стиль нижней подписи: плашка, субтитры или субтитры с подсветкой слова */
-  captionStyle?: "bar" | "subtitle" | "karaoke";
+  captionStyle?: "bar" | "subtitle" | "karaoke" | "none";
   /** как рисуются субтитры: контуром без плашки (умолчание) или на плотной плашке */
   captionLook?: "outline" | "plate";
   /** где стоят субтитры и подпись: внизу (умолчание), вверху или посередине зоны */
   captionPos?: "bottom" | "top" | "middle";
+  /** An explicit author position takes precedence over automatic cinematic layout. */
+  captionsAt?: "bottom" | "top" | "middle" | "auto";
   /** сколько знаков помещают две строки субтитров этого кадра (`subtitleMax` в film.ts) */
   subMax?: number;
   /** правила @font-face шрифтов темы с вшитыми файлами (src/fonts.ts) */
@@ -101,7 +104,7 @@ interface StageScene {
   /** тексты тактов речи по порядку — для субтитров */
   beatTexts?: string[];
   beatMoments?: Array<string | null>;
-  beatFocus?: Array<{ target: string; expression?: string; hold: boolean } | null>;
+  beatFocus?: Array<{ target: string; expression?: string; hold: boolean; alsoVisible?: string[]; minSeconds?: number } | null>;
   /** конец речи сцены в секундах — граница последнего такта */
   spoken?: number;
   /** картинки стикеров, подставленные сборкой, по порядку стикеров оверлея */
@@ -123,6 +126,14 @@ interface StageScene {
   __uiOverview?: boolean;
   /** Film the selected Report composition as a complete stage, excluding page prose. */
   __compositionFrame?: boolean;
+  /** The scene index identifies authored cinematic commands even with effects off. */
+  cinematic?: number;
+  /** Apply automatic choreography to the original document. */
+  __cinematicMaterial?: string;
+  /** Внутренняя политика размещения semantic target в кадре. */
+  __cinematicComposition?: "full-bleed" | "poster" | "console" | "column";
+  /** Границы материала, измеренные предметным проходом reframe для каждого кадра. */
+  __materialFrames?: Array<{ at: number; rects: Array<{ left: number; top: number; width: number; height: number }> }>;
   /** Наезд над видео делает сборка: слой остаётся в координатах кадра. */
   __videoCamera?: boolean;
   /** рамка устройства вокруг клипа: разметка и оформление приходят от сборки готовыми */
@@ -131,14 +142,41 @@ interface StageScene {
   safe?: { top: number; bottom: number; left: number; right: number };
 }
 
+interface StageFocusInspection {
+  index: number;
+  root: string;
+  target: string;
+  hold: boolean;
+  expression?: string;
+  alsoVisible?: string[];
+  minSeconds?: number;
+  deferred?: boolean;
+  reason?: string;
+}
+
+interface StageFocusState {
+  focus: { target: string | null; expression?: string; x: number; y: number; width: number; height: number; visible: boolean } | null;
+  focusError?: string;
+  alsoVisible?: string[];
+  companionRects?: Array<{ target: string; selector: string; x: number; y: number; width: number; height: number }>;
+}
+
+interface StageClip { x: number; y: number; width: number; height: number }
+
+// The build embeds the same geometry function that observes unmounted pages.
+declare function intersectsVisibleRect(rect: DOMRect, element: Element, clip?: StageClip, includeOwnClip?: boolean, entire?: boolean): boolean;
+
 interface StageApi {
   mount(scene: StageScene): void;
+  inspectFocus(authoredMotion?: boolean): StageFocusInspection[];
+  observeFocus(clip?: StageClip): StageFocusState;
   renderAt(t: number): void;
   targetRect(): { left: number; top: number; width: number; height: number } | null;
   moving(t: number): boolean;
   /** середина окна кадрирования в точках кадра на последнем отрисованном моменте */
   focusX(): number;
   rectOf(a: StageAnchor | { cue: string }): { left: number; top: number; width: number; height: number };
+  materialRects(): Array<{ left: number; top: number; width: number; height: number }>;
   /** кегль самого мелкого видимого текста цели в точках экрана; null — цели нет или в ней нет текста */
   fontPx(sel: string): number | null;
   cutText(sel: string): string[];
@@ -157,8 +195,14 @@ interface StageApi {
 
 interface ClockApi {
   seek(tSeconds: number): void;
+  hasAnimations(): boolean;
   now(): number;
   realNow(): number;
+}
+
+interface AuthoredPageTimeline {
+  readonly duration: number;
+  moment(name: string): { start: number; end: number };
 }
 
 interface Window {
@@ -167,5 +211,5 @@ interface Window {
   __stage: StageApi;
   /** Ночная тема из таблицы тем: сборка вписывает её в начало слоя для сцены, пришедшей без темы. */
   __scThemeDefault?: Record<string, string>;
-  renderAt?: (t: number) => void;
+  renderAt?: (t: number, timeline?: AuthoredPageTimeline) => void;
 }

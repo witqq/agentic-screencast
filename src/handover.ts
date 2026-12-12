@@ -1,14 +1,13 @@
-// Ворота перед сдачей: одна команда отвечает, можно ли отдавать ролик владельцу. Она собирает то,
-// что по отдельности уже умеет инструмент, — lint сценария, отчёт последней сборки, контрольные
-// кадры и чеклист — и не пропускает сдачу, пока что-то из этого не закрыто. Формат итога общий с
-// `handover` у agentic-report: {verdict, checks: [{name, passed, findings}]}.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+// Технические измерения общие для самостоятельной и делегированной выдачи.
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { verifyDelivery } from "./delivery.js";
+import { buildEdition, verifyDeliveryReport } from "./delivery.js";
 import { narrationFindings, type NarrationMode } from "./narration.js";
 import { lint } from "./lint.js";
 import { msg } from "./msg.js";
 import { isAdvisory } from "./rules.js";
+import type { Source } from "./source.js";
+import { parseStills, stillName, stillSteps } from "./stills.js";
 
 export interface HandoverCheck { name: string; passed: boolean; findings: unknown[] }
 export interface Handover { verdict: "pass" | "fail"; film?: string; outputMd5?: string; checks: HandoverCheck[]; advisories: unknown[] }
@@ -23,7 +22,17 @@ function reportOf(dir: string, film?: string): string | undefined {
   return all.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
 }
 
-interface StyleFrame {beat:number; codeStyles?: {distinct:boolean}[]}
+const minimumCodeContrast = 4.5;
+type CodeStyle = { distinct: boolean; minimumContrast?: number | null };
+interface StyleFrame {beat:number; codeStyles?: CodeStyle[]}
+
+export function codeBlockStyleProblem(block: CodeStyle): string | undefined {
+  if (!block.distinct) return "monochrome code block";
+  if (block.minimumContrast == null || !Number.isFinite(block.minimumContrast)) return "code contrast cannot be measured on this background";
+  if (block.minimumContrast < minimumCodeContrast) {
+    return "code contrast " + block.minimumContrast.toFixed(2) + " is below " + minimumCodeContrast;
+  }
+}
 export function codeStyleFindings(data:{codeStyle?:boolean;scenes?:{id:string;video?:boolean;frameObservations?:StyleFrame[]}[]; beats?:{scene:string;index:number}[]}): string[] {
   if (!data.codeStyle) return ["Build with --code-style"];
   let observed = 0;
@@ -37,34 +46,83 @@ export function codeStyleFindings(data:{codeStyle?:boolean;scenes?:{id:string;vi
     }
     for (const f of frames) for (const [i,block] of (f.codeStyles ?? []).entries()) {
       observed++;
-      if (!block.distinct) findings.push(scene.id+"/b"+(f.beat+1)+": monochrome code block "+(i+1));
+      const problem = codeBlockStyleProblem(block);
+      if (problem) findings.push(scene.id + "/b" + (f.beat + 1) + ": " + problem + " (" + (i + 1) + ")");
     }
   }
   if (!observed) findings.push("No visible syntax-coloured code observed");
   return [...new Set(findings)];
 }
 
-export async function handover(storyFile: string, film?: string, narration?: NarrationMode, codeStyle = false): Promise<Handover> {
+interface HandoverOptions { film?: string; narration?: NarrationMode; codeStyle?: boolean; technical?: boolean; checklist?: boolean }
+interface StillRow { file: string; scene: string; moment: string }
+interface HandoverReport {
+  out?: string; only?: string;
+  audit?: { issues?: unknown[]; expected?: { fps?: number } };
+  scenes?: { id: string; frames?: number }[];
+  warnings?: unknown[];
+  stills?: StillRow[];
+}
+
+function sameStillFile(path: string, expected: string): boolean {
+  return typeof path === "string" && (resolve(path) === expected ||
+    (existsSync(path) && existsSync(expected) && realpathSync(path) === realpathSync(expected)));
+}
+
+function stillFindings(report: HandoverReport, film: string, source?: Source): string[] {
+  const rows = report.stills ?? [];
+  const findings = rows.filter(row => !existsSync(row.file) || !statSync(row.file).isFile() || !statSync(row.file).size)
+    .map(row => msg("handover.stillMissing", { file: row.file }));
+  const output = film.replace(/\.[^./]+$/u, "") + ".stills";
+  let index = 0;
+  for (const scene of source?.scenes ?? []) {
+    if (!scene.fields.stills) continue;
+    for (const still of parseStills(scene.fields.stills, scene.id)) {
+      const fps = report.audit?.expected?.fps ?? 0;
+      const frames = report.scenes?.find(row => row.id === scene.id)?.frames ?? 0;
+      if (still.every !== undefined && (!(fps > 0) || !Number.isInteger(frames) || frames < 1)) {
+        findings.push(msg("handover.stillObservation", { scene: scene.id, at: still.at }));
+        continue;
+      }
+      const moments = still.every === undefined ? [still.at] : stillSteps(still.every, frames / fps, fps).map(t => `${t.toFixed(2)}s`);
+      for (const moment of moments) {
+        const row = rows[index];
+        const file = resolve(output, stillName(index, scene.id, { ...still, at: moment }));
+        index++;
+        if (row?.scene !== scene.id || row.moment !== moment || !sameStillFile(row.file, file)) {
+          findings.push(msg("handover.stillObservation", { scene: scene.id, at: moment }));
+        }
+      }
+    }
+  }
+  return findings;
+}
+
+export async function handover(storyFile: string, { film, narration, codeStyle, technical, checklist: required }: HandoverOptions = {}): Promise<Handover> {
   const story = resolve(storyFile);
   const dir = dirname(story);
   const checks: HandoverCheck[] = [];
   const check = (name: string, findings: unknown[]): void => { checks.push({ name, passed: findings.length === 0, findings }); };
 
-  const lintFindings = lint(story);
-  const advisories: unknown[] = lintFindings.filter(isAdvisory);
-  check("lint", lintFindings.filter((f) => !isAdvisory(f)));
-
+  // Match build --out in the current directory while retaining scenario-relative film paths.
+  if (film && existsSync(film) && !existsSync(resolve(dir, film))) film = resolve(film);
   const reportFile = reportOf(dir, film);
+  const data = reportFile ? JSON.parse(readFileSync(reportFile, "utf8")) : undefined;
+  const advisories: unknown[] = [];
+  if (!technical) {
+    const lintFindings = lint(story, undefined, data ? buildEdition(data) : undefined);
+    advisories.push(...lintFindings.filter(isAdvisory));
+    check("lint", lintFindings.filter((f) => !isAdvisory(f)));
+  }
+
   let filmFile: string | undefined;
   let outputMd5: string | undefined;
   if (!reportFile) {
     check("build", [msg("handover.noReport", { dir })]);
   } else {
-    const data = JSON.parse(readFileSync(reportFile, "utf8"));
     if (codeStyle) check("code-style", codeStyleFindings(data));
     if (narration) check("narration", narrationFindings(data,narration));
-    const report = data as { out?: string; only?: string; audit?: { issues?: unknown[] }; warnings?: unknown[];
-      stills?: Array<{ file: string }> };
+    const report = data as HandoverReport;
     filmFile = resolve(dir, film ?? report.out ?? reportFile.replace(/\.report\.json$/u, ".mp4"));
     const missing = !existsSync(filmFile) || !statSync(filmFile).isFile() || statSync(filmFile).size === 0
       ? [msg("handover.filmMissing", { file: filmFile })] : [];
@@ -72,20 +130,32 @@ export async function handover(storyFile: string, film?: string, narration?: Nar
     // Ролик, собранный до последней правки сценария, показывает не то, что в сценарии.
     const stale = statSync(reportFile).mtimeMs < statSync(story).mtimeMs ? [msg("handover.stale", { report: reportFile })] : [];
     check("build", [...missing, ...partial, ...stale, ...(report.audit?.issues ?? [])]);
+    let source: Source | undefined;
     if (!missing.length && !partial.length && !stale.length && !report.audit?.issues?.length) {
-      try { outputMd5 = (await verifyDelivery(story, filmFile)).outputMd5; check("delivery", []); }
+      try {
+        const verified = await verifyDeliveryReport(story, filmFile, data);
+        outputMd5 = verified.receipt.outputMd5;
+        source = verified.source;
+        check("delivery", []);
+      }
       catch (error) { check("delivery", [(error as Error).message]); }
     }
-    advisories.push(...(report.warnings ?? []).filter(isAdvisory));
-    check("warnings", (report.warnings ?? []).filter((f) => !isAdvisory(f)));
-    check("stills", (report.stills ?? []).filter((s) => !existsSync(s.file)).map((s) => msg("handover.stillMissing", { file: s.file })));
+    if (Array.isArray(report.warnings)) {
+      advisories.push(...report.warnings.filter(isAdvisory));
+      check("warnings", report.warnings.filter((f) => !isAdvisory(f)));
+    } else {
+      check("warnings", [msg("handover.noWarnings")]);
+    }
+    check("stills", stillFindings(report, filmFile, source));
   }
 
   const checklist = join(dir, "checklist.md");
-  if (!existsSync(checklist)) check("checklist", [msg("handover.noChecklist", { file: checklist })]);
-  else {
-    const open = readFileSync(checklist, "utf8").split("\n").filter((l) => /^\s*- \[ \]/u.test(l)).map((l) => l.trim());
-    check("checklist", open);
+  if (required || (!technical && existsSync(checklist))) {
+    if (!existsSync(checklist)) check("checklist", [msg("handover.noChecklist", { file: checklist })]);
+    else {
+      const open = readFileSync(checklist, "utf8").split("\n").filter((l) => /^\s*- \[ \]/u.test(l)).map((l) => l.trim());
+      check("checklist", open);
+    }
   }
   return { verdict: checks.every((c) => c.passed) ? "pass" : "fail", ...(filmFile ? { film: filmFile } : {}), ...(outputMd5 ? {outputMd5} : {}), checks, advisories };
 }

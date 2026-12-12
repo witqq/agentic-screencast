@@ -1,10 +1,12 @@
 // Документация: переменные окружения, ссылки, команды README, агентские файлы, обязательные поля.
 // Проверки этого класса выполняются по порядку при импорте модуля; итог печатает suite.ts.
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { sourceFiles, SOURCE_ROOT } from "../../self-hash.js";
 import { allKinds } from "../../schema.js";
-import { HERE, run, check, README_RU, PUBLIC_READMES, DOC_CMDS, ENTRY, tokenize, RAN, runDoc } from "./common.js";
+import { readBuildFlag, readVoiceOverride } from "../../build-options.js";
+import { HERE, run, check, README, README_RU, PUBLIC_READMES, DOC_CMDS, ENTRY, tokenize, RAN, runDoc } from "./common.js";
 
 // 4. Каждая переменная окружения, читаемая кодом, названа в README.
 await check("переменные окружения описаны", () => {
@@ -80,21 +82,26 @@ await check("умолчания не уводят наружу", () => {
     : bad.map(([k, v]) => `${k} уходит наружу: ${resolve(v as string)}`).join("; ");
 });
 
-// 8. Каждая команда, напечатанная в README, действительно исполняется.
+// 8. Локальные команды из README исполняются, сетевой голос проверяется через plan.
 // Сверки имён мало: команда может состоять из существующих флагов и всё равно
 // падать, потому что документация называет вход, которого нет, — так и было.
-// Поэтому команды запускаются, а не разбираются, и запускаются они в каталоге
-// примера, где лежит `story.md`: README обещает читателю ровно это.
+// Поэтому берём сам пример из README с его именованными моментами и собираем
+// фильмы для команд, которым нужны готовое видео и его отчёт.
 //
-// Проверка обязана значить одно и то же в голом окружении и в полностью
-// установленном. Прежде она этого не делала: без переменных из README
-// падали ВСЕ команды синтеза, и набор краснел; с переменными — зеленел.
-// То есть результат сообщал про оболочку запускающего, а не про документ.
-// Различать надо два состояния: README называет вход, которого нет
-// (дефект документа), и читатель ещё не скачал названные README же
-// большие файлы (его окружение). Второе прощается поимённо, первое — нет.
+// Наличие ключа в окружении и состояние локального кэша не должны
+// влиять на результат проверки или приводить к платным запросам.
 await check("команды README исполняются", () => {
   if (DOC_CMDS.length < 3) return `в README нашлось команд: ${DOC_CMDS.length}`;
+  const story = /```markdown\n(# [\s\S]*?)```/u.exec(README)?.[1];
+  if (!story || !/^voice: .*"engine":\s*"stub"/mu.test(story)) return "в README нет локального сценария с голосом stub";
+  const dir = mkdtempSync(resolve(tmpdir(), "sc-readme-"));
+  try {
+    writeFileSync(resolve(dir, "story.md"), story);
+    return checkCommands(dir);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+function checkCommands(dir: string): true | string {
   const failed = [];
   // Прощение делает проверку уязвимой к зелени от пустоты: если не
   // исполнилась НИ ОДНА команда, прощены будут все, и проверка пройдёт,
@@ -114,25 +121,39 @@ await check("команды README исполняются", () => {
   for (const line of DOC_CMDS) {
     if (RAN.has(line)) continue;              // уже запущена выше, а не пропущена
     if (line.includes("/путь/") || line.includes("/path/") || line.includes("<")) { illustrations.push(line); continue; }
-    const sub = tokenize(line)[0];
+    const args = tokenize(line);
+    const sub = args[0];
     // Интерфейс записи — сервер: он не завершается, а ждёт человека.
     // Запустить его здесь значило бы повесить прогон. Прощение поимённое
     // и не слепое: сквозной проход через эту же страницу гоняет
     // отдельная проверка, и она доходит до готового ролика.
     if (sub === "record") { skipped.push(`«${line}» — это сервер, его гоняет проверка сквозного прохода`); continue; }
-    // Сборку гоняем без рендера: проверяется исполнимость команды,
-    // а не картинка, — картинку проверяют первые две.
-    const r = runDoc(line, sub === "build" ? ["--keys-only"] : []);
+    if (sub === "build") {
+      // Даже --keys-only синтезирует речь. Сначала разрешаем голос без синтеза,
+      // включая переопределение из строки команды и голос заготовки.
+      const plan = run("node", [ENTRY, "plan", ...args.slice(1)], { cwd: dir });
+      if (plan.status !== 0) return `«${line}» → plan: ${plan.stderr.trim()}`;
+      const { voice } = JSON.parse(plan.stdout);
+      const override = readVoiceOverride(readBuildFlag(args, "voice-json"));
+      if (override?.engine === "speechkit") {
+        if (voice.engine !== override.engine || voice.execution !== "network"
+          || voice.name !== override.name || voice.speed !== String(override.speed ?? 1)) {
+          return `«${line}» → параметры SpeechKit не совпали с планом`;
+        }
+        continue;
+      }
+      if (voice.engine !== "stub") return `«${line}» → для сборки в проверке требуется stub`;
+    }
+    // Полные экспорты с именем используются дальше в delivery, frames, web и handover.
+    // У отдельных сцен и примеров настройки голоса достаточно проверить расчёт ключей.
+    const keysOnly = sub === "build" && (!args.includes("--out") || args.includes("--only"));
+    const r = runDoc(line, keysOnly && !args.includes("--keys-only") ? ["--keys-only"] : [], dir);
     if (r.status === 0) { ran++; continue; }
-    // Прощаются ровно те помехи, которые от документа не зависят: чужой
-    // ключ доступа и не поставленный читателем внешний движок голоса.
-    // В обоих случаях команда разобрана и дошла до внешнего ресурса,
-    // то есть исполнилась. Отсутствие входного файла или неверный флаг
-    // таким снисхождением не пользуются — именно они и были дефектом.
+    // У читателя может отсутствовать внешний движок или его модель.
+    // Ошибки входных файлов и параметров остаются отказом проверки.
     const why = ((r.stderr || "") + (r.stdout || "")).trim();
     const asset =
-      /нет ключа [A-Z_]+|no key [A-Z_]+/.test(why) ? "нет ключа доступа"
-      : (r.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT"
+      (r.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT"
         || /программа не найдена|program not found/.test(why)
         ? "внешний движок голоса не поставлен"
       : /нет файла модели/.test(why) ? "нет файла модели голоса"
@@ -146,7 +167,7 @@ await check("команды README исполняются", () => {
     return `иллюстраций больше, чем исполнимых команд: ${illustrations.length} из ${DOC_CMDS.length}`;
   }
   return true;
-});
+}
 
 // 12. То, что документация внешней половины велит поставить в дерево,
 // закрыто правилом игнорирования.
@@ -236,9 +257,9 @@ await check("README называет те же обязательные поля
   // Ищем в РАЗДЕЛЕ про виды сцен, а не по всему документу: имя `page`
   // носят и вид сцены, и подкоманда договора о поставщике, и таблицы
   // с ними стоят в разных местах — по всему файлу совпало бы не то.
-  const from = README_RU.indexOf("Инструмент приносит с собой");
-  if (from < 0) return "в README не нашлось раздела про виды сцен";
-  const to = README_RU.indexOf("\n## ", from);
+  const from = README_RU.indexOf("| Вид | Для чего | Обязательные поля |");
+  if (from < 0) return "в README не нашлось таблицы видов сцен";
+  const to = README_RU.indexOf("\n\n", from);
   const section = README_RU.slice(from, to > 0 ? to : undefined);
   const rows = [...section.matchAll(/^\|\s*`([\w.]+)`\s*\|[^|]*\|([^|]*)\|/gm)];
   const kinds = allKinds();

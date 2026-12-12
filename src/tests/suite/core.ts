@@ -225,13 +225,29 @@ await check("в ядре нет ни имён видов сцен, ни поро
     ["capband.ts", "r.height >= frame.height * 0.85"],
     // Допуск округления времени главы в WebVTT (миллисекунды записи), а не порог качества кадра.
     ["film-audit.ts", "Math.abs(cue.start - r.start) > 0.002"],
+    // Время проверяется с учётом округления отчёта до миллисекунд.
+    ["delivery.ts", "frameTime + 0.002"], ["delivery.ts", "Math.abs(scenes[0]!.start) > 0.002"],
+    ["delivery.ts", "frames * frameTime) <= 0.002"], ["delivery.ts", "previous.end + 0.002"],
+    ["delivery.ts", "REPORT_TIME_TOLERANCE = 0.002"], ["narration.ts", "beat.spoken+0.002"],
+    // Выборки внутри такта и масштаб текста при размещении подписей.
+    ["scene-timing.ts", "[0.15, 0.5, 0.85]"], ["build.ts", "[0.15,0.5,0.85]"],
+    ["browser/stage.ts", "scale of [1, 0.85, 0.7, 0.55, 0.4]"],
+    ["browser/stage.ts", "retreat of [0.85, 0.7, 0.55]"],
+    // У режиссуры есть событие выхода, масштаб камеры и действие сравнения.
+    ["cinematic.ts", '"result", "outro"'], ["cinematic.ts", 'name === "outro"'],
+    ["cinematic.ts", 'name: "outro"'], ["cinematic.ts", 'event.name !== "outro"'],
+    ["cinematic-compiler.ts", 'event.name !== "outro"'], ["cinematic-compiler.ts", "camera: { scale: 1.15"],
+    ["report-motion.ts", '"replace", "compare", "camera"'],
+    // Атлас задаёт примеры для просмотра возможностей уже выбранного поставщика.
+    ["atlas.ts", "for(const [group,names,key,kind] of "],
   ];
   const hits: string[] = [];
   for (const [file, body] of core) {
     for (const line of body.split("\n")) {
       if (ALLOWED.some(([f, piece]) => f === file && line.includes(piece))) continue;
       // Комментарии не в счёт: они объясняют устройство, а не решают.
-      const code = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
+      const code = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "")
+        .replace(/\btype:\s*["']number["']/gu, ""); // Числовой тип в JSON Schema.
       if (!code.trim() || code.trim().startsWith("*")) continue;
       // Строки с проверкой типа не в счёт: «number» там — имя типа языка.
       if (code.includes("typeof")) continue;

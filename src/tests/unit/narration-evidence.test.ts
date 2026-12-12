@@ -19,7 +19,7 @@ test("encoded mix must contain the supplied beat above the background", () => {
       execFileSync(ffmpeg,["-y","-loglevel","error","-i",source,"-f","lavfi","-i",tone(733),"-filter_complex",
         "[0:a]volume="+voice+"[v];[1:a]volume="+background+"[b];[v][b]amix=normalize=0","-c:a","aac",film]);
       const evidence = measureNarration(film,source,0,1,"recorded");
-      const receipt = {narration:"spoken",beats:[{start:0,spoken:1,narration:evidence}]};
+      const receipt = {narration:"spoken",audit:{measured:{audioStreams:1}},beats:[{start:0,spoken:1,narration:evidence}]};
       assert.equal(narrationFindings(receipt,"spoken").length===0,expected);
       evidence.engine="stub";
       assert.equal(narrationFindings(receipt,"spoken").length,1);

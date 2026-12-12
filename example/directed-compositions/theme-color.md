@@ -22,7 +22,7 @@ report: reports/theme-color/report.md
 target: [data-composition-id="theme-color"]
 mustRead: [data-composition-object="source"]
 zoom: 1
-spotFrom: 999s
+spotFrom: none
 fade: none
 transition: push 0.6 left
 stills: b4+0.7 :: Reading and editing have different color values

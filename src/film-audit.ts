@@ -30,6 +30,61 @@ export interface FilmAudit {
   issues: AuditIssue[];
 }
 
+/** A clean issue list needs the measurements from the encoder audit. */
+export function hasCompleteFilmAudit(audit?: FilmAudit): boolean {
+  const expected = audit?.expected;
+  const actual = audit?.measured;
+  const video = actual?.video;
+  const positive = (n: unknown): boolean => typeof n === "number" && Number.isFinite(n) && n > 0;
+  return Array.isArray(audit?.issues) && audit.issues.length === 0 &&
+    typeof expected?.audio === "boolean" && positive(expected.fps) && positive(expected.duration) &&
+    Number.isInteger(expected.frames) && expected.frames > 0 &&
+    actual?.videoStreams === 1 && actual.audioStreams === (expected.audio ? 1 : 0) &&
+    positive(actual.containerDuration) && Array.isArray(actual.chapters) &&
+    video?.codec === "h264" && positive(video.width) && positive(video.height) &&
+    positive(video.duration) && Number.isInteger(video.frames) && positive(video.frames) &&
+    Number.isInteger(video.packets) && positive(video.packets) &&
+    (!expected.audio || (actual.audio?.codec === "aac" && positive(actual.audio.duration))) &&
+    Math.abs(expected.duration - expected.frames / expected.fps) <= 0.001 &&
+    encodedStreamIssues(expected, actual).length === 0;
+}
+
+const frameToleranceFor = (fps: number): number => 1 / fps + 0.02;
+
+function encodedStreamIssues(expected: FilmAudit["expected"], measured: FilmAudit["measured"]): AuditIssue[] {
+  const issues: AuditIssue[] = [];
+  const add = (code: string, details: AuditIssue["details"] = {}): void => { issues.push({ code, details }); };
+  if (measured.videoStreams !== 1) add("video.streamCount", { actual: measured.videoStreams, expected: 1 });
+  if (measured.audioStreams !== (expected.audio ? 1 : 0)) add("audio.streamCount", { actual: measured.audioStreams, expected: expected.audio ? 1 : 0 });
+  const v = measured.video, a = measured.audio;
+  const frameTolerance = frameToleranceFor(expected.fps);
+  if (v) {
+    if (v.codec !== "h264") add("video.codec", { actual: v.codec, expected: "h264" });
+    if (v.frames === undefined) add("video.frameCountUnknown");
+    else if (Math.abs(v.frames - expected.frames) > 1) add("video.frameCount", { actual: v.frames, expected: expected.frames });
+    if (v.packets === undefined) add("video.packetCountUnknown");
+    else if (Math.abs(v.packets - expected.frames) > 1) add("video.packetCount", { actual: v.packets, expected: expected.frames });
+    if (v.fps !== undefined && Math.abs(v.fps - expected.fps) > 0.01) add("video.fps", { actual: v.fps, expected: expected.fps });
+    if (v.duration === undefined) add("video.durationUnknown");
+    else if (Math.abs(v.duration - expected.duration) > frameTolerance)
+      add("video.duration", { actual: v.duration, expected: expected.duration });
+  }
+  if (expected.audio && a) {
+    if (a.codec !== "aac") add("audio.codec", { actual: a.codec, expected: "aac" });
+    if (a.duration === undefined) add("audio.durationUnknown");
+    else if (v?.duration !== undefined) {
+      // AAC packets carry 1024 samples; allow two packets of encoder padding plus one video frame.
+      const tolerance = 2 * 1024 / (a.sampleRate ?? 48000) + 1 / expected.fps;
+      if (Math.abs(a.duration - v.duration) > tolerance)
+        add("audio.duration", { actual: a.duration, video: v.duration, tolerance });
+    }
+  }
+  if (measured.containerDuration === undefined) add("media.durationUnknown");
+  else if (Math.abs(measured.containerDuration - expected.duration) > frameTolerance)
+    add("media.duration", { actual: measured.containerDuration, expected: expected.duration });
+  return issues;
+}
+
 interface ProbeStream {
   width?: number; height?: number;
   codec_type?: string; codec_name?: string; duration?: string; duration_ts?: string;
@@ -107,34 +162,9 @@ export function auditFilm(input: { file: string; expectedFrames: number; fps: nu
   measured.audioStreams = audios.length;
   if (videos[0]) measured.video = streamOf(videos[0]);
   if (audios[0]) measured.audio = streamOf(audios[0]);
-  if (videos.length !== 1) add("video.streamCount", { actual: videos.length, expected: 1 });
-  if (audios.length !== (input.audio ? 1 : 0)) add("audio.streamCount", { actual: audios.length, expected: input.audio ? 1 : 0 });
-  const v = measured.video, a = measured.audio;
-  const frameTolerance = 1 / input.fps + 0.02;
-  if (v) {
-    if (v.codec !== "h264") add("video.codec", { actual: v.codec, expected: "h264" });
-    if (v.frames === undefined) add("video.frameCountUnknown");
-    else if (Math.abs(v.frames - expected.frames) > 1) add("video.frameCount", { actual: v.frames, expected: expected.frames });
-    if (v.packets === undefined) add("video.packetCountUnknown");
-    else if (Math.abs(v.packets - expected.frames) > 1) add("video.packetCount", { actual: v.packets, expected: expected.frames });
-    if (v.fps !== undefined && Math.abs(v.fps - input.fps) > 0.01) add("video.fps", { actual: v.fps, expected: input.fps });
-    if (v.duration === undefined) add("video.durationUnknown");
-    else if (Math.abs(v.duration - expected.duration) > frameTolerance)
-      add("video.duration", { actual: v.duration, expected: expected.duration });
-  }
-  if (input.audio && a) {
-    if (a.codec !== "aac") add("audio.codec", { actual: a.codec, expected: "aac" });
-    if (a.duration === undefined) add("audio.durationUnknown");
-    else if (v?.duration !== undefined) {
-      // AAC packets carry 1024 samples; allow two packets of encoder padding plus one video frame.
-      const tolerance = 2 * 1024 / (a.sampleRate ?? 48000) + 1 / input.fps;
-      if (Math.abs(a.duration - v.duration) > tolerance)
-        add("audio.duration", { actual: a.duration, video: v.duration, tolerance });
-    }
-  }
-  if (measured.containerDuration === undefined) add("media.durationUnknown");
-  else if (Math.abs(measured.containerDuration - expected.duration) > frameTolerance)
-    add("media.duration", { actual: measured.containerDuration, expected: expected.duration });
+  issues.push(...encodedStreamIssues(expected, measured));
+  const v = measured.video;
+  const frameTolerance = frameToleranceFor(expected.fps);
 
   if (input.expectedPartNames) {
     if (input.reportedChapters.length !== input.expectedPartNames.length)

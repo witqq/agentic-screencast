@@ -1,5 +1,25 @@
+import type { Page } from "playwright";
+import { intersectsVisibleRect, type CaptureRect } from "./dom-visibility.js";
+
+/** Describe a failure to observe the applied effect in the actual capture window. */
+export function appliedFocusFailure(cue: { target: string; expression?: string; alsoVisible?: string[] }, state: StageFocusState): string | undefined {
+  const { focus, focusError } = state;
+  if (focus?.target !== cue.target || focus.expression !== cue.expression) return focusError ?? "target-not-observed";
+  if (!focus.visible) return "focus-out-of-frame";
+  for (const name of cue.alsoVisible ?? []) {
+    if (!state.alsoVisible?.includes(name)) return focusError ?? "companion-not-observed: " + name;
+  }
+  return undefined;
+}
+
 /** A DOM sample from the same clock tick as the browser screenshot. Coordinates are CSS pixels. */
-export async function observePage(clip?: {x:number;y:number;width:number;height:number}) {
+export async function observePage(page: Page, clip?: CaptureRect): Promise<Awaited<ReturnType<typeof readPageObservation>>> {
+  // The fragment checker observes a bare HTML page. Pass the same browser
+  // geometry without mounting the stage or changing the authored page.
+  return page.evaluate(`(${readPageObservation})(${intersectsVisibleRect}, ${JSON.stringify(clip ?? null)})`);
+}
+
+async function readPageObservation(intersects: typeof intersectsVisibleRect, clip: CaptureRect | null) {
   const box = (el: Element) => {
     const { x, y, width, height } = el.getBoundingClientRect();
     return { x, y, width, height };
@@ -38,33 +58,64 @@ export async function observePage(clip?: {x:number;y:number;width:number;height:
       sourceWidth, sourceHeight, ...box(img), fit: getComputedStyle(img).objectFit };
   }));
   const focusedObjects = Array.from(document.querySelectorAll<HTMLElement>('[data-composition-focus], [data-composition-object][data-role="result"], [data-sc-outcome]'))
-    .filter(seen).map(el => ({ id: el.dataset.compositionObject ?? el.dataset.scOutcome, focused: el.hasAttribute("data-composition-focus"), text: el.innerText.slice(0, 400), ...box(el) }));
+    .filter(el => seen(el) && intersects(el.getBoundingClientRect(),el,clip,false,true)).map(el => ({ id: el.dataset.compositionObject ?? el.dataset.scOutcome, focused: el.hasAttribute("data-composition-focus"), text: el.innerText.slice(0, 400), ...box(el) }));
   const traces = Array.from(document.querySelectorAll<SVGElement>("[data-trace-from][data-trace-to]"))
     .filter(seen).map(el => ({from:el.dataset.traceFrom,to:el.dataset.traceTo}));
   // Measure each code block independently at the same tick as the captured frame.
-  const visibleCodeRect = (rect:DOMRect, el:Element) => {
-    let left = Math.max(rect.left, clip?.x ?? 0), top = Math.max(rect.top, clip?.y ?? 0);
-    let right = Math.min(rect.right, clip ? clip.x+clip.width : innerWidth);
-    let bottom = Math.min(rect.bottom, clip ? clip.y+clip.height : innerHeight);
-    for (let parent: Element | null = el; parent; parent = parent.parentElement) {
-      const css = getComputedStyle(parent);
-      const bounds = parent.getBoundingClientRect();
-      // Overflow is clipped inside the border. clientLeft also handles a left-hand scrollbar.
-      const html = parent instanceof HTMLElement ? parent : null;
-      const scaleX = html?.offsetWidth ? bounds.width/html.offsetWidth : 1;
-      const scaleY = html?.offsetHeight ? bounds.height/html.offsetHeight : 1;
-      const x = bounds.left + (html?.clientLeft ?? 0)*scaleX;
-      const y = bounds.top + (html?.clientTop ?? 0)*scaleY;
-      if (css.overflowX !== "visible") { left=Math.max(left,x); right=Math.min(right,html ? x+html.clientWidth*scaleX : bounds.right); }
-      if (css.overflowY !== "visible") { top=Math.max(top,y); bottom=Math.min(bottom,html ? y+html.clientHeight*scaleY : bounds.bottom); }
-    }
-    return right>left && bottom>top;
+  const visibleCodeRect = (rect: DOMRect, element: Element) => intersects(rect, element, clip);
+  type Colour = [number, number, number, number];
+  const rgb = (colour: string): Colour | undefined => {
+    const values = /^rgba?\(([^)]+)\)$/.exec(colour)?.[1]?.split(",").map(Number);
+    if (!values || (values.length !== 3 && values.length !== 4)) return undefined;
+    return [values[0]!, values[1]!, values[2]!, values[3] ?? 1];
   };
+  const luminance = (colour: number[]) => [0.2126, 0.7152, 0.0722]
+    .reduce((sum, weight, index) => {
+      const component = colour[index]! / 255;
+      return sum + weight * (component <= 0.04045 ? component / 12.92 : ((component + 0.055) / 1.055) ** 2.4);
+    }, 0);
+  function over(front: Colour, back: Colour): Colour {
+    const visibleBack = back[3] * (1 - front[3]);
+    const alpha = front[3] + visibleBack;
+    if (!alpha) return [0, 0, 0, 0];
+    return [
+      (front[0] * front[3] + back[0] * visibleBack) / alpha,
+      (front[1] * front[3] + back[1] * visibleBack) / alpha,
+      (front[2] * front[3] + back[2] * visibleBack) / alpha,
+      alpha,
+    ];
+  }
+  function codeContrast(el: Element, foreground: Colour): number | undefined {
+    let ink = foreground;
+    let paper: Colour = [0, 0, 0, 0];
+    for (let node: Element | null = el; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      const opacity = Number(style.opacity);
+      // A root or body background may be propagated to the canvas outside the opacity group.
+      if (opacity < 1 && (node === document.body || node === document.documentElement)) return undefined;
+      if (style.filter !== "none" || style.mixBlendMode !== "normal") return undefined;
+      if (paper[3] < 1) {
+        const fill = rgb(style.backgroundColor);
+        if (!fill || style.backgroundImage !== "none") return undefined;
+        ink = over(ink, fill);
+        paper = over(paper, fill);
+      }
+      // CSS opacity applies to the whole painted group before it meets the next background.
+      ink[3] *= opacity;
+      paper[3] *= opacity;
+    }
+    const canvas: Colour = [255, 255, 255, 1];
+    const light = luminance(over(ink, canvas));
+    const base = luminance(over(paper, canvas));
+    return (Math.max(light, base) + 0.05) / (Math.min(light, base) + 0.05);
+  }
   const codeStyles = Array.from(document.querySelectorAll("pre code, pre.code, [data-sc-code]"))
     .filter(block => seen(block) && visibleCodeRect(block.getBoundingClientRect(),block) && !block.parentElement?.closest("pre code, pre.code, [data-sc-code]"))
     .map(block => {
       const colours = new Set<string>();
       const tokens = new Set<string>();
+      let minimumContrast: number | undefined;
+      let contrastMeasured = true;
       const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const node = walker.currentNode;
@@ -77,20 +128,34 @@ export async function observePage(clip?: {x:number;y:number;width:number;height:
         const colour = getComputedStyle(el).color;
         if (/^rgba\(.*?,\s*0\)$/.test(colour)) continue;
         colours.add(colour);
+        const foreground = rgb(colour);
+        const ratio = foreground && codeContrast(el, foreground);
+        if (ratio !== undefined) {
+          minimumContrast = Math.min(minimumContrast ?? Infinity, ratio);
+        } else {
+          contrastMeasured = false;
+        }
         if (el.closest("[class*='tk-'], .token, .hljs-keyword, .hljs-string, .shiki span[style], [data-token]")) tokens.add(colour);
       }
-      const rgb = (colour: string) => colour.match(/[\d.]+/g)?.slice(0,3).map(Number) ?? [];
       const distinct = [...tokens].some(token => [...colours].some(other => {
         const a = rgb(token), b = rgb(other);
-        return a.length === 3 && b.length === 3 && a.some((v,i) => Math.abs(v-b[i]!) >= 32);
+        return a && b && a.slice(0, 3).some((value, index) => Math.abs(value - b[index]!) >= 32);
       }));
-      return {colours:[...colours], distinct, probed:block.hasAttribute("data-sc-style-probe"), target:block.closest<HTMLElement>("[data-scene-target]")?.dataset.sceneTarget};
+      return {colours:[...colours], distinct, minimumContrast: contrastMeasured ? minimumContrast ?? null : null, probed:block.hasAttribute("data-sc-style-probe"), target:block.closest<HTMLElement>("[data-scene-target]")?.dataset.sceneTarget};
     });
-  const active = document.querySelector<HTMLElement>("[data-sc-beat-focus]");
-  const range = CSS.highlights.get("sc-beat-focus")?.values().next().value as Range | undefined;
-  const rect = range?.getBoundingClientRect() ?? active?.getBoundingClientRect();
-  const focus = active && rect ? { target: active.dataset.sceneTarget, expression: range?.toString(),
-    x: rect.x, y: rect.y, width: rect.width, height: rect.height, visible: seen(active) &&
-    rect.width > 0 && rect.height > 0 && rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight } : null;
-  return { moment: document.documentElement.dataset.scMoment, codeStyles, focus, focusError: document.documentElement.dataset.scFocusError, viewport: { width: innerWidth, height: innerHeight }, dpr: devicePixelRatio, images: images.filter(image => image !== null), traces, focusedObjects };
+  const focus = window.__stage?.observeFocus(clip ?? undefined) ?? { focus: null };
+  // Read only the caption that was actually laid out on the screen layer at this tick.
+  const layer = window.__stage && document.getElementById("__st");
+  const fade = layer?.querySelector("#__fade");
+  const obscured = fade && seen(fade) && Number(getComputedStyle(fade).opacity) >= 0.95;
+  const caption = !obscured && layer && Array.from(layer.querySelectorAll<HTMLElement>("#__sub, #__captext"))
+    .find(node => seen(node) && Number(getComputedStyle(node.id === "__captext" ? node.parentElement! : node).opacity) > 0.05);
+  const captionText = caption && Array.from(caption.querySelectorAll<HTMLElement>(".__word").length
+    ? caption.querySelectorAll<HTMLElement>(".__word") : [caption])
+    .filter(node => seen(node) && intersects(node.getBoundingClientRect(), node, clip, true, true))
+    .map(node => Array.from(node.childNodes, part => part instanceof HTMLImageElement ? part.alt : part.textContent).join(""))
+    .join("").trim();
+  return { moment: document.documentElement.dataset.scMoment, codeStyles, ...focus,
+    ...(captionText ? { captionText } : {}),
+    viewport: { width: innerWidth, height: innerHeight }, dpr: devicePixelRatio, images: images.filter(image => image !== null), traces, focusedObjects };
 }

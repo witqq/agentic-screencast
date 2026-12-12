@@ -1,0 +1,55 @@
+{
+  "genre": "trailer",
+  "direction": "vertical-burst",
+  "voice": {
+    "engine": "stub",
+    "name": "silent",
+    "cps": 13
+  },
+  "frame": {
+    "width": 1280,
+    "height": 720,
+    "fps": 25
+  },
+  "scenes": [
+    {
+      "id": "type",
+      "kind": "reveal",
+      "climax": true,
+      "material": {
+        "source": "pages/type.html"
+      },
+      "beats": [
+        {
+          "text": "Где поставить запятую в этой фразе?",
+          "target": "claim",
+          "motion": "still"
+        },
+        {
+          "text": "От неё зависит, уедем мы или останемся.",
+          "motion": "kinetic"
+        }
+      ]
+    },
+    {
+      "id": "contrast",
+      "kind": "contrast",
+      "seam": "surge",
+      "material": {
+        "source": "pages/type-contrast.html"
+      },
+      "beats": [
+        {
+          "text": "Если после слова «ехать», пора в путь.",
+          "target": "before",
+          "motion": "still"
+        },
+        {
+          "text": "Если после «нельзя», придётся подождать.",
+          "target": "after",
+          "motion": "highlight"
+        }
+      ]
+    }
+  ]
+}

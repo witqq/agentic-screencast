@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="map">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Слои городской площади</title>
+  <link rel="stylesheet" href="motion.css">
+  <style>.river { clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0) }</style>
+</head>
+<body>
+<main data-at="b2">
+  <svg viewBox="0 0 510 414" role="img" aria-label="План площади с фонтаном и дорогой">
+    <rect width="510" height="414" rx="8" fill="#bdd7b8"/>
+    <path d="M25 400L95 140 70 0M0 245L510 315M412 414L447 0M9 96L510 62" fill="none" stroke="#fff9df" stroke-width="31"/>
+    <path d="M0 212H510" stroke="#c3a97b" stroke-width="54"/>
+    <path d="M0 212H510" stroke="#fff9df" stroke-width="41"/>
+    <path d="M0 212H510" stroke="#c3a97b" stroke-dasharray="14 12" stroke-width="4"/>
+    <g fill="#ce7857">
+      <path d="M117 129V107L190 102 192 172 142 175 140 128Z"/>
+      <path d="M399 171H333V107H384L400 114Z"/>
+      <path d="M121 320H191V379H121Z"/>
+      <path d="M220 345L311 360 308 392 217 377Z"/>
+    </g>
+    <circle cx="260" cy="147" r="52" fill="#fff6d8"/>
+    <g class="river">
+      <path d="M260 0V147H510" fill="none" stroke="#086887" stroke-width="28" stroke-linejoin="round"/>
+      <path d="M260 0V147H510" fill="none" stroke="#93d9ed" stroke-width="4" stroke-dasharray="5 9"/>
+    </g>
+    <circle cx="260" cy="147" r="32" fill="#f3ead6" stroke="#a33a22" stroke-width="8"/>
+    <circle cx="260" cy="147" r="19" fill="#309db8"/>
+  </svg>
+  <section>
+    <small>Городской макет</small>
+    <h1>Площадь у фонтана</h1>
+    <div class="place">
+      <p data-cinematic-target="before">Вид сверху</p>
+      <p data-cinematic-target="result">Подземный слой</p>
+    </div>
+  </section>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

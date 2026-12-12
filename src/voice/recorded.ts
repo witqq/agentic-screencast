@@ -12,7 +12,7 @@
 // получат одну и ту же запись. Для сценария ролика это верно — сцена
 // с повторённой репликой и звучать должна одинаково.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { durationOf, ff } from "./audio.js";
 import { CHANNELS, SAMPLE_RATE, type SynthResult, type VoiceData, type VoiceEngine } from "./types.js";
@@ -45,6 +45,24 @@ export const slotFor = (text: string): string =>
 /** Путь к записи реплики, существует она или нет. */
 export const recordingPath = (text: string, voice: VoiceData): string =>
   resolve(storeDir(voice), `${slotFor(text)}.wav`);
+
+/** Check the recording selected by the prepared text without decoding or rewriting it. */
+export function requireRecording(text: string, voice: VoiceData): string {
+  if (voice.rules) {
+    throw new RecordedError(
+      `движок «recorded» не работает с правилами чтения (rules: ${String(voice.rules)})\n`
+      + "запись адресуется текстом реплики, а правила переписывают его для синтеза");
+  }
+  const file = recordingPath(text, voice);
+  const stats = statSync(file, { throwIfNoEntry: false });
+  if (!stats?.isFile() || stats.size === 0) {
+    const head = text.length > 60 ? `${text.slice(0, 60)}…` : text;
+    throw new RecordedError(
+      `нет записи реплики «${head}»\n`
+      + `положите её файлом ${slotFor(text)}.wav в ${storeDir(voice)}`);
+  }
+  return file;
+}
 
 /**
  * Отпечаток — хеш СОДЕРЖИМОГО записи.
@@ -97,21 +115,7 @@ export const recorded: VoiceEngine = {
     // переписанную строку, и адрес записи считался бы от того, чего
     // он не произносил. Отказ здесь внятнее, чем «нет записи» с чужим
     // слепком в имени файла.
-    if (voice.rules) {
-      throw new RecordedError(
-        `движок «recorded» не работает с правилами чтения (rules: ${String(voice.rules)})\n`
-        + "запись адресуется текстом реплики, а правила переписывают его для синтеза");
-    }
-    const src = recordingPath(text, voice);
-    if (!existsSync(src)) {
-      // Названо всё, что нужно, чтобы починить: какой реплики не хватает,
-      // куда её класть и под каким именем. Без этого читателю пришлось бы
-      // угадывать правило адресации.
-      const head = text.length > 60 ? `${text.slice(0, 60)}…` : text;
-      throw new RecordedError(
-        `нет записи реплики «${head}»\n`
-        + `положите её файлом ${slotFor(text)}.wav в ${storeDir(voice)}`);
-    }
+    const src = requireRecording(text, voice);
     // Запись приводится к формату договора, а не принимается как есть:
     // из длины звука выводится длительность сцены, и чужая частота
     // дискретизации дала бы неверное число.

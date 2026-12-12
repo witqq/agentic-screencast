@@ -5,7 +5,9 @@
 // с первым молча: пути подложек разрешаются относительно файла сцен,
 // и достаточно разойтись в одном каталоге, чтобы сцены собрались
 // из пустого места.
-import { existsSync, writeFileSync } from "node:fs";
+import { prepareCinematic } from "./cinematic-source.js";
+import { savePitch } from "./pitch-file.js";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { materialFileOf, MissingMaterialError, parseSource, sceneTheme, specOf, toPitch, SLIDES_DIR,
   type Source, type UnavailableMaterial } from "./source.js";
@@ -75,7 +77,7 @@ export function generate(src: Source, opts: { recording?: boolean; onlyScene?: s
         { recordInputs: files => files.forEach(file => sourceFiles.add(file)), frame: src.frame, encode: src.encode,
           theme: scene.fields.theme ? sceneTheme(scene.fields.theme, src.theme) : src.theme,
           pronounce: src.pronounce, lang: src.lang, dir: src.dir, ...(zone ? { safe: zone } : {}),
-          ...(src.captions?.everywhere ? { captionsOnSlides: true } : {}),
+          ...(src.captions?.everywhere && src.captions.style !== "none" ? { captionsOnSlides: true } : {}),
           ...(src.captions?.size ? { captionsSize: src.captions.size } : {}),
           ...((scene.fields.captions ?? src.captions?.position) ? { captionsAt: (scene.fields.captions?.trim() ?? src.captions!.position) as "bottom" | "top" | "middle" | "auto" } : {}),
           ...(src.progress ? { progressAt: src.progress.position ?? "bottom" } : {}) });
@@ -88,9 +90,10 @@ export function generate(src: Source, opts: { recording?: boolean; onlyScene?: s
   // A preview must not resolve marks or other material of an omitted scene in toPitch.
   // Keep the full source in the result so frames can still name every valid scene ID.
   const prepared = opts.recording || opts.onlyScene || opts.exceptScene ? { ...src, scenes: ready } : src;
-  const pitchFile = resolve(dir, `.generated-pitch${tag ? `-${tag}` : ""}.json`);
+  if (prepared.cinematicFilm) return { ...prepareCinematic(prepared), src: opts.recording ? prepared : src, skipped };
   const pitch = toPitch(prepared, generated);
-  writeFileSync(pitchFile, JSON.stringify(pitch));
+  const alias = prepared === src ? `.generated-pitch${tag ? `-${tag}` : ""}.json` : undefined;
+  const pitchFile = savePitch(dir, pitch, alias);
   return { sourceFiles: [...sourceFiles], src: opts.recording ? prepared : src, pitchFile, slidesDir, pages, skipped };
 }
 

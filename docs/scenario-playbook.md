@@ -21,13 +21,62 @@ The genre shapes below are researched alternatives, not a compulsory sequence. C
 Every genre has a skeleton scenario in [`templates/`](../templates/) that builds with the free
 `stub` voice. Copy one next to your material and replace the placeholders.
 
+## Write for a listener
+
+Before drafting, pick the moment that makes this story worth hearing. What has changed for someone, what looks puzzling, or what choice is now possible? Recover the audience's starting knowledge from the request. Someone opening a clip from a message has no access to the prior conversation. Give them the missing context by the first moment they need it. An expert can start at the exception. A newcomer may need to see the ordinary case before the exception makes sense.
+
+**Write one working version.** If the owner supplies an example, identify its address to the reader, precision, emotional temperature and rhythm. Retain the useful traits in new wording. Few examples alone give language models limited ability to reproduce an author's implicit style ([Wang et al.](https://aclanthology.org/2025.findings-emnlp.532/)). Never invent personal memories, quotations or credentials to lend a script authority.
+
+| Viewer’s reason to watch | First useful moment | What earns the ending |
+|---|---|---|
+| Decide whether to try an idea | A concrete choice with a consequence. “Can the bakery cut its evening price without losing revenue?” | State what must happen for the arithmetic to hold, what remains unknown and the smallest fair test. |
+| Understand a failure | Two results from the same input. “The shop quoted 60. Why did the invoice say 80?” | Show the differing condition, restore the actual rule and test the boundary. |
+| Find a control under pressure | Show where the action starts and name the result. | Leave the visible success state and a way to recover if it fails. |
+| Enjoy a story | Let a character do something whose outcome matters. One lit window sends a paper plane into the dark. | An answering light changes what that first gesture means. Dialogue is optional. |
+| See what changed in a release | Show one completed task sooner, safer or clearer, if the evidence supports it. | Return to exactly what changed for the person, including any limit or migration step. |
+| Hear a recorded talk | Preserve the speaker's premise and qualifiers. Trim dead time only where it will preserve meaning. | Let the speaker finish the thought. Avoid a promotional ending unless the commission asks for one. |
+
+For a hook, ask what the first image or sentence lets the audience predict. Pay off that prediction or explain why it fails. A title like “Everything changes today” promises excitement without giving the viewer a stake. “One order. Two prices.” can work when the frame already shows the order and the two figures. Without that picture, say who charged whom. In an urgent instruction, the useful action itself can be the hook.
+
+Use [audience retention guidance](https://support.google.com/youtube/answer/9314415?hl=en) to compare a published opening with what the title and preview promised. A platform's reporting window is specific to its metric. It gives no universal duration for an introduction. When no audience data exists, describe the intended effect as a hypothesis.
+
+## Repair the thought
+
+For a confusing passage, read the draft in order with the production notes hidden. Summarize the claim made by each affected paragraph or scene in your head. A repeated claim needs a new development or a cut. A leap needs an observation, an assumption or a change of order. An unexplained term needs a concrete instance at first use. These are local adaptations of [reverse outlining](https://writing.wisc.edu/handbook/processandstructure/reverseoutlines/) and the [known-to-new principle](https://writingcenter.gmu.edu/writing-resources/grammar-style/improving-cohesion-the-known-new-contract). Keep a familiar object or phrase alive long enough to make each change easy to follow.
+
+**Give the agent a specific editing instruction.** “Rewrite naturally” leaves the source of the confusion in place. “The listener knows the two totals but has never heard the old condition. Explain the threshold before introducing the shared function. Keep the numbers and the uncertainty about its correctness.” Then revise that passage and read it alongside its neighbours. [Self-Refine](https://proceedings.neurips.cc/paper_files/paper/2023/file/91edff07232fb1b55a505a9e9f6c0ff3-Paper-Conference.pdf) studies feedback and refinement across language tasks. Here we borrow targeted feedback. A single local edit is often enough. No variant contest, score or mandatory revision loop is needed.
+
+| Draft | The actual problem | Rewrite |
+|---|---|---|
+| «Была осуществлена унификация механизма ценообразования» | The actor and the reason to care disappeared. | «Раньше форма заказа и счёт считали цену по-разному. Теперь обе суммы возвращает одна функция». |
+| «Ставка изменилась. Так система стала эффективнее» | A term appears before its meaning. The benefit has no evidence. | «При заказе 20 оттисков цена за штуку снижается с четырёх монет до трёх. За весь заказ выходит 60». |
+| «В баке стало на десять литров меньше. На грядки ушло тридцать» | The listener has to invent the inflow. | «Утром было 40 литров. Дождь добавил ещё 20. Из этих 60 на грядки ушла половина». |
+| “Players enjoy the social side of games. Our show has a huge market.” | A preference for one activity cannot establish demand for another. | “Will friends return for another episode if each sees a different angle? Give one group matching clips and another group different angles. Compare returns under the same invitation.” |
+| “This transformative experience enables streamlined decision-making.” | The scene names no decision. | “The west gate is four minutes closer. The east gate has a lift. Which would you choose with a heavy case?” |
+
+In Russian, look for a hidden action inside a chain of nouns. The [language guide on administrative prose](https://rusexpert.ru/news/ptl-gmt-b-ficil-dlvm-til-kk-yazyk-byuktii-i-g-klti-k-kpii-) illustrates the construction. Use a direct verb when it restores the actor and action. Retain a technical term when a synonym might introduce a second entity. Keep the register of a formal report, a technical lecture or an intimate story. Forced slang, anonymous enthusiasm, rhythmic lists and a question at the start of every section can sound equally artificial. No single phrase diagnoses machine authorship.
+
+### Listen without the picture, then look without sound
+
+Use `script --speech` for what the engine will pronounce. Read difficult phrases aloud. Break a long qualification at a natural breath and keep it beside its claim. State a number with its unit and comparator. Give the listener a name when “it” could refer to two things. For example, on screen write `count >= 20`, in Russian speech say «тираж не меньше двадцати». [Broadcast writing guidance](https://ask.ifas.ufl.edu/publication/WC193) addresses listeners who cannot reread a sentence. [Mayer’s review](https://onlinelibrary.wiley.com/doi/full/10.1111/jcal.12197) concerns learning from words and images. Timing the relevant picture to the spoken idea is especially useful for explanations.
+
+Use `script --visual --audience` to separate caption and speech channels from authoring notes. Confirm the result in the actual frame. A reader can open the water log on a page. A viewer who never sees it needs the inflow and withdrawal in a visible label, narration or subtitle. For a musical or wordless piece, inspect the progression of actions and sound instead. Keep purposeful pauses and ambiguity that belongs to the story.
+
+### Pitch an experiment
+
+Separate the ask from a sales pitch for a finished product. For an investment decision, say what the commitment buys, which constraint it removes and what failure would cost. For an early idea, compare the feasible experiments on the same basis. Give the decision maker the audience, promise, cost or missing access, evidence and result that would change the choice. If costs are unknown, name the scarce resource. Label an illustrative calculation, forecast or proposed threshold before someone could mistake it for a result.
+
+In `new pitch --cinematic`, selling two loaves at 120 yields 240. Selling four at 60 matches that revenue. Selling five brings 300. Only the arithmetic is established. Compare equivalent evenings and record stock at the start of the offer, customer traffic, unsold bread and revenue. Lower waste with lower margin presents a trade-off. If costs are unknown, avoid a profit claim. A shop trial can inform the next test without proving the effect in every shop.
+
+For an unfamiliar pitch, try the [station example](../example/idea-video.md). The decision is whether to test new signage before funding an app. Observing wrong turns answers something that a measure of reading speed alone cannot.
+
 ## Turn the explanation into visible actions
 
 Use the [directed-scenes guide](directed-scenes.md) when the story explains a mechanism: it maps questions to ready Report compositions and gives worked films for the first edit of inherited values, palette-color resolution and delivery through a queue. Write the change as an action at a speech beat, then choose an existing effect that makes its relationship visible. A copied value should arrive at its new owner; a queued event should reach its consumer; a changed setting should produce a visible result. A succession of static boxes with spoken explanations leaves that work to the viewer.
 
-Whenever a system interface appears, first show it whole, then focus and zoom into the part the narration names. Apply this in every format, including a portrait short, a screenshot or a presentation. Keep a recognisable location during the approach. Automatic portrait conversion of landscape pages and marked capture footage supplies the opening overview; a native portrait page needs an authored overview before its details. See the [buildable interface scene](../example/interface-overview/README.md).
+When locating a part of an interface matters, establish its relevant whole or a recognizable landmark before focusing on the part the narration names. Apply this in every format, including a portrait short, a screenshot or a presentation. Keep a recognisable location during the approach. Automatic portrait conversion of landscape pages and marked capture footage supplies the opening overview; add an overview or landmark to a native portrait page when the viewer still needs that context. See the [buildable interface scene](../example/interface-overview/README.md).
 
-## Rules every genre shares
+## How to interpret common recommendations
 
 - **The first seconds decide.** Every source asks for the main thing at once; the window ranges
   from 3 s [3] through 8 s [6], under 10 s [29], 10 s [8] and 15 s — the seconds that decide
@@ -35,9 +84,7 @@ Whenever a system interface appears, first show it whole, then focus and zoom in
   the value [5][13]. Never open on a logo [7][27] or a long introduction [14]. The sources disagree
   on what fills the window — a demo "sets the situation" in its first ten seconds [8][9], a vertical
   short shows the result in one to three [the vertical-video guide](vertical-video.md), a page puts
-  the product on its first screen ([the visual-design guide](visual-design.md)). The tool reconciles
-  them: the product or its result is in view within three seconds, and a problem, when the genre opens
-  on one, is set over a real frame of the product (film craft 64).
+  the product on its first screen ([the visual-design guide](visual-design.md)). For a brief demo, put a recognizable result or problem early (film craft 64). A lesson or a story can first establish the context its payoff depends on.
 - **Shorter is finished more often.** 65% finish a business video under a minute, 20% one longer
   than 20 minutes [3]; most web video runs 1–2 minutes, because people browsing the web dislike
   watching passively for long [15]; learning video plateaus at about six

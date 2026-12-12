@@ -20,15 +20,43 @@ test("delivery checks the transition recording and the page selected for this fo
   const options = { cwd: dir, encoding: "utf8" as const, env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, "cache") } };
   const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], options);
   try {
-    writeFileSync(join(dir, "story.md"), '# Selection\nlang: en\nvoice: {"engine":"stub"}\nframe: {"width":320,"height":180,"fps":10}\n\n## first · page\npage: wide.html\npageVertical: phone.html\nduration: 1\n\n## next · page\npage: wide.html\nduration: 1\ntransition: {"kind":"cut","sound":"hit.wav"}\n');
-    writeFileSync(join(dir, "wide.html"), "<h1>Wide</h1>");
-    writeFileSync(join(dir, "phone.html"), "<h1>Phone</h1>");
+    writeFileSync(join(dir, "story.md"), '# Selection\nlang: en\nvoice: {"engine":"stub"}\nframe: {"width":320,"height":180,"fps":10}\n'
+      + 'music: {"file":"music.wav"}\nmusic.ru: {"file":"music-ru.wav"}\n\n'
+      + '## first · page\npage: wide.html\npageVertical: phone.html\npageVertical.ru: telefon.html\nduration: 1\n\n'
+      + '## next · page\npage: wide.html\npageVertical: telefon.html\nduration: 1\ntransition: {"kind":"cut","sound":"hit.wav"}\n');
+    const page = (heading: string) => '<!doctype html><meta charset="utf-8">'
+      + '<style>body{margin:0;min-height:100vh;background:linear-gradient(90deg,#f4f4f4 75%,#196583 75%)}'
+      + 'h1{margin:0;position:absolute;inset:30% auto auto 25%;font:56px sans-serif}</style>'
+      + `<h1>${heading}</h1>`;
+    writeFileSync(join(dir, "wide.html"), page("Wide"));
+    writeFileSync(join(dir, "phone.html"), page("Phone"));
+    writeFileSync(join(dir, "telefon.html"), page("Телефон"));
     tone(join(dir, "hit.wav"), 330);
+    tone(join(dir, "music.wav"), 330);
+    tone(join(dir, "music-ru.wav"), 440);
+    writeFileSync(join(dir, "CREDITS.md"), "music.wav — fixture, Local test material, CC0\nhit.wav — fixture, Local test material, CC0\n");
+    writeFileSync(join(dir, "checklist.md"), "- [x] Story\n");
     const build = run("build", "--out", "demo.mp4");
     assert.equal(build.status, 0, build.stderr);
+    const portrait = run("build", "--out", "portrait.mp4", "--format", "vertical", "--lang", "ru");
+    assert.equal(portrait.status, 0, portrait.stderr);
     writeFileSync(join(dir, "phone.html"), "<h1>New phone page</h1>");
     const current = run("delivery", "--out", "demo.mp4");
     assert.equal(current.status, 0, current.stderr);
+    const localized = run("delivery", "--out", "portrait.mp4");
+    assert.equal(localized.status, 0, localized.stderr);
+    const editorial = run("handover", "--film", "portrait.mp4");
+    assert.equal(editorial.status, 1, editorial.stdout + editorial.stderr);
+    const result = JSON.parse(editorial.stdout);
+    assert.ok(result.checks.find((check: { name: string }) => check.name === "lint").findings
+      .some((finding: { id: string; message: string }) => finding.id === "uncredited" && finding.message.includes("music-ru.wav")),
+    "lint checks the Russian soundtrack from the receipt");
+    const technical = run("handover", "--film", "portrait.mp4", "--technical");
+    assert.equal(technical.status, 0, technical.stdout + technical.stderr);
+    writeFileSync(join(dir, "telefon.html"), "<h1>Новая страница телефона</h1>");
+    const changedPortrait = run("delivery", "--out", "portrait.mp4");
+    assert.equal(changedPortrait.status, 1, changedPortrait.stderr);
+    assert.match(changedPortrait.stderr, /Changed scene input: telefon\.html/);
     tone(join(dir, "hit.wav"), 660);
     const stale = run("delivery", "--out", "demo.mp4");
     assert.equal(stale.status, 1, stale.stderr);
@@ -43,6 +71,10 @@ test("a single-scene render and key preview need only that scene's recording", (
     writeFileSync(join(dir, "story.md"), `# Recording\nlang: en\nvoice: ${JSON.stringify(voice)}\nframe: {"width":320,"height":180,"fps":10}\n\n## ready · page\npage: page.html\n\nFirst beat.\n\n## later · page\npage: page.html\n\nSecond beat.\n`);
     writeFileSync(join(dir, "page.html"), "<h1>Demo</h1>");
     tone(recordingPath("First beat.", voice), 330);
+    const plan = spawnSync(process.execPath, [cli, "plan", "--only", "ready", "--narration", "spoken"],
+      { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, "cache") } });
+    assert.equal(plan.status, 0, plan.stderr);
+    assert.deepEqual(JSON.parse(plan.stdout).scenes.map((scene: { id: string }) => scene.id), ["ready"]);
     for (const flags of [["--keys-only"], []]) {
       const result = spawnSync(process.execPath, [cli, "build", "--only", "ready", "--out", "preview.mp4", ...flags],
         { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, "cache") } });

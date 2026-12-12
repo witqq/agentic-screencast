@@ -263,13 +263,14 @@ kikcer: опечатка
   }
 });
 
-test("one rejected video scene names every incompatible timing pair", () => {
+test("retimed automatic cameras allow speed unless spotlight already owns the speed curve", () => {
   const clip = `conflicts-${n++}.mp4`;
   writeFileSync(join(dir, `${clip}.marks.json`), JSON.stringify({ marks: {}, clicks: [] }));
   const source = `# Film\nlang: en\nvoice: {"engine":"stub","name":"silent"}\n\n## v · video\nfile: ${clip}\nautoZoom: true\nspeed: [{"from":0,"to":1,"rate":0.5}]\nspotlight: [{"area":[0.1,0.1,0.3,0.3],"at":"b1","slow":0.5}]\n\nA spoken beat.\n`;
+  assert.doesNotThrow(() => parse(source.replace(/^spotlight:.*\n/mu, "")));
   assert.throws(() => parse(source), (error: unknown) => {
     const message = (error as Error).message;
-    return message.includes("autoZoom + speed") && message.includes("spotlight.slow + speed");
+    return !message.includes("autoZoom + speed") && message.includes("spotlight.slow + speed");
   });
 });
 

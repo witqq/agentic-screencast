@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { REPORT_COMPOSITION_BRIDGE } from "./report-composition.js";
 // Проверка признака слайда по кадру: объём текста, кегли, графический
 // элемент, подложка. Значения снимаются с документа на остановленном
 // кадре, поэтому проверка машинная, а не на глаз.
@@ -8,26 +7,13 @@ import { REPORT_COMPOSITION_BRIDGE } from "./report-composition.js";
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { DEFAULTS } from "./render.js";
+import { fileURLToPath } from "node:url";
 import { specOf } from "./source.js";
-import { assetsForCheck } from "./stage-assets.js";
-import { layerSafe } from "./part-label.js";
+import { mountScenePage, sceneClip, seekScenePage } from "./scene-browser.js";
+import { approximateScene, stageFrame } from "./scene-stage.js";
+import { cameraIssue, inspectSceneFocus, type FocusCheck, type SceneIssue } from "./focus-check.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// Размер кадра берётся У РОЛИКА, а умолчание — у рендера; здесь он
-// не пишется ещё раз. Разойдись эти числа — и проверка мерила бы кадр,
-// которого не существует: так и вышло при переходе на 1920×1080, когда
-// проверка осталась в 1280×720 и объявила переполнением весь текст всех
-// слайдов. Вертикальный ролик даёт ровно то же расхождение, если кадр
-// брать из умолчания.
-// Слой композиции читается из СОБРАННОГО каталога, а не из исходников:
-// он уходит в браузер текстом, а браузер TypeScript не понимает. Пара
-// файлов собирается отдельным проходом (`tsconfig.browser.json`) —
-// у них нет ни импортов, ни экспортов, поэтому компилятор оставляет их
-// обычными скриптами, без обёртки модуля.
-const CLOCK = readFileSync(resolve(HERE, "browser", "clock.js"), "utf8");
-const STAGE = readFileSync(resolve(HERE, "browser", "stage.js"), "utf8") + "\n" + REPORT_COMPOSITION_BRIDGE;
 // Пороги приёмки объявляет ПОСТАВЩИК материала: слайд разрежен и его
 // текст читают, экран плотен и от него нужно узнавание, а чужой материал
 // вправе мерить себя своими числами. Проверка их не выдумывает и не
@@ -51,15 +37,14 @@ const NO_LIMITS: Record<string, number> = {};
 const PITCH_FILE = resolve(process.argv[2] ?? resolve(HERE, "pitch.json"));
 const SRC = dirname(PITCH_FILE);
 const pitch = JSON.parse(readFileSync(PITCH_FILE, "utf8"));
-const FRAME = {
-  width: Number(pitch.frame?.width ?? DEFAULTS.width),
-  height: Number(pitch.frame?.height ?? DEFAULTS.height),
-};
 const at = Number(process.argv[3] ?? 0.9);
 
 const browser = await chromium.launch();
 const rows: Array<Record<string, unknown>> = [];
+const focus: FocusCheck[] = [];
+const sceneIssues: SceneIssue[] = [];
 for (const s of pitch.scenes) {
+  const spec = specOf(s, pitch.providers ?? {});
   // Готовый клип этим признаком не судится вовсе. Признак меряет КАДР
   // НАРИСОВАННОЙ страницы: объём текста, кегль, контраст, покрытие, —
   // а материал видеосцены уже снят и смонтирован, и открывать его
@@ -67,38 +52,50 @@ for (const s of pitch.scenes) {
   // элемент видео без текста, и сцена всегда объявлялась негодной
   // по нулевому объёму текста. Что у такой сцены проверяют, сказано
   // в строке отчёта: измерения готового файла.
-  if (specOf(s, pitch.providers ?? {}).video) {
+  if (spec.video) {
     rows.push({ id: s.id, page: s.page, criterion: "video", limits: {}, ok: true,
       note: "готовый клип: признак кадра неприменим, качество меряется по готовому файлу" });
     continue;
   }
-  const ctx = await browser.newContext({ viewport: { ...FRAME } });
-  await ctx.addInitScript({ content: CLOCK });
-  // Композиция внедряется до документа по той же причине, что и в рендере:
-  // в подложке-снимке MHTML тег <script> не исполняется.
-  await ctx.addInitScript({ content: STAGE });
-  const page = await ctx.newPage();
-  await page.goto(pathToFileURL(resolve(SRC, s.page)).href, { waitUntil: "load" });
-  // Число тактов передаётся счётом: измеренных начал у проверки нет,
-  // и слой композиции считает такты равными. Для устоявшегося кадра этого
-  // достаточно — предмет здесь не длительность, а то, что видно.
-  await page.evaluate((sc) => window.__stage.mount(sc),
-    { ...s, ...assetsForCheck(s, SRC, pitch), duration: s.duration ?? 6, beats: s.beats?.length ?? 1, theme: s.theme ?? pitch.theme,
-      ...(pitch.safe ? { safe: layerSafe(pitch, FRAME) } : {}) });
-  await page.evaluate((t) => window.__clock.seek(t), (s.duration ?? 6) * at);
+  const prepared = approximateScene({ ...s, beats: s.beats ?? [] }, pitch, SRC, {
+    codeStyle: process.argv.includes("--code-style"),
+  });
+  const frameOptions = stageFrame(pitch, s);
+  const { context: ctx, page, authoredMotion, invalidTarget, issue } = await mountScenePage(browser, { ...prepared,
+    ...(frameOptions.crop ? { __layerPart: "scene" as const } : {}),
+  }, frameOptions, {
+    inspect: "frame",
+    inspectFocus: (s.beats ?? []).some((beat: { focus?: unknown }) => Boolean(beat.focus)),
+  });
+  if (invalidTarget) sceneIssues.push(cameraIssue(s.id, invalidTarget));
+  const bindings = await inspectSceneFocus(page, s.id, authoredMotion);
+  focus.push(...bindings);
+  if (issue) {
+    sceneIssues.push({ scene: s.id, ...issue });
+    const limits = spec.check ?? NO_LIMITS;
+    rows.push({ id: s.id, page: s.page, criterion: limits.mustReadSize === undefined ? "slide" : "screen", limits, ok: false });
+    await ctx.close();
+    continue;
+  }
+  const sceneReady = !invalidTarget && !bindings.some(row => row.status === "failed");
+  await seekScenePage(page, prepared.duration * at);
 
-  const m = await page.evaluate(() => {
+  const clip = await sceneClip(page, frameOptions);
+  const m = await page.evaluate((bounds) => {
+    const left = bounds?.x ?? 0, top = bounds?.y ?? 0;
+    const width = bounds?.width ?? innerWidth, height = bounds?.height ?? innerHeight;
+    const right = left + width, bottom = top + height;
     const vis = (el: Element): boolean => {
       const st = getComputedStyle(el);
       if (st.visibility === "hidden" || st.display === "none") return false;
-      if (Number(st.opacity) < 0.15) return false;
+      if (Number(st.opacity) < 0.15 || !el.checkVisibility({opacityProperty:true,visibilityProperty:true})) return false;
       const r = el.getBoundingClientRect();
       // Пересечение с кадром по ОБЕИМ осям. На слайдах это ничего
       // не меняет, а на увеличенном экране половина макета уходит
       // за боковые края, и подпись 12 px из невидимой панели иначе
       // покрасила бы сцену красным.
       return r.width > 0 && r.height > 0 &&
-        r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0;
+        r.top < bottom && r.bottom > top && r.left < right && r.right > left;
     };
     /**
      * Отношение контраста текста к его подложке — по формуле WCAG.
@@ -167,10 +164,10 @@ for (const s of pitch.scenes) {
       // Основной текст — 4,5:1, крупный — 3:1 (WCAG AA). Крупным в ролике считается кегль заголовка —
       // от 48 точек на кадр 1080: слайдовые 28 точек на экране ноутбука становятся 14 CSS px, и
       // веб-граница «крупного» в 24 px к кадру не подходит.
-      const need = size >= 48 * Math.min(innerWidth, innerHeight) / 1080 ? 3 : 4.5;
+      const need = size >= 48 * Math.min(width, height) / 1080 ? 3 : 4.5;
       if (contrast < need) unreadable.push(`${own.slice(0, 28)} (${contrast.toFixed(2)} < ${need})`);
       const r = el.getBoundingClientRect();
-      if (r.top < -1 || r.left < -1 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1) {
+      if (r.top < top - 1 || r.left < left - 1 || r.bottom > bottom + 1 || r.right > right + 1) {
         overflow.push(`${own.slice(0, 28)} (${Math.round(r.left)},${Math.round(r.top)}–${Math.round(r.right)},${Math.round(r.bottom)})`);
       }
     }
@@ -191,14 +188,14 @@ for (const s of pitch.scenes) {
     // Геометрия увеличения: коэффициент слоя и прямоугольник цели.
     const zoomEl = document.querySelector("[data-stage-zoom]") ?? document.getElementById("__zoom");
     const k = zoomEl ? (new DOMMatrixReadOnly(getComputedStyle(zoomEl).transform)).a : 1;
-    const frame = innerWidth * innerHeight;
+    const frame = width * height;
     let targetShare = null, targetShareRaw = null, effBody = null, targetShareFull = null;
     const sel = window.__stage?.scene?.target;
     const tgt = sel ? document.querySelector(sel) : null;
     if (tgt) {
       const r = tgt.getBoundingClientRect();
-      const w = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0));
-      const h = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+      const w = Math.max(0, Math.min(r.right, right) - Math.max(r.left, left));
+      const h = Math.max(0, Math.min(r.bottom, bottom) - Math.max(r.top, top));
       targetShare = (w * h) / frame;
       targetShareRaw = ((r.width / k) * (r.height / k)) / frame;
 
@@ -217,7 +214,7 @@ for (const s of pitch.scenes) {
         if (own.length < 4) continue;                 // подписи узлов тоже текст
         const rr = el.getBoundingClientRect();
         if (rr.width <= 0 || rr.height <= 0) continue;
-        if (rr.right < 0 || rr.left > innerWidth || rr.bottom < 0 || rr.top > innerHeight) continue;
+        if (rr.right < left || rr.left > right || rr.bottom < top || rr.top > bottom) continue;
         const scale = rr.width / Math.max(1, (el as HTMLElement).offsetWidth);
         mn = Math.min(mn, parseFloat(getComputedStyle(el).fontSize) * scale);
       }
@@ -234,18 +231,18 @@ for (const s of pitch.scenes) {
     if (zoomEl) {
       const r = zoomEl.getBoundingClientRect();
       cover = {
-        left: Math.round(Math.max(0, r.left)), top: Math.round(Math.max(0, r.top)),
-        right: Math.round(Math.max(0, innerWidth - r.right)),
-        bottom: Math.round(Math.max(0, innerHeight - r.bottom)),
+        left: Math.round(Math.max(0, r.left - left)), top: Math.round(Math.max(0, r.top - top)),
+        right: Math.round(Math.max(0, right - r.right)),
+        bottom: Math.round(Math.max(0, bottom - r.bottom)),
       };
       cover.gap = Math.max(cover.left, cover.top, cover.right, cover.bottom);
       // Мерой служит ДОЛЯ ПЛОЩАДИ кадра, закрытая страницей, а не ширина
       // полосы у края: страница, которая просто короче кадра на сотню
       // пикселей, и страница, уехавшая в угол, дают полосы одного рода,
       // но закрывают кадр на 88 и на 29 процентов.
-      const w = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0));
-      const h = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
-      cover.share = (w * h) / (innerWidth * innerHeight);
+      const w = Math.max(0, Math.min(r.right, right) - Math.max(r.left, left));
+      const h = Math.max(0, Math.min(r.bottom, bottom) - Math.max(r.top, top));
+      cover.share = (w * h) / (width * height);
     }
 
     // Обещанное репликой: помещается ли целиком в кадр и читаемо ли.
@@ -260,17 +257,21 @@ for (const s of pitch.scenes) {
         const size = parseFloat(getComputedStyle(el).fontSize) * scale;
         mustRead = {
           found: true,
-          inFrame: r.left >= -1 && r.top >= -1 &&
-                   r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1,
+          inFrame: vis(el) && r.left >= left - 1 && r.top >= top - 1 &&
+                   r.right <= right + 1 && r.bottom <= bottom + 1,
           size, text: ((el as HTMLElement).innerText || "").trim().slice(0, 40),
         };
       }
     }
-    return { chars, minBody: minBody === 999 ? null : minBody, maxSize, graphic,
+    const pageContent = Array.from(document.querySelectorAll("body *")).some(el =>
+      !el.closest('[id^="__"]') && vis(el) && (el.matches("img,svg,canvas,video,iframe,object")
+        || Array.from(el.childNodes).some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
+        || getComputedStyle(el).backgroundImage !== "none" || rgb(getComputedStyle(el).backgroundColor)[3] > 0));
+    return { pageContent, chars, minBody: minBody === 999 ? null : minBody, maxSize, graphic,
       placeholders, overflow,
       contrast: minContrast === 99 ? null : Number(minContrast.toFixed(2)), unreadable,
-             zoom: k, targetShare, targetShareRaw, targetShareFull, effBody, mustRead, cover };
-  });
+             compositionFrame: window.__stage?.scene?.__compositionFrame, zoom: k, targetShare, targetShareRaw, targetShareFull, effBody, mustRead, cover };
+  }, clip);
   await ctx.close();
 
   const kinds = m.graphic === null ? [] : Object.entries(m.graphic).filter(([, v]) => v).map(([k]) => k);
@@ -280,16 +281,19 @@ for (const s of pitch.scenes) {
   // Каким признаком судить кадр, говорит сам материал: у готовой страницы
   // порог читаемости обещанного, у нарисованной — объём текста и кегль.
   // Имени вида проверка не знает.
-  const spec = specOf(s, pitch.providers ?? {});
   const L = spec.check ?? NO_LIMITS;
   const screenLike = L.mustReadSize !== undefined;
   if (screenLike) {
     // Кадр интерфейса: свои числа и свой отчёт. Признак слайда к нему
     // неприменим, но и послабления здесь нет — порогов три.
     const eff = m.effBody;
+    // A fitted Report composition can enlarge its canvas slightly while keeping all of it on screen.
+    const overviewFits = m.compositionFrame && m.targetShare !== null && m.targetShareFull !== null
+      && m.targetShareFull - m.targetShare < 1e-6;
     const mr = m.mustRead;
-    const mrOk = mr === null ? false
+    const mrOk = mr === null ? !s.mustRead
       : mr.found && mr.inFrame && mr.size >= L.mustReadSize!;
+    const wholePage = !s.target || s.target === "body";
     rows.push({
       id: s.id, page: s.page, criterion: "screen", limits: L,
       zoom: Number(m.zoom.toFixed(2)),
@@ -298,7 +302,7 @@ for (const s of pitch.scenes) {
       targetShareFull: m.targetShareFull === null ? null : Number(m.targetShareFull.toFixed(3)),
       targetShareRaw: m.targetShareRaw === null ? null : Number(m.targetShareRaw.toFixed(3)),
       mustRead: mr === null ? null : { ...mr, size: mr.size ? Number(mr.size.toFixed(1)) : null },
-      targetFits: m.targetShareFull !== null && m.targetShareFull <= L.targetShareFullMax!,
+      targetFits: !wholePage && m.targetShareFull !== null ? m.targetShareFull <= L.targetShareFullMax! : null,
       coverGap: m.cover?.gap ?? null,
       coverShare: m.cover ? Number((m.cover.share ?? 0).toFixed(3)) : null,
       // Порог «увеличивать нечего» применяется только к сценам, которые
@@ -306,11 +310,12 @@ for (const s of pitch.scenes) {
       // весь макет и всё равно приблизили; при масштабе единица приближения
       // нет, и правило запрещало бы честный кадр «страница целиком» —
       // например артефакт, который и должен быть виден весь.
-      ok: mrOk && (m.cover?.share ?? 1) >= L.coverShareMin! &&
-          m.targetShareRaw !== null && m.targetShareRaw >= L.targetShareMin! &&
-          (Number(m.zoom.toFixed(2)) <= 1
+      pageContent: m.pageContent,
+      ok: sceneReady && m.pageContent && mrOk && (m.cover?.share ?? 1) >= L.coverShareMin! &&
+          (wholePage || (m.targetShareRaw !== null && m.targetShareRaw >= L.targetShareMin! &&
+          (overviewFits || Number(m.zoom.toFixed(2)) <= 1
             || (m.targetShareRaw !== null && m.targetShareRaw < L.targetShareRawMax!)) &&
-          m.targetShareFull !== null && m.targetShareFull <= L.targetShareFullMax!,
+          m.targetShareFull !== null && m.targetShareFull <= L.targetShareFullMax!)),
     });
   } else {
     rows.push({
@@ -324,7 +329,7 @@ for (const s of pitch.scenes) {
       // верхнему углу и оставляла почти половину кадра чернотой —
       // переполнения при этом нет, и признак молчал.
       coverShare: m.cover ? Number((m.cover.share ?? 0).toFixed(3)) : null,
-      ok: m.placeholders.length === 0 && m.overflow.length === 0 &&
+      ok: sceneReady && m.placeholders.length === 0 && m.overflow.length === 0 &&
         m.chars <= L.chars! && (m.minBody ?? 99) >= L.body! && contentOk &&
         (L.coverShareMin === undefined || (m.cover?.share ?? 0) >= L.coverShareMin) &&
         (L.contrastMin === undefined || ((m.contrast ?? 99) >= L.contrastMin && m.unreadable.length === 0)),
@@ -344,11 +349,13 @@ console.log(JSON.stringify({
   scenes: rows.length,
   byCriterion: { slide: byKind("slide"), screen: byKind("screen"), video: byKind("video") },
   failed: bad.map((r) => ({ id: r.id, criterion: r.criterion, chars: r.chars,
-    coverShare: r.coverShare, contrast: r.contrast, unreadable: r.unreadable,
+    pageContent: r.pageContent, coverShare: r.coverShare, contrast: r.contrast, unreadable: r.unreadable,
     placeholders: r.placeholders, overflow: r.overflow,
     minBody: r.minBody, effBody: r.effBodyInfo, targetShare: r.targetShare,
     targetShareFull: r.targetShareFull, targetShareRaw: r.targetShareRaw,
     mustRead: r.mustRead, graphic: r.graphic })),
+  focus,
+  sceneIssues,
   rows,
 }, null, 1));
 process.exit(bad.length ? 1 : 0);

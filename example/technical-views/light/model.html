@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru" data-sc-page>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Как высота солнца меняет длину тени</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#112236;color:#f8f5e9;font:clamp(16px,1.52vw,28px)/1.4 system-ui,sans-serif}
+main{width:100%;min-height:100vh;display:grid;align-content:center;padding:3vw 6vw}
+h1{font-size:clamp(28px,3.8vw,72px);line-height:1.07;letter-spacing:-.04em;margin:0 0 .45em}
+p{margin:0;color:#b9cede}
+.view{position:relative;overflow:hidden;height:26vw;min-height:160px;margin:2vw 0;background:linear-gradient(#1b3551 0%,#325876 80%,#193e42 80%,#193e42 100%);border-radius:1.4vw}
+.ray,.post,.sun,.shadow{position:absolute;left:36%;bottom:20%}
+.post{height:36%;width:0.72vw;min-width:4px;background:ivory;border-radius:4px 4px 0 0}
+.sun{width:4.7vw;aspect-ratio:1;background:#ffd079;border-radius:50%;transform:translate(-50%,50%);box-shadow:0 0 4vw #ffd07955}
+.ray{height:2px;transform-origin:0 50%;background:#ffe5a7}
+.shadow{background:#75e1c4;border-radius:12px;height:.6vw;min-height:4px;transform:translateY(50%)}
+.label{position:absolute;font-size:.95em;bottom:32%;left:30%}
+#length{position:absolute;bottom:6%;color:#96f4d7;font-weight:650;font-variant-numeric:tabular-nums}
+.controls{display:flex;align-items:center;gap:2vw;flex-wrap:wrap}
+button{color:inherit;background:#253e56;border:1px solid #6f879c;padding:.52em 1.15em;border-radius:2em;cursor:pointer;font:inherit}
+button[aria-pressed=true]{color:#102334;background:#ffd079;border-color:#ffd079}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+#value{margin-left:auto;font-weight:650;font-variant-numeric:tabular-nums}
+#note{margin-top:1.1em}
+@media(max-width:650px){main{padding:5vw}.view{height:53vw}.label{left:23%}#value{margin:1em 0 0;width:100%}.controls{gap:3vw}.sun{width:8vw}}
+</style>
+<main id="stage">
+<h1>Чем выше солнце, тем короче тень</h1>
+<p>Учебная модель · вертикальный столб высотой 1 м на ровной земле</p>
+<div class="view" aria-hidden="true">
+<div class="shadow"></div><div class="ray"></div><div class="post"></div>
+<div class="sun"></div><span class="label">1 м</span><span id="length"></span>
+</div>
+<div class="controls">
+<button data-angle="30">30°</button><button data-angle="45">45°</button><button data-angle="60">60°</button>
+<output id="value" aria-live="polite" data-scene-target="length"></output>
+</div>
+<p id="note">Угол отсчитывается от горизонта. При 45° длина тени равна высоте столба.</p>
+</main>
+<script>
+const view = document.querySelector(".view");
+const controls = [...document.querySelectorAll("button")];
+let angle = 30;
+function place(name, properties) {
+  Object.assign(document.querySelector(name).style, properties);
+}
+function show(degrees) {
+  angle = degrees;
+  const radians = degrees * Math.PI / 180;
+  const w = view.clientWidth;
+  const h = view.clientHeight;
+  const post = h * 0.36;
+  const base = w * 0.36;
+  const metres = 1 / Math.tan(radians);
+  const reach = post * metres;
+  const left = Math.min(w * 0.26, 0.26 * h * metres);
+  const rise = post + left / metres;
+  const px = value => value + "px";
+  place(".sun", {left:px(base - left),bottom:px(h * 0.2 + rise)});
+  place(".shadow",{width:px(reach)});
+  place(".ray", {left:px(base + reach), bottom:px(h*0.2 - 1),
+    width:px(Math.hypot(reach + left, rise)), transform:"rotate(" + (180 + degrees) + "deg)"});
+  const display = metres.toFixed(2).replace(".", ",") + " м";
+  place("#length", {left:px(base + reach / 2), transform:"translateX(-50%)"});
+  document.getElementById("length").textContent = display;
+  document.getElementById("value").textContent = "Тень при " + Math.round(degrees) + "° · " + display;
+  for (const button of controls) button.setAttribute("aria-pressed", Number(button.dataset.angle) === degrees);
+}
+for (const button of controls) button.onclick = () => show(Number(button.dataset.angle));
+window.addEventListener("resize", () => show(angle));
+show(30);
+window.renderAt = (t, timeline) => {
+  if (!timeline) return;
+  function progress(name) {
+    const {start, end} = timeline.moment(name);
+    const u = Math.min(1, Math.max(0, (t - start) / Math.max(0.01, Math.min(0.85, end - start))));
+    return u * u * (3 - 2 * u);
+  }
+  show(30 + 15 * progress("equal") + 15 * progress("high"));
+};
+</script>
+</html>

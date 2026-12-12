@@ -10,7 +10,7 @@
 // Запуск: lint.js <сценарий>. Код выхода 1 — есть замечания.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { foldLines, parseSource, SourceError, specOf, toPitch, type PitchScene } from "./source.js";
+import { parseSource, SourceError, specOf, toPitch, type PitchScene, type SourceReadOptions } from "./source.js";
 import { providerFor } from "./provider/index.js";
 import { SHOWN_COMMON } from "./visible.js";
 import { cameraEnd, cardHold } from "./overlay.js";
@@ -166,9 +166,18 @@ function spotlightFinding(why: string): string {
  * Находки сценария. `info.seconds` получает оценку длины ролика: сумма сцен по оценке речи минус
  * перекрытия переходов — длину сверяют с брифом до первой сборки.
  */
-export function lint(file: string, info?: { seconds?: number }): Finding[] {
-  const src = parseSource(file);
-  const raw = readFileSync(file, "utf8").split("\n");
+export function lint(file: string, info?: { seconds?: number }, edition?: Pick<SourceReadOptions, "lang" | "format">): Finding[] {
+  const src = parseSource(file, edition);
+  if (src.cinematicFilm) {
+    const missing = src.cinematicFilm.scenes.flatMap((scene,index) =>
+      existsSync(resolve(src.dir, scene.material.source)) ? [] :
+        [{scene:scene.id, index:index+1, ...finding("cinematic-material",
+          `Scene ${scene.id}: material not found: ${scene.material.source}`)}]);
+    if (missing.length) {
+      if (info) info.seconds = toPitch(src).scenes.reduce((sum, scene) => sum + (scene.duration ?? 0), 0);
+      return missing;
+    }
+  }
   // Поля сцены проверяет её поставщик: опечатка в значении — ошибка сценария, как при сборке.
   for (const scene of src.scenes) {
     try { providerFor(scene.provider, src.providers ?? {}).validate?.(scene, { dir: src.dir, lang: src.lang }); }
@@ -231,8 +240,10 @@ export function lint(file: string, info?: { seconds?: number }): Finding[] {
 
     // Правило 5: ширина двух строк берётся из той же зоны и темы, что у рендера.
     const frame = { width: Number(src.frame?.width ?? FORMATS.landscape.width), height: Number(src.frame?.height ?? FORMATS.landscape.height) };
-    const line = subtitleMax(frame, src.safe, s.theme ?? pitch.theme ?? {}, src.captions?.size ?? 1);
-    s.beats.forEach((b, k) => {
+    const captions = s.captions ?? src.captions;
+    const captionsDisabled = captions?.style === "none";
+    const line = subtitleMax(frame, src.safe, s.theme ?? pitch.theme ?? {}, captions?.size ?? 1);
+    if (!captionsDisabled || src.captions?.srt) s.beats.forEach((b, k) => {
       if (b.text.length > line * 2) {
         add("overloaded-line", msg("lint.overloadedLine", { beat: k + 1, chars: b.text.length, limit: line * 2 }));
       }
@@ -245,10 +256,10 @@ export function lint(file: string, info?: { seconds?: number }): Finding[] {
     // подписи уходит, пока едет камера, поэтому карточка на удержании камеры
     // законна; субтитры на удержании остаются — это речь для смотрящих без звука,
     // карточка стоит у предмета, а субтитр уступает ей, если она легла поверх.
-    const captionFrom = (spec.effects?.caption as { from?: unknown } | undefined)?.from;
-    const captionShown = s.beats.length > 0 && (src.captions?.everywhere
-      || (captionFrom !== undefined && Number.parseFloat(String(captionFrom)) < 9999));
-    if (s.beats.length && !captionShown && src.captions?.everywhere !== false) unsubtitled.push(s.id);
+    const captionFrom = (s.effects?.caption as { from?: unknown } | undefined)?.from ?? 1.4;
+    const captionShown = !captionsDisabled && s.beats.length > 0 && (captions?.everywhere
+      || Number.parseFloat(String(captionFrom)) < duration);
+    if (!captionsDisabled && s.beats.length && !captionShown && captions?.everywhere !== false && !src.captions?.srt) unsubtitled.push(s.id);
     const camera = (s.overlay?.camera ?? []).map((c) => [c.at, cameraEnd(c)] as const);
     const spotlit = (s.spotlight ?? []).length > 0;
     for (const card of s.overlay?.cards ?? []) {
@@ -298,7 +309,7 @@ export function lint(file: string, info?: { seconds?: number }): Finding[] {
 
     // Субтитры сверху и полоса хода сверху делят один край: полоса с названием части
     // накладывается на текст реплики поверх всего ролика, и сдвинуть её сцена не может.
-    const capAt = s.captionsAt ?? src.captions?.position ?? "bottom";
+    const capAt = s.captionsAt ?? captions?.position ?? "bottom";
     if (capAt === "top" && src.progress?.position === "top") {
       add("captions-top-progress", msg("lint.captionsTopProgress"));
     }
@@ -326,19 +337,13 @@ export function lint(file: string, info?: { seconds?: number }): Finding[] {
     // которые сцена сама называет (фокус, стоп-кадр, контрольный кадр), — её внутренние моменты.
     if (s.video && s.trim) {
       const all = marksOf(resolve(src.dir, String(s.page)))?.marks ?? {};
-      // Блок сцены в тексте сценария — от её заголовка до следующего заголовка сцены.
-      const head = raw.findIndex((l) => new RegExp(`^##\\s+${s.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*·`).test(l));
-      const tail = head < 0 ? -1 : raw.findIndex((l, k) => k > head && /^##\s/.test(l));
-      const block = head < 0 ? [] : raw.slice(head, tail < 0 ? undefined : tail);
       // Отметка в подписи или заметке не превращает следующий план во внутренний момент.
       // Только момент контрольного кадра описывает состояние, которое сцена намеренно проходит.
-      const checked = foldLines(block).map(({ line }) => line).filter((l) => /^stills:\s*/u.test(l))
-        .flatMap((l) => l.slice(l.indexOf(":") + 1).split("|"))
-        .map((part) => part.split("::", 1)[0]!.trim());
+      const checked = new Set(src.scenes[i]?.stillMarkNames);
       const end = s.trim.to ?? Infinity;
       const crossed = Object.entries(all)
         .filter(([name, t]) => t > s.trim!.from + 0.05 && t < end - 0.05
-          && !checked.some((moment) => new RegExp(`^@${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s*[+-]\\s*[\\d.]+)?$`).test(moment)))
+          && !checked.has(name))
         .sort((a, b) => a[1] - b[1]);
       if (crossed.length) {
         const [name, t] = crossed[0]!;
@@ -526,7 +531,7 @@ export function lint(file: string, info?: { seconds?: number }): Finding[] {
     }
     // Караоке на плашке: непроизнесённое слово приглушено прозрачностью темы и держит 4,5:1. Тема
     // автора или бренда может его погасить; поставляемые темы держат порог (тест тем).
-    if (src.captions?.style === "karaoke" && src.captions.look === "plate" && s.beats.length) {
+    if (captions?.style === "karaoke" && captions.look === "plate" && s.beats.length) {
       const c = karaokeRestContrast((s.theme ?? pitch.theme ?? {}) as Record<string, string>);
       if (c !== null && c < 4.5) add("karaoke-contrast", msg("lint.karaokeContrast", { ratio: c.toFixed(2) }));
     }

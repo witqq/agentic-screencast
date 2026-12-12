@@ -25,14 +25,14 @@ Choose staging with [directing](directing.md) and [combinations](combinations.md
 | `slides.code` | code that types itself with syntax colours; from the scenario (code) or a file (file, lines), highlight lines | code or file | `schema slides.code` |
 | `slides.photo` | a picture with a slow push-in towards a point (Ken Burns) and an optional caption | image | `schema slides.photo` |
 | `slides.shot` | a screenshot inside a browser or phone frame that floats in 3D; a tall screenshot scrolls | image | `schema slides.shot` |
-| `slides.marquee` | an endless strip of logos or short labels that runs sideways, one row or two in opposite directions: «🟣 Linear \| 🟢 Notion \| …» — "many use it and the list goes on" | items | `schema slides.marquee` |
+| `slides.marquee` | an endless strip of logos or short labels that runs sideways, one row or two in opposite directions: «🟣 Notes \| 🟢 Photos \| …» — "many use it and the list goes on" | items | `schema slides.marquee` |
 | `slides.stack` | a deck of cards: the top one flies off on each beat and the deck springs forward: «Title :: text \| …» — one at a time, the rest waiting | items | `schema slides.stack` |
-| `slides.orbit` | icons circling the product on one or two orbits around the centre (kicker and title in the middle): «🟣 Linear \| 🟢 Notion \| …» — integrations, an ecosystem | items | `schema slides.orbit` |
+| `slides.orbit` | icons circling the product on one or two orbits around the centre (kicker and title in the middle): «🟣 Notes \| 🟢 Photos \| …» — integrations, an ecosystem | items | `schema slides.orbit` |
 | `slides.chat` | a conversation that writes itself: bubbles pop in turn, before each answer the assistant shows «Thinking…» with a sheen running over it and skeleton bars: «you :: question \| bot :: answer \| …» | items | `schema slides.chat` |
 | `slides.carousel` | cards standing in a real 3D ring that turns to bring the next card forward on each beat: «🚀 Title :: text \| …» — a whole set with no start or end | items | `schema slides.carousel` |
 | `slides.globe` | a WebGL globe of dots that turns; from the first city arcs fly to the others in turn and ping where they land: «Berlin :: 52.5 13.4 \| Tokyo :: 35.7 139.7 \| …» (latitude longitude) | items | `schema slides.globe` |
 | `slides.wall` | a wall of screenshots tilted in 3D, its columns sliding past each other with the title over it: «images: a.png \| b.png \| c.png \| …» — the product is big, there are many screens | images | `schema slides.wall` |
-| `slides.cloud` | labels or icons on a turning sphere, near ones large and bright, far ones small and dim: «🟣 Linear \| 🟢 Notion \| …» — everything revolves around the product, in depth | items | `schema slides.cloud` |
+| `slides.cloud` | labels or icons on a turning sphere, near ones large and bright, far ones small and dim: «🟣 Notes \| 🟢 Photos \| …» — everything revolves around the product, in depth | items | `schema slides.cloud` |
 | `slides.shell` | a terminal that works: commands type themselves after a prompt, a spinner turns, output appears line by line: «$ npm test :: ✔ 302 passed \| …» — a developer product doing real work | items | `schema slides.shell` |
 | `slides.layers` | an exploded view of a screenshot: its panels («x y w h @ depth \| …») lift off in 3D, the camera tilts round the stack, and they settle back flat by the end | image, panels | `schema slides.layers` |
 | `slides.bento` | a bento grid: cells of different sizes, the first one large and the last ones wide so the grid closes, each tilting in from depth: «🚀 Title :: text \| …» — what matters most gets the most room | items | `schema slides.bento` |
@@ -41,7 +41,7 @@ Choose staging with [directing](directing.md) and [combinations](combinations.md
 | `slides.outro` | closing card: headline, one line, a call to action and an address; with image, a short line over the frame of the result | title | `schema slides.outro` |
 | `page` | a finished page: a saved interface snapshot or any self-contained HTML, whose own animations run on the scene's clock | page | `schema page` |
 | `video` | a finished video file instead of a drawn page: a live take, a screen recording or a supplied clip | file | `schema video` |
-| `report` | a page built by agentic-report from Markdown; composition/object/cue actions bind bN anchors to measured narration, a composition target fits its whole stage with a caption lane, and other blocks use data-review-target or section id | report | `schema report` |
+| `report` | a page built by agentic-report from Markdown; composition/object/cue actions bind bN anchors to measured narration, a composition target fits its overview and automatic close-ups outside the caption lane, and other blocks use data-review-target or section id | report | `schema report` |
 
 ## Effect families
 
@@ -77,7 +77,7 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 | `pings` | `at`, `target`, `area`, `point`, `hold` | `help overlay` |
 | `toasts` | `at`, `title`, `body`, `icon`, `hold` | `help overlay` |
 | `ease` | named curve | `help overlay` |
-| `actions` | `at`, `target`, `kind`, `class`, `order`, `glide` | `help overlay` |
+| `actions` | `at`, `target`, `kind`, `class`, `order`, `glide`, `kinetic`, `style` | `help overlay` |
 | `torch` | `at`, `hold`, `size` | `help overlay` |
 | `thinking` | `at`, `hold`, `text`, `lines`, `target`, `area`, `point` | `help overlay` |
 
@@ -141,9 +141,10 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 | `pageVertical` | pages/app.vertical.html — replaces page in a vertical build (pageVertical.en for English) |
 | `target` | CSS selector the scene frames |
 | `mustRead` | CSS selector that must be readable |
+| `focusRoot` | CSS selector for @focus and @hold targets; matches one element and defaults to the camera target |
 | `focus` | CSS selector @ anchor \| … |
 | `zoom` | scale, e.g. 1.2 |
-| `spotFrom` | seconds when the spot starts |
+| `spotFrom` | when the spot starts, or none for an unobstructed view |
 | `freezeAt` | seconds or @mark |
 | `speed` | [{"from":1,"to":2.5,"rate":0.5,"ramp":0.3,"interpolate":true},{"at":4,"hold":2}] — clip seconds or @marks  (help overlay); on slides.marquee, points a second, 20–600 |
 | `autoZoom` | true \| {"scale":1.8,"hold":1.2,"size":0.36,"follow":"cursor"}; portrait conversion establishes the full capture before entering the focus path |
@@ -181,7 +182,7 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 | `scheme` | light \| dark — the scheme of every named theme in the film (default: each theme's own) |
 | `pronounce` | ru-latin \| ru-abbr \| scenario-relative JSON file \| {"say":{"CanvasStage":"канвас стейдж"}}; schema pronounce describes rules, script --speech previews them |
 | `lang` | ru \| en \| … |
-| `captions` | {"style":"bar\|subtitle\|karaoke","everywhere":true,"srt":true,"size":1.25,"look":"outline\|plate","position":"bottom\|top\|middle\|auto"} |
+| `captions` | {"style":"bar\|subtitle\|karaoke\|none","everywhere":true,"srt":true,"size":1.25,"look":"outline\|plate","position":"bottom\|top\|middle\|auto"} |
 | `pip` | {"file":"me.mp4","corner":…,"size":…,"from":…,"to":…} |
 | `progress` | {"position":"top\|bottom","parts":true,"label":"edge\|zone"} |
 | `music` | {"file":"bed.mp3","level":…,"duck":…,"bpm":…,"offset":…} |
@@ -208,7 +209,22 @@ These are buildable sources, not prescribed stories. The atlas previews use illu
 - [example/idea-video.md](../example/idea-video.md)
 - [example/interface-overview/story.md](../example/interface-overview/story.md)
 - [example/kinetic-video.md](../example/kinetic-video.md)
+- [example/motion/kinetic-typography.cinematic.json](../example/motion/kinetic-typography.cinematic.json)
+- [example/motion/masked-reveal.cinematic.json](../example/motion/masked-reveal.cinematic.json)
+- [example/motion/mechanism-data.cinematic.json](../example/motion/mechanism-data.cinematic.json)
+- [example/motion/transformation-continuity.cinematic.json](../example/motion/transformation-continuity.cinematic.json)
+- [example/motion/vertical-reel.cinematic.json](../example/motion/vertical-reel.cinematic.json)
 - [example/story.md](../example/story.md)
+- [example/storytelling/story.md](../example/storytelling/story.md)
+- [example/technical-views/cycle-story.md](../example/technical-views/cycle-story.md)
+- [example/technical-views/decision-story.md](../example/technical-views/decision-story.md)
+- [example/technical-views/dispatch-story.md](../example/technical-views/dispatch-story.md)
+- [example/technical-views/guided-story.md](../example/technical-views/guided-story.md)
+- [example/technical-views/interface-boundary-story.md](../example/technical-views/interface-boundary-story.md)
+- [example/technical-views/lifecycle-story.md](../example/technical-views/lifecycle-story.md)
+- [example/technical-views/light/story.md](../example/technical-views/light/story.md)
+- [example/technical-views/light/take.md](../example/technical-views/light/take.md)
+- [example/technical-views/policy-story.md](../example/technical-views/policy-story.md)
 - [templates/explainer.md](../templates/explainer.md)
 - [templates/pitch.md](../templates/pitch.md)
 - [templates/product-demo.md](../templates/product-demo.md)
@@ -218,9 +234,9 @@ These are buildable sources, not prescribed stories. The atlas previews use illu
 
 ## Operation and capture routes
 
-CLI commands from the actual dispatcher: `help`, `handover`, `atlas`, `craft`, `version`, `script`, `scenes`, `build`, `slides`, `order`, `check`, `verify`, `paths`, `voice-check`, `provider-check`, `record`, `snapshot`, `schema`, `new`, `web`, `lint`, `frames`, `sheet`, `theme`, `voices`.
+CLI commands from the actual dispatcher: `help`, `check-code-page`, `code-fragment`, `handover`, `atlas`, `craft`, `version`, `script`, `scenes`, `delivery`, `plan`, `build`, `slides`, `order`, `check`, `verify`, `paths`, `voice-check`, `provider-check`, `record`, `snapshot`, `animatic`, `schema`, `new`, `web`, `lint`, `frames`, `sheet`, `theme`, `voices`.
 
-Help topics: `help video`, `help capture`, `help overlay`, `help themes`, `help slides`, `help vertical`, `help text`, `help transitions`, `help sound`, `help voice`, `help web`, `help knowledge`, `help directing`, `help combinations`, `help atlas`, `help composition`.
+Help topics: `help video`, `help capture`, `help overlay`, `help themes`, `help slides`, `help vertical`, `help text`, `help transitions`, `help sound`, `help voice`, `help cinematic`, `help web`, `help knowledge`, `help workflows`, `help directing`, `help combinations`, `help atlas`, `help composition`.
 
 Public functions from `agentic-screencast/capture`: `capturePage`, `recordTake`, `trimBlankStart`. Read `help capture` and the [recording contract](reference.md#recording-real-actions); [live-capture.mjs](../example/live-capture.mjs) is the executable capture example. A narrative voice recording and a product screen capture are different inputs.
 

@@ -117,10 +117,10 @@ the subject [3].
 
 - **An abstract generated picture as the main image; stock people at laptops.** Cure: the screen they
   would be looking at — a take, a snapshot, a diagram; at most one generated picture, with a reason [3].
-- **A tilted dashboard, a screenshot floating in 3D inside an invented browser window.** Cure: the real
-  interface established whole, then readable where detail matters. Perspective may introduce a real screenshot; an invented browser frame needs honest labeling. A real browser frame uses the real address, a mockup
+- **A tilted dashboard, a screenshot floating in 3D inside an invented browser window.** Cure: a readable view of the real
+  interface. Include its viewport or a landmark when the viewer needs to locate the detail. Perspective may introduce a real screenshot; an invented browser frame needs honest labeling. A real browser frame uses the real address, a mockup
   labelled as an illustration (film craft 2) [1][3].
-- **An editor recording shrunk to an unreadable card.** Cure: establish the whole interface first, then use a readable close-up or loupe for the relevant area [1].
+- **An editor recording shrunk to an unreadable card.** Cure: show a readable close-up or loupe for the relevant area. Keep an overview alongside it when the detail needs a location [1].
 - **One picture under different captions; a slogan instead of a caption.** Cure: a caption says what
   the frame shows [3].
 
@@ -252,9 +252,10 @@ only (`theme: {"preset":"terminal","scheme":"dark"}`).
 
 ## Before the final build: the look questions
 
-Ask these of the draft's stills once; each needs an answer from the frames, not from memory. When the
-owner asks for a heavy review, the same frames go to one reviewer who did not write the film, because
-the author checks the frames against what they meant:
+Answer these questions from the current scenes, captions, timing and legibility observations. If a
+question about the rendered appearance remains, name the exact scene and moment. The owner can review
+that still or allow an agent to open it under the [media permissions](workflows.md#technical-verification-and-handoff).
+For an independent review use the same source, observations and any authorized preview:
 
 1. Could the first three seconds belong to another product?
 2. How many signs from the catalogue above does the film carry, and is each one a decision?

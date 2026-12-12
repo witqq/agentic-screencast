@@ -25,7 +25,7 @@ report: reports/change-event/report.md
 target: [data-composition-id="change-event"]
 mustRead: [data-composition-object="consumer"]
 zoom: 1
-spotFrom: 999s
+spotFrom: none
 fade: none
 transition: push 0.6 left
 stills: b4+0.8 :: The consumer receives the change after the queue boundary

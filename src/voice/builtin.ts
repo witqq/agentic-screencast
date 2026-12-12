@@ -15,6 +15,7 @@ import { durationOf, ff, FFMPEG, FFPROBE } from "./audio.js";
 import { envKey } from "./env.js";
 import { createSpeechKitRequest, speechkitPolicy } from "./speechkit-request.js";
 import { recorded } from "./recorded.js";
+import { msg } from "../msg.js";
 import { CHANNELS, SAMPLE_RATE, type SynthResult, type VoiceData, type VoiceEngine } from "./types.js";
 
 export { durationOf };
@@ -33,16 +34,26 @@ const SPEECHKIT_URL = "https://tts.api.cloud.yandex.net/speech/v1/tts:synthesize
 const SPEECHKIT_VOICES = ["kuznetsov", "filipp", "ermil", "zahar", "john", "madi_ru",
   "alena", "jane", "marina", "omazh", "oksana", "sasha", "nastya"];
 
+export function speechkitVoiceSettings(voice: VoiceData) {
+  if (typeof voice.name !== "string" || !voice.name.trim()) throw new Error(msg("build.speechkitVoice"));
+  return { name: voice.name, lang: String(voice.lang ?? "ru-RU"), speed: String(voice.speed ?? 1) };
+}
+
+export function systemVoiceName(voice: VoiceData): string {
+  return String(voice.name ?? "Milena");
+}
+
 /** Yandex SpeechKit: синтез по сети. Отвечает сырым потоком — заворачиваем. */
 const speechkit: VoiceEngine = {
   name: "speechkit",
   voices: () => SPEECHKIT_VOICES,
   async synth(text, voice, out) {
+    const { name, lang, speed } = speechkitVoiceSettings(voice);
     const body = new URLSearchParams({
       text,
-      lang: String(voice.lang ?? "ru-RU"),
-      voice: String(voice.name ?? ""),
-      speed: String(voice.speed ?? 1.0),
+      lang,
+      voice: name,
+      speed,
       format: "lpcm",
       sampleRateHertz: String(SAMPLE_RATE),
     });
@@ -80,7 +91,7 @@ const say: VoiceEngine = {
   voices: () => [],
   synth(text, voice, out) {
     const aiff = `${out}.aiff`;
-    execFileSync("/usr/bin/say", ["-v", String(voice.name ?? "Milena"), "-o", aiff, text]);
+    execFileSync("/usr/bin/say", ["-v", systemVoiceName(voice), "-o", aiff, text]);
     ff(["-i", aiff, "-ar", String(SAMPLE_RATE), "-ac", String(CHANNELS), out]);
     rmSync(aiff, { force: true });
     return said(out, voice, "say");

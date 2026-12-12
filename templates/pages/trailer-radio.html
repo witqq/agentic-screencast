@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="coast">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Чужой сигнал</title>
+  <link rel="stylesheet" href="starter.css">
+</head>
+<body>
+<main data-at="b2">
+  <svg class="art" viewBox="0 0 500 430" role="img" aria-label="Радиосигнал">
+    <circle cx="250" cy="215" r="195" fill="#0c2538" stroke="#39738a" stroke-width="3"/>
+    <circle cx="250" cy="215" r="145" fill="none" stroke="#39738a" stroke-width="3"/>
+    <circle cx="250" cy="215" r="95" fill="none" stroke="#39738a" stroke-width="3"/>
+    <path d="M20 220H75L85 195 94 240 110 175 122 260 140 210 163 229 180 153 197 289 219 113 236 319 257 48 271 333 291 143 315 258 334 187 353 245 375 198 390 229 403 210 417 220H480" stroke="#ffca72" stroke-width="7" stroke-linejoin="round" fill="none" data-draw="1.1" data-at="b1"/>
+  </svg>
+  <section>
+    <small>Приёмник смотрителя</small>
+    <h1 data-cinematic-target="problem">«Включи<br>маяк!»</h1>
+    <p class="answer" data-cinematic-target="result">Это мой голос…</p>
+  </section>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

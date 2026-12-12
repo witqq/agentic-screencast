@@ -28,6 +28,7 @@ const MIME: Record<string, string> = {
 /** Частота, к которой приводятся кадры анимированного стикера, и их предел. */
 const STICKER_FPS = 15;
 const STICKER_MAX_FRAMES = 180;
+const INSPECT_STICKER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E";
 
 const md5 = (b: Buffer | string): string => createHash("md5").update(b).digest("hex");
 
@@ -37,7 +38,8 @@ const isApng = (buf: Buffer): boolean => buf.subarray(0, 256).includes(Buffer.fr
 export class StageAssetError extends Error {}
 
 /** Картинка стикера: data-URI либо кадры с частотой. */
-export function stickerImage(file: string, cache: string): { src?: string; frames?: string[]; fps?: number; hash: string } {
+export function stickerImage(file: string, cache: string, purpose: "inspect" | "render" = "render"):
+  { src?: string; frames?: string[]; fps?: number; hash: string } {
   if (!existsSync(file)) throw new StageAssetError(msg("sticker.notFound", { file }));
   const buf = readFileSync(file);
   const hash = md5(buf);
@@ -48,6 +50,8 @@ export function stickerImage(file: string, cache: string): { src?: string; frame
     if (!mime) throw new StageAssetError(msg("sticker.type", { file }));
     return { src: `data:${mime};base64,${buf.toString("base64")}`, hash };
   }
+  // Keep the layer structure during DOM inspection without manufacturing capture frames.
+  if (purpose === "inspect") return { src: INSPECT_STICKER, hash };
   const dir = resolve(cache, `sticker-${hash}`);
   if (!existsSync(resolve(dir, "0001.png"))) {
     mkdirSync(dir, { recursive: true });
@@ -92,6 +96,7 @@ const warned = new Set<string>();
  */
 export function stageAssets(opts: {
   overlay?: SceneOverlay; texts: string[]; pageFile?: string; srcDir: string; cache: string; emojiDirs: string[];
+  purpose?: "inspect" | "render";
 }): { emoji: Record<string, string>; stickers: StickerMedia[]; hash: string } {
   const texts = [...opts.texts, ...overlayTexts(opts.overlay)];
   // Текст порождённого слайда тоже может нести эмодзи: страница читается как есть.
@@ -109,7 +114,7 @@ export function stageAssets(opts: {
   // оверлея: оверлей проверяется разбором, и чужие поля в нём — ошибка.
   const stickers = (opts.overlay?.stickers ?? []).map((s): StickerMedia => {
     if (!s.image) return {};
-    const got = stickerImage(resolve(opts.srcDir, s.image), opts.cache);
+    const got = stickerImage(resolve(opts.srcDir, s.image), opts.cache, opts.purpose);
     hashes.push(got.hash);
     return { ...(got.src ? { src: got.src } : {}), ...(got.frames ? { frames: got.frames, fps: got.fps } : {}) };
   });
@@ -119,22 +124,33 @@ export function stageAssets(opts: {
 /** Картинка стикера для слоя: одна или кадрами. */
 export interface StickerMedia { src?: string; frames?: string[]; fps?: number }
 
+type AssetScene = { overlay?: SceneOverlay; caption?: string; beats?: unknown; page?: unknown; video?: boolean };
+type AssetFilm = { emoji?: { dir: string }; dir?: string };
+
+export function assetsForScene(s: AssetScene, srcDir: string, pitch: AssetFilm, cache: string,
+  purpose: "inspect" | "render" = "render",
+) {
+  const beats = Array.isArray(s.beats) ? (s.beats as Array<{ text?: string }>).map((b) => b.text ?? "") : [];
+  return stageAssets({
+    overlay: s.overlay, texts: [s.caption ?? "", ...beats],
+    pageFile: s.video ? undefined : resolve(srcDir, String(s.page)), srcDir, cache, purpose,
+    emojiDirs: pitch.emoji ? [resolve(pitch.dir ?? srcDir, pitch.emoji.dir)] : [],
+  });
+}
+
 /**
  * То же для проверок, которые монтируют слой без сборки: признака кадра,
  * порядка появления и листа кадров. Прежде они слоя картинками не снабжали,
  * и первый же стикер-эмодзи ронял проверку отказом «у стикера нет картинки»,
  * хотя сборка той же сцены проходила.
  */
-export function assetsForCheck(s: { overlay?: SceneOverlay; caption?: string; beats?: unknown; page?: unknown; video?: boolean },
-  srcDir: string, pitch: { emoji?: { dir: string }; dir?: string }): { emoji: Record<string, string>; __stickers: StickerMedia[] } {
-  const beats = Array.isArray(s.beats) ? (s.beats as Array<{ text?: string }>).map((b) => b.text ?? "") : [];
+export function assetsForCheck(s: AssetScene, srcDir: string, pitch: AssetFilm,
+  purpose: "inspect" | "render",
+): { emoji: Record<string, string>; __stickers: StickerMedia[] } {
   // Отказ — словами и с именем сцены, как у сборки, а не дампом стека.
   let got: ReturnType<typeof stageAssets>;
   try {
-    got = stageAssets({ overlay: s.overlay, texts: [s.caption ?? "", ...beats],
-    pageFile: s.video ? undefined : resolve(srcDir, String(s.page)), srcDir,
-    cache: resolve(tmpdir(), "agentic-screencast-check"),
-    emojiDirs: pitch.emoji ? [resolve(pitch.dir ?? srcDir, pitch.emoji.dir)] : [] });
+    got = assetsForScene(s, srcDir, pitch, resolve(tmpdir(), "agentic-screencast-check"), purpose);
   } catch (e) {
     console.error(msg("sticker.sceneError", { id: String((s as { id?: unknown }).id ?? "?"), why: (e as Error).message }));
     process.exit(2);

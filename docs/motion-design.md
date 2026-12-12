@@ -19,7 +19,7 @@ For a mechanism involving code, values or ownership, start with the [directed-sc
 
 Use existing effects actively where they carry the scene: `slides.perspective` establishes a product in depth, `slides.layers` separates its parts, `tilt3d` introduces a related group, `dolly` brings the viewer closer, and `push`, `zoom` or `morph` connects successive views. Choose a visible movement for the scene's change and let it settle where reading begins. The worked recipes show inheritance, theme-color resolution and event delivery with those effects.
 
-For every system UI, establish the whole interface first, in any frame format, then move to the relevant part. A portrait opening on a cropped control loses the control's location. Automatic portrait conversion provides that overview for landscape pages and marked captures; a native portrait layout needs the same sequence authored explicitly. This is a shot choice, not another approval or validation stage.
+When the location of an interface detail matters, establish its viewport or keep a recognizable landmark before focusing on it. Automatic portrait conversion can supply an opening overview for landscape pages and marked captures. For a native portrait page, author the overview if the audience needs it. See [interface orientation](directed-scenes.md#show-the-whole-interface-before-a-detail).
 
 ## What makes a film dull
 

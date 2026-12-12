@@ -126,13 +126,13 @@ test("camera, spotlight and typed card return to the same frame after backward s
       cards: [{ at: 1, title: "Here is the result", body: "The selected area stays visible.",
         position: "near-focus", reveal: "type", motion: "glide" }],
     })));
-    const frame = async (at: number): Promise<{ hash: string; title: string; zoom: string; spot: string }> => {
+    const frame = async (at: number) => {
       await page.evaluate((t) => window.renderAt!(t), at);
       const buf = await page.screenshot();
       const state = await page.evaluate(() => ({
         title: [...document.querySelectorAll<HTMLElement>(".__card-title .__g")]
           .filter((g) => g.style.visibility !== "hidden").map((g) => g.textContent).join(""),
-        zoom: document.body.style.transform,
+        bounds: document.getElementById("focus")!.getBoundingClientRect().toJSON(),
         spot: (document.querySelector("#__spot") as HTMLElement).style.opacity,
       }));
       return { hash: createHash("md5").update(buf).digest("hex"), ...state };
@@ -143,11 +143,9 @@ test("camera, spotlight and typed card return to the same frame after backward s
     assert.equal(focus.hash, again.hash);
     assert.notEqual(focus.hash, early.hash);
     assert.ok(focus.title.length > early.title.length);
-    // Масштаб на удержании чуть БОЛЬШЕ назначенного: наезд продолжает еле заметно идти вперёд,
-    // иначе замерший кадр превращается в слайд. Важно, что при возврате на тот же момент он тот
-    // же самый — это и проверяет совпадение снимков выше.
-    const held = Number(/scale\(([\d.]+)\)/.exec(focus.zoom)?.[1]);
-    assert.ok(held > 1.8 && held < 1.87, `масштаб на удержании: ${held}`);
+    const late = await frame(3.5);
+    assert.deepEqual(late.bounds, focus.bounds, "the camera holds the subject while the card changes");
+    assert.equal(focus.bounds.width, early.bounds.width * 1.8);
     assert.ok(Number(focus.spot) > 0.8);
   } finally { await browser.close(); }
 });

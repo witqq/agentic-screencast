@@ -1,23 +1,18 @@
 # Film checklist
 
-`agentic-screencast new` puts this file next to the scenario. It is short on purpose: one box per
-step, each closed once with its evidence (a file, a frame, a number) or `n/a:` and why. Complete the applicable preparation items before running handover. Below the boxes are the menu of
-techniques and the film-craft rules — lists to consult, not boxes to fill.
+This optional review aid is created by `new <genre> --checklist`. Keep the items that matter for this commission. Remove unrelated items. A checklist in the source directory is checked by ordinary handover. The technique and rule lists below are references.
 
-## 1. Brief — `brief.md`
+## 1. Brief
 
-- [ ] Every dimension of the brief has an answer and its source (owner, inferred from …, default); the
-      audience is named.
+- [ ] The brief names the audience and records the decisions that matter to this film and their sources.
 
 ## 2. Evidence
 
-- [ ] The capability table (or, for a film without a product, the material table with licences): every
-      line has a scene or a reason to leave it out; the strongest result gets the strongest shot.
+- [ ] Source material supports the claims. Illustrative content is identifiable. The audience sees the decisive result and any important qualification.
 
 ## 3. Story and content authority
 
-- [ ] The narration is one continuous text, read aloud: the claim in the first seconds, one next step
-      at the end; film craft and the playbook's genre section read.
+- [ ] The opening makes sense without prior chat. The next question follows from what the viewer just learned. The ending delivers the promise. Spoken text sounds natural for the intended audience.
 - [ ] The outline is settled. Record the approved parent plan for delegated work or the applicable standalone agreement.
 
 ## 4. Material
@@ -36,8 +31,7 @@ For a change of visual subject inside a sentence, compare the spoken parts and a
 - [ ] Staging and motion serve the scene's viewer question (docs/directing.md, docs/combinations.md):
       coordinated actions have one understandable focus, causal changes arrive in the intended order,
       transitions express the scenes' relation, and holds allow orientation and reading. Genre recipes
-      are options to adapt. Interface scenes establish the complete screen before details in every
-      format; mechanisms show the relevant change with Report 0.22.0 or newer when using compositions (docs/directed-scenes.md). Technical speech uses
+      are options to adapt. Interface scenes establish where a detail belongs when its location matters; mechanisms show the relevant change with Report 0.22.0 or newer when using compositions (docs/directed-scenes.md). Technical speech uses
       a dictionary or complete spoken variants while preserving identifiers, captions and semantic
       cue anchors (docs/pronunciation.md); preview with `script --speech --json` when needed.
 
@@ -47,13 +41,17 @@ For a change of visual subject inside a sentence, compare the spoken parts and a
 
 ## 7. Final
 
-- [ ] The production build and delivery checks passed for the current source, voice and export. The report confirms each required focus or hold and lists the actual audio, caption, stream and size measurements. Diagnose discrepancies using source and JSON. Agents do not open media or transcribe audio.
+- [ ] The production build and delivery checks passed for the current source, voice and export. The report confirms each required focus or hold and lists the actual audio, caption, stream and size measurements. Diagnose discrepancies using source and JSON. Check the actual picture and sound where permitted. State any limits on review.
 
 ## 8. Handoff after the checks
 
 Run handover against the final file and its full build report. A failing check keeps the file local for repair. Report the blocker. After all checks pass, the parent workflow owns delivery for a delegated film. For a standalone film, use the authorized destination and keep the delivery confirmation separately. A delivery receipt is never an input to handover.
 
-## Techniques — the menu, pick what serves the film
+## Techniques
+
+- Cinematic events — check the named subject and the action, with `animatic` for the joins.
+- Joint hold — keep the cause and outcome in view through the explanation with `@hold` and `@with`.
+- Page delivery — pick a useful poster and one visible rendition of captions. Return the complete `web` directory. — the menu, pick what serves the film
 
 The complete inventory and animated previews are in docs/atlas.md: `agentic-screencast atlas --out ./tool-atlas`.
 Use docs/knowledge.md to find directing, combinations and the original research; these are references, not extra boxes.
@@ -86,8 +84,8 @@ Use docs/knowledge.md to find directing, combinations and the original research;
 - Composition recipes: the opening, an AI answer, a setting that changes the product, the proving number, an ecosystem, a developer tool, the trailer hook, what is new — docs/motion-design.md "Composition recipes"
 - Theme with its fonts and its light or dark scheme, a scene in another theme, brand theme, film look — `theme`, `scheme`, `theme --from`, `look`, `help themes`
 - Music, a track per part or a music stop, accents (a hit before the voice: `speechAt`), loudness, a film without sound — `music` (header and scene), `sfx`, `loudness`, `audio: false`, `help sound`
-- Voice agreed with the owner (or settled by the request): an engine built into the tool, the owner's own voice, or silent; drafts on `stub`; a system voice (`say`) only with the owner's explicit permission — `voice`, `agentic-screencast record`, `help voice`, skill section Voice
-- Whole interface first, then a detail with known location in every format; automatic portrait overview for pages and capture takes — `help composition`, example/interface-overview
+- Voice agreed with the owner (or settled by the request): an engine built into the tool, the owner's own voice, or silent; drafts on `stub`; a system voice (`say`) only with the owner's explicit permission — `voice`, `agentic-screencast record`, `help voice`, docs/workflows.md, Voice and permissions
+- Interface overview or a recognizable landmark when viewers need to locate a detail. Automatic portrait overview for pages and capture takes — `help composition`, example/interface-overview
 - Vertical and square films: choose margins for where the film is watched; reflow a `page` with `pageVertical` or use `pan` along a wide subject, then check measured legibility and caption clearance in the delivery data (`legibility` in the build report) — `format`, `zone`, `--format`, `help vertical`, `docs/vertical-video.md`
 - Several languages — `.ru` fields, `[ru]` blocks, `--lang`, `help vertical`
 - Control frames — `stills`, `help vertical`

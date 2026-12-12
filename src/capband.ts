@@ -64,7 +64,8 @@ export function chooseBand(d: Record<Band, number>): Band {
 }
 
 /** A named subject may be flat and have almost no edges. Keep the caption lane off its visible rectangle. */
-export function chooseBandAwayFrom(d: Record<Band, number>, subjects: SubjectRect[], frame: { width: number; height: number }, zone: Zone, share: number): Band {
+export function chooseBandAwayFrom(d: Record<Band, number>, subjects: SubjectRect[], frame: { width: number; height: number }, zone: Zone, share: number,
+  bands: Band[] = ["top", "middle", "bottom"]): Band {
   const rows = rowsOf(frame.height, zone, frame.height, share);
   const lane = [frame.width * 0.08, frame.width * 0.92];
   const risk = Object.fromEntries((Object.entries(rows) as Array<[Band, [number, number]]>).map(([name, [top, bottom]]) => {
@@ -76,10 +77,10 @@ export function chooseBandAwayFrom(d: Record<Band, number>, subjects: SubjectRec
     }, 0);
     return [name, overlap];
   })) as Record<Band, number>;
-  const clear = (Object.keys(risk) as Band[]).filter((name) => risk[name] < 0.02);
+  const clear = bands.filter((name) => risk[name] < 0.02);
   if (clear.length) return chooseBand({ top: clear.includes("top") ? d.top : Infinity,
     middle: clear.includes("middle") ? d.middle : Infinity, bottom: clear.includes("bottom") ? d.bottom : Infinity });
-  return (Object.keys(risk) as Band[]).sort((a, b) => risk[a] - risk[b] || d[a] - d[b])[0]!;
+  return [...bands].sort((a, b) => risk[a] - risk[b] || d[a] - d[b])[0]!;
 }
 
 /** Высота полосы двух строк субтитров в долях высоты кадра — та же мера, что у слоя (browser/stage.ts). */
@@ -92,7 +93,7 @@ export function bandShare(frame: { width: number; height: number }, safe: boolea
  * Полоса для сцены с `auto`: кадры клипа (два в секунду, как их впишет сцена) или один кадр
  * нарисованной сцены без субтитров посередине её длительности.
  */
-export async function autoBand(o: { frame: { width: number; height: number }; zone: Zone; share: number;
+export async function autoBand(o: { frame: { width: number; height: number }; zone: Zone; share: number; bands?: Band[];
   clip?: { file: string; from: number; to: number; vf: string }; render?: () => Promise<{ image: Buffer; subjects: SubjectRect[] }>; subjects?: SubjectRect[] }): Promise<Band> {
   const w = 54, h = Math.round(54 * o.frame.height / o.frame.width);
   const rendered = o.render ? await o.render() : undefined;
@@ -100,5 +101,5 @@ export async function autoBand(o: { frame: { width: number; height: number }; zo
     ? grayOf(["-ss", o.clip.from.toFixed(2), "-t", Math.max(0.2, o.clip.to - o.clip.from).toFixed(2), "-i", o.clip.file], `fps=2,${o.clip.vf}`, w, h)
     : grayOf(["-f", "png_pipe", "-i", "-"], "", w, h, rendered!.image);
   return frames.length ? chooseBandAwayFrom(bandDensity(frames, w, h, o.zone, o.frame.height, o.share),
-    [...(o.subjects ?? []), ...(rendered?.subjects ?? [])], o.frame, o.zone, o.share) : "bottom";
+    [...(o.subjects ?? []), ...(rendered?.subjects ?? [])], o.frame, o.zone, o.share, o.bands) : "bottom";
 }

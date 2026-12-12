@@ -2,6 +2,32 @@
 
 This guide helps choose what to show and how to develop it in time. Its subject is the viewer's understanding and response, not a mandatory order of shots. Use the [scenario playbook](scenario-playbook.md) for the film's argument and genre, [combinations](combinations.md) for coordinating actions, and [directed scenes](directed-scenes.md) for the tools that carry them.
 
+## Choose a picture by the question
+
+Start with the uncertainty that matters at this moment. These are visual choices across recordings, Report, slides and authored HTML. They are independent of genre. For exact syntax use [the atlas](atlas.md) and [directed examples](directed-scenes.md). If a representation needs custom drawing, a timed HTML page can implement it.
+
+| Question | Make visible | Failure to avoid |
+|---|---|---|
+| Where does a rule live? | Keep caller, rule owner and return value together while the owner evaluates a concrete input. | Showing the caller alone suggests it makes the decision. |
+| Who calls whom? | Use fixed participant lanes and a directed call with its arguments. Return the result to the original caller. | A pulse along a line cannot distinguish a request from a reply. |
+| Who holds this value now? | Keep names on the fields. Leave the source visible after a copy. Clear it after a transfer. | One animation for both operations erases a consequential difference. |
+| Which branch runs? | Show the condition and adjacent inputs. Pause on the boundary where the answer changes. | A happy-path example cannot distinguish greater-than from greater-than-or-equal. |
+| What changed for this object? | Keep its identity stable. Show the prior state, triggering event and resulting state. | A new card can look like a different object. |
+| What depends on this part? | Start with direct neighbours and arrows labelled by dependency. Expand on demand. | Screen position alone suggests a hierarchy that may not exist. |
+| Which relationships are dense? | Use a labelled matrix. Keep row and column anchors visible at the chosen cell. | A hairball of edges makes an absent relationship impossible to inspect. |
+| Which activities overlap? | Put start and stop times on aligned tracks at the same scale. | Showing one after the other implies serial execution. |
+| What did the algorithm do? | Trace one input, update only the changing values and retain the previous result for comparison. | Jumping from input to output hides the decisive step. |
+| What did the conversion change? | Match fields across forms. Mark a dropped field, default and unit conversion distinctly. | A crossfade implies a lossless conversion. |
+| How was a number obtained? | Put the input, unit and operation next to the result. Name the source and uncertainty. | A count without its denominator can change the conclusion. |
+| What happens between observations? | Keep time on the same axis. Mark missing intervals or known steps explicitly. | A smooth curve invents measurements. |
+| How do groups compare? | Align bars or small multiples and state the common baseline. | Different scales can reverse the apparent ranking. |
+| Where is the spread? | Reveal observations or intervals around a centre and identify exceptional cases. | Reporting a mean alone hides the distribution. |
+| Why does a balance change? | Keep inflows, outflows and final stock distinct. Show units at each step. | A net reduction of ten can coexist with a withdrawal of thirty. |
+| How do I perform this action? | Establish the screen, locate the control, act and wait for confirmation. | A close-up of the result gives no route back to the control. |
+| What changes in space? | Fix the origin and scale. Move the light and track where the ray meets the ground. | Rescaling the scene can make a fixed object appear to grow. |
+| What did the investigation establish? | Pair each hypothesis with a different predicted observation and reveal the actual observation. | A clue common to both explanations settles neither. |
+| Where do I find a precise value? | Keep headers and units in view, highlight one row and offer a static source for further lookup. | Scrolling through a long table asks viewers to pause and search. |
+
 ## Start with the material and the dramatic question
 
 Identify what the material actually contains: a working behavior, a surprising result, a conflict, a decision, a mechanism, a person or an idea. Choose the question that makes this worth watching. An architecture explanation might ask how two consumers can share one value until the first edit. A product announcement might begin with the result that changes the user's work. A reliability film might follow the moment an expected result fails and the evidence that explains it.
@@ -29,7 +55,7 @@ One scene can combine these needs. Showing a copied value beside its highlighted
 
 Preserve the cues by which a viewer recognizes an object: a title, silhouette, position, color role, direction of travel or shared element across a cut. Keep an architecture component's responsibility and location stable while its example values develop in named slots or a separate example region. Replace a body when that body is genuinely a changing value, not merely because the next narration paragraph needs somewhere to appear. A camera should show how a detail belongs to the larger subject; a cut can preserve that connection through a shared object. After navigation or a major rearrangement, provide enough new context to reorient.
 
-Every system interface is a specific invariant: in every format show its whole captured application viewport before zooming, cropping or focusing on a part. Small labels need not be readable in the establishing view; the later reading shot makes the target legible. Do not interpret “whole” as scrolling through an entire document. Use an overview plus detail, continuous zoom, device view or loupe. Automatic portrait conversion preserves this opening for supported material; it cannot reconstruct a missing whole screen.
+When the point is to locate an interface detail, establish its application viewport or keep a recognizable landmark. The detail shot gives the audience time to read its small labels. Use an overview and detail, continuous zoom, device view or loupe. Automatic portrait conversion preserves the opening for supported material. Supply a wider establishing view when the viewer needs one and the original take starts on a crop.
 
 Other subjects do not require that same sequence. A mechanism may begin on its surprising result; an interview may begin on a face; an abstract idea may begin on an analogy. They still need recognizable entities, meaningful relations and a comprehensible change. Whole-to-detail is one solution to location, not the universal definition of directing.
 

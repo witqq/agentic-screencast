@@ -18,8 +18,10 @@ Evidence limitation: BBC figures in this guide are supported by a copy of v1.2.3
 
 1. **Choose the plate explicitly on busy material.** Guidelines and research favour a background box
    (a solid or translucent plate) over bare text. The published default outline remains available for
-   existing scenarios; a drop shadow alone is the weakest treatment. Inspect the final frame when
-   choosing between outline and plate.
+   existing scenarios; a drop shadow alone is the weakest treatment. Use the source colors, the
+   expected background and the contrast guidance below to choose a treatment. Read the build's
+   caption line-count and safe-zone warnings for geometry. A visual check of contrast over changing
+   footage follows the [media permissions](../workflows.md#technical-verification-and-handoff).
 2. **The 90% plate is on the strong side, which is fine.** Contrast falls below WCAG 4.5:1 only when the plate drops under
    about 60% opacity over white footage. Deaf and hard-of-hearing (DHH) users mostly keep a default opacity of 0.8, and
    those who change it make it more opaque. Values between 75% and 90% are safe.

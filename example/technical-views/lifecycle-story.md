@@ -10,7 +10,7 @@ captions: {"style":"subtitle","everywhere":true,"look":"plate","size":0.8}
 report: lifecycle.md
 target: [data-composition-id="route"]
 zoom: 1
-spotFrom: 999s
+spotFrom: none
 fade: none
 
 Значение 42 находится у источника.

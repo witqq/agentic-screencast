@@ -71,7 +71,9 @@ Two conservative zones for one master, each margin the worst of all platforms on
 | **Working** | captions and secondary text | 170 | 484 | 65 | 180 | x 65–900, y 170–1436 (835×1266) |
 
 The bottom-right corner is covered on every platform, so both zones lean left [2][9][10][30].
-Preview on the platform before publishing [2][3][4].
+Check the applicable zone using the layout and report warnings. Before an authorized publication,
+the owner can check the platform's presentation [2][3][4]. Agent preview follows the
+[media permissions](workflows.md#technical-verification-and-handoff).
 
 **These zones are for a feed only.** A vertical film sent in a messenger, shown to colleagues on a
 phone or embedded in a page has no buttons over it, and the feed's zone only shrinks the text and
@@ -159,7 +161,8 @@ rather than one shot [14].
   shows a retention gain; a 2024 study called it "useful but distracting" [28]. If you use it, sync
   it to words — uniform stretching across a phrase is noticed at once [28]. The tool times karaoke
   words by their length, not by recognising speech (`help text`): a synthesised voice at an even pace
-  stays close; check a human read in the stills.
+  stays close. Compare the prepared text and measured beat length with the expected word weighting.
+  A human can check any remaining reading question at the intended viewing size.
 
 ## Sound
 
@@ -175,16 +178,17 @@ rather than one shot [14].
 
 ## Showing a product interface in 9:16
 
-Establish the complete application screen before any detail, in vertical films as in every other format. The overview gives the viewer a map; the later close-up makes its subject readable. A permanent crop loses location, while a permanent whole-screen view can make labels too small [22][36]. Use the [directed-scene recipes](directed-scenes.md#show-the-whole-interface-before-a-detail) to connect those two views.
+When the location of a detail matters, establish the relevant application viewport or a recognizable landmark before focusing on it. The overview gives the viewer a map. The close-up makes the subject readable [22][36]. Use the [directed-scene recipes](directed-scenes.md#show-the-whole-interface-before-a-detail) to connect those two views.
 
-- Record the complete relevant application viewport first, then reframe on its subject [22]. A narrow panel capture needs a whole-screen establishing view so its location is known.
+- When a narrow panel needs orientation, record the relevant viewport and reframe on the panel [22].
 - Zoom harder than in landscape — 1.25× to 5× on clicks and small details; two or three push-ins on
   the moments the narration names [22][36].
 - One panel at a time; keep the subject near the centre — far corners are cut first [22][36].
 - A push-in enlarges everything round its subject too: a page that fits the feed's safe zone at its
   own size spills out of it under a 1.5× push. Lay out a page you write so the pushed subject and its
-  neighbours stay inside the zone at the push's scale; the build names text past the zone
-  (`safe-zone`, `help vertical`).
+  neighbours stay inside the zone at the push's scale. The `safe-zone` warning reports
+  visible text outside the zone in supported browser probes at camera holds and near the end.
+  Check authored geometry for recorded clips and for pages converted with the portrait crop.
 - A large cursor and a visible click [22]; text overlays for context lost to the crop [14][22].
 - Split screen for wrong/right, picture-in-picture for the presenter [22][29].
 - Record at a resolution where labels stay sharp: zoom cannot rescue a blurred source; 720p+ gave
@@ -221,8 +225,8 @@ arithmetic from the typography above. So:
 
 1. When the interface is yours to render, lay it out for the phone instead of zooming it: a phone-
    width viewport (360–390 CSS px, text ≥ 16 px) reflows the app by itself.
-2. In every case open with the whole window as a map, then go into detail: overview first, detail on demand [54]. Keep that location understandable during the move and after navigation to another screen.
-3. Crop to the region being discussed after the overview and move between regions (Tella, Screen Studio, Camtasia practice) [49][61][62]. The whole-screen shot gives orientation; the close-up holds still while text is read.
+2. If the audience needs to locate the detail, show the relevant window or a recognizable landmark before focusing [54]. Keep the location understandable during the move, and reestablish it after navigation when it matters again.
+3. Crop to the region under discussion and move between regions when that helps the explanation (Tella, Screen Studio, Camtasia practice) [49][61][62]. Hold the close-up still while the audience reads.
 4. A magnifier for one small detail while the context stays [62]; stacked strips of one wide UI when
    two parts must be seen together.
 5. A device frame costs width — every pixel of bezel is lost text size; leave it off desktop UIs.
@@ -256,7 +260,7 @@ give a `page` scene both `page: pages/diagram.html` and
 `pageVertical: pages/diagram.vertical.html`; add `.en` variants for translated pages.
 The portrait page replaces the landscape page in a vertical build instead of being cropped.
 Lay it out in frame pixels so the text the viewer must read reaches at least 48 px, then
-inspect `frames --format vertical` and the final film: the report's size alone does not
+use the source, sampled legibility and delivery measurements. The report's size alone does not
 prove that subtitles leave the page visible. A live take of your own product recorded at
 a phone-width viewport reflows instead of being zoomed (`help capture`). For automatic landscape-to-portrait conversion, pages and capture takes first fit their complete source viewport into the frame, then smoothly enter the existing focus path; opening actions keep their recorded times. Captions remain at output size. An unmarked supplied clip keeps its previous crop behavior, so establish a UI clip explicitly with `contain` or `device`. See [automatic vertical overview](directed-scenes.md#automatic-vertical-overview) and the [buildable example](../example/interface-overview/README.md).
 
@@ -265,9 +269,10 @@ a landscape take used in a portrait film, `autoZoom: {"follow":"cursor"}`
 uses its recorded actions and pointer path to scale a specific subject and
 hold that subject until the pointer reaches it; the crop then follows the
 pointer when it leaves the central region. A whole-viewport
-action without a specific nearby click adds no automatic focus. Name a flat
-important control as a target when using `captions: auto`, and inspect the
-encoded phone frame to check that the caption remains clear of it.
+action without a specific nearby click adds no automatic focus. For `captions: auto`,
+name a measurable target on a rendered page or define a camera area for the subject in a recording.
+Compare the chosen band in the report's `captionPlaces` with the subject in the intended crop.
+Text safe-zone warnings cover the supported browser probes described above.
 
 A diagram built piece by piece, one part per beat of narration, read at a phone pace:
 

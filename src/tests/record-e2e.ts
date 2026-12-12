@@ -322,14 +322,21 @@ right: Стало :: свой голос
     // списка, и утверждение о ней держалось бы на неверной причине.
     facts["кнопка перехода заперта"] =
       (await page.getByRole("button", { name: /предыдущая/ }).isDisabled()) ? "да" : "НЕТ";
-    // Нажатие силой — не обход помехи, а само проверяемое действие:
-    // человеку кнопка видна, и вопрос ровно в том, что будет, если
-    // по ней ударить во время записи.
+    // Playwright ждёт, когда кнопка станет доступна. Здесь нужен настоящий
+    // щелчок мыши по видимой кнопке, пока она ещё заблокирована.
     await shot(page, "07-идёт-запись");
-    await other.click({ force: true });
+    const point = await other.evaluate(button => {
+      button.scrollIntoView({ block: "center" });
+      const rect = button.getBoundingClientRect();
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+      if (!button.contains(document.elementFromPoint(x, y))) throw new Error("Метка другой сцены перекрыта");
+      return { x, y };
+    });
+    await page.mouse.click(point.x, point.y);
     facts["сцена во время записи после нажатий"] = await showing();
+    const saved = page.waitForResponse(r => r.request().method() === "PUT" && r.url().includes("/api/recording/"));
     await page.getByRole("button", { name: "Стоп" }).click();
-    await page.locator("li.beat p.pace", { hasText: "записано:" }).first().waitFor({ timeout: 30_000 });
+    if (!(await saved).ok()) throw new Error("Запись после проверки блокировки не сохранилась");
 
     // Отказ СЕРВЕРА виден человеку с его же словами. Это вторая ветвь,
     // где на странице появляется сообщение, и её неверное состояние

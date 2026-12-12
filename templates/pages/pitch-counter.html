@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="bakery">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Вечер в пекарне</title>
+  <link rel="stylesheet" href="starter.css">
+</head>
+<body>
+<main data-at="b2">
+  <div class="bread" role="img" aria-label="На полке шесть буханок">
+    <i class="sold"></i><i class="sold"></i><i></i><i></i><i></i><i></i>
+  </div>
+  <section>
+    <small>Пример расчёта · 19:00</small>
+    <h1 data-cinematic-target="problem">К семи вечера<br>6 буханок</h1>
+    <div class="answer">
+      <p class="price" data-cinematic-target="current">2 × 120 ₽ = 240 ₽</p>
+      <p>Осталось 4 буханки</p>
+    </div>
+  </section>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

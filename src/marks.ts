@@ -68,7 +68,7 @@ export function trimMarks(m: TakeMarks | undefined, trim: Trim | undefined): Tak
   const keptPath = path ? [boundary(trim.from), ...path.filter((p) => inside(p.t)), boundary(end)]
     .filter((p): p is NonNullable<TakeMarks["path"]>[number] => Boolean(p))
     .map((p) => ({ ...p, t: at(p.t) })) : undefined;
-  return { ...m, marks: Object.fromEntries(Object.entries(m.marks).filter(([, t]) => inside(t)).map(([k, t]) => [k, at(t)])),
+  return { ...m, marks: Object.fromEntries(Object.entries(m.marks).filter(([, t]) => inside(t)).map(([k, t]) => [k, Math.max(0, t - trim.from)])),
     clicks: m.clicks.filter((c) => inside(c.t)).map((c) => ({ ...c, t: at(c.t) })),
     ...(keptPath ? { path: keptPath } : {}),
     ...(m.actions ? { actions: m.actions.filter((a) => inside(a.t)).map((a) => ({ ...a, t: at(a.t), end: at(Math.min(a.end, end)) })) } : {}),
@@ -87,28 +87,34 @@ const WHOLE_MARK = new RegExp(`^\\s*${MARK_REFERENCE}\\s*$`);
 
 export const isMarkReference = (value: string): boolean => WHOLE_MARK.test(value);
 
+function resolveMarkParts(token: string, shift: string | undefined, marks: TakeMarks | undefined, where: string) {
+  // Keep the exact name when it exists. Otherwise @steps-end-1 may mean @steps-end minus one second.
+  const tail = /^(.+)-([\d.]+)$/.exec(token);
+  let name = token;
+  if (marks?.marks[token] === undefined && tail && marks?.marks[tail[1]!] !== undefined && shift === undefined) {
+    name = tail[1]!;
+    shift = `-${tail[2]}`;
+  }
+  const second = marks?.marks[name];
+  if (second === undefined) {
+    const known = marks ? Object.keys(marks.marks).join(", ") || msg("source.none") : msg("marks.noFile");
+    throw new Error(msg("marks.unknown", { where, name, known }));
+  }
+  const offset = shift ? Number(shift.replace(/\s+/g, "")) : 0;
+  return { name, second: second + offset };
+}
+
+export function resolveMark(value: string, marks: TakeMarks | undefined, where: string) {
+  const match = WHOLE_MARK.exec(value);
+  return match ? resolveMarkParts(match[1]!, match[2], marks, where) : undefined;
+}
+
 export function resolveMarks(value: string, marks: TakeMarks | undefined, where: string): string {
   if (!value.includes("@")) return value;
-  const find = (token: string, shift?: string): number => {
-    // Имя отметки может содержать дефис (`steps-end`), и тогда `@steps-end-1` читается жадно
-    // как имя «steps-end-1». Незнакомое имя с числовым хвостом после дефиса — это знакомая
-    // отметка минус секунды: `@done-3` — три секунды до `done`.
-    let name = token;
-    const tail = /^(.+)-([\d.]+)$/.exec(token);
-    if (marks?.marks[token] === undefined && tail && marks?.marks[tail[1]!] !== undefined && shift === undefined) {
-      name = tail[1]!;
-      shift = `-${tail[2]}`;
-    }
-    const t = marks?.marks[name];
-    if (t === undefined) {
-      const known = marks ? Object.keys(marks.marks).join(", ") || msg("source.none") : msg("marks.noFile");
-      throw new Error(msg("marks.unknown", { where, name, known }));
-    }
-    return Math.round((t + (shift ? Number(shift.replace(/\s+/g, "")) : 0)) * 1000) / 1000;
-  };
-  const whole = WHOLE_MARK.exec(value);
-  if (whole) return String(find(whole[1]!, whole[2]));
-  return value.replace(new RegExp(`"${MARK_REFERENCE}"`, "g"), (_, name: string, shift?: string) => String(find(name, shift)));
+  const whole = resolveMark(value, marks, where);
+  if (whole) return String(whole.second);
+  return value.replace(new RegExp(`"${MARK_REFERENCE}"`, "g"),
+    (_, name: string, shift?: string) => String(resolveMarkParts(name, shift, marks, where).second));
 }
 
 /** Как наезжать на клики: увеличение, удержание и размер области. */

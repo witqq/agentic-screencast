@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="stamp-print">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Оттиск</title>
+  <link rel="stylesheet" href="motion.css">
+</head>
+<body>
+<main data-at="b2">
+  <small>Мастерская печати</small>
+  <div class="print"><div class="trees"><i></i><i></i><i></i></div><div class="word" data-cinematic-target="result">ЛЕС</div></div>
+  <h1 class="answer">А на штампе?</h1>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

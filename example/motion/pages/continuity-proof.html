@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="train">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Когда выходить</title>
+  <link rel="stylesheet" href="motion.css">
+</head>
+<body>
+<main data-at="b2">
+  <div class="ticket" data-cinematic-target="result">
+    <div><small>Поезд · 17:20</small><b>На платформе к</b></div>
+    <time>17:15</time>
+  </div>
+  <div class="answer">
+    <div class="route" data-cinematic-target="steps">
+      <p><strong>17:00</strong>Выход</p>
+      <p><strong>17:15</strong>Платформа</p>
+      <p><strong>17:20</strong>Поезд</p>
+    </div>
+  </div>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>
