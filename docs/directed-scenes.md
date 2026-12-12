@@ -118,7 +118,7 @@ A spotlight camera holds its fitted scale after arrival. A requested `pan` conti
 
 A named composition uses the same caption-free viewport for its overview, automatically fitted close-ups and return. The camera moves continuously from the fitted overview; a complete subject stays clear of top or bottom captions through the move and hold. Middle captions remain an overlay. `scale: 1` emphasizes the target while retaining that overview. Other explicit scales remain authored multipliers and can crop the subject. Ordinary page cameras retain their page framing. For code, select the actual `pre code` after establishing the source and owner; give separate fences separate reading moments, for example `pre:nth-of-type(2) code` within the named object.
 
-Use Agentic Report 0.23.1 for the complete set of examples. Compositions such as decision and lifecycle also work with 0.22.0. Its inspector exposes composition cues to `script --visual`, and its schema supports `decision` and `lifecycle`. Install the compiler in the film project with `npm install --save-dev agentic-report@0.23.1`. Ordinary Report pages remain compatible with 0.20.0. From a Screencast source checkout, run `node <checkout>/dist/agentic-screencast.js`.
+Use Agentic Report 0.24.0 for the complete set of examples. Compositions such as decision and lifecycle also work with 0.22.0. Its inspector exposes composition cues to `script --visual`, and its schema supports `decision` and `lifecycle`. Install the compiler in the film project with `npm install --save-dev agentic-report@0.24.0`. Ordinary Report pages remain compatible with 0.20.0. From a Screencast source checkout, run `node <checkout>/dist/agentic-screencast.js`.
 
 ## Show the operation in the real code
 
