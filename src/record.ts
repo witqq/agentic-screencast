@@ -19,6 +19,7 @@ import { extname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { renderScene } from "./render.js";
+import { validSceneId } from "./scene-id.js";
 import { generate } from "./generate.js";
 import { materialFileOf, parseSource, sceneTheme, specOf, type RawScene, type Source } from "./source.js";
 import { speechFor } from "./speech.js";
@@ -217,10 +218,18 @@ export async function serve(opts: ServerOpts): Promise<Server> {
         return json(res, 200, { scenes: cardsOf(src, opts.voice), skipped, store, lang: src.lang ?? "en" });
       }
 
-      const pic = path.match(/^\/api\/picture\/([\w.-]+)$/);
-      if (pic) {
-        const buf = await pictureOf(pic[1]!);
-        if (!buf) return json(res, 404, { error: msg("record.noScene", { id: pic[1]! }) });
+      const request = /^\/api\/(picture|preview)\/([^/]+)$/u.exec(path);
+      let id = "";
+      if (request) {
+        try { id = decodeURIComponent(request[2]!); }
+        catch { return json(res, 400, { error: "Invalid scene address" }); }
+        if (!validSceneId(id) || !src.scenes.some(scene => scene.id === id)) {
+          return json(res, 404, { error: msg("record.noScene", { id }) });
+        }
+      }
+      if (request?.[1] === "picture") {
+        const buf = await pictureOf(id);
+        if (!buf) return json(res, 404, { error: msg("record.noScene", { id }) });
         res.writeHead(200, { "content-type": "image/png" });
         return res.end(buf);
       }
@@ -228,9 +237,7 @@ export async function serve(opts: ServerOpts): Promise<Server> {
       // Предпросмотр: собрать ОДНУ сцену и отдать готовый файл. Платного
       // синтеза здесь не бывает — озвучка берётся из записей человека,
       // а сцены без записи собирать нечем, и сборка честно откажет.
-      const prev = path.match(/^\/api\/preview\/([\w.-]+)$/);
-      if (prev) {
-        const id = prev[1]!;
+      if (request?.[1] === "preview") {
         const file = join(pics, `preview-${id}.mp4`);
         const built = spawnSync(process.execPath,
           [resolve(fileURLToPath(new URL(".", import.meta.url)), "build.js"),

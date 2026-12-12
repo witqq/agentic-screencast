@@ -203,3 +203,20 @@ test("a film whose sound track is digital silence leaves without a track and wit
   assert.equal((JSON.parse(readFileSync(r.manifest, "utf8")) as { audio: boolean }).audio, false);
   assert.match(readFileSync(r.html, "utf8"), /muted loop/u);
 });
+
+test("captions are portable, distinct from chapters and preserve literal code", () => {
+  const film = clip();
+  const dir = dirname(film);
+  const captions = join(dir,"words.srt");
+  writeFileSync(captions,"1\r\n00:00:00,300 --> 00:00:02,800\r\ncount < 20 && ready\r\n");
+  writeFileSync(join(dir,"film.chapters.vtt"),"WEBVTT\n\n00:00:00.000 --> 00:00:03.000\nPrice\n");
+  const report = encodeForWeb(film,{captions,formats:["h264"],lang:"en"});
+  const manifest = JSON.parse(readFileSync(report.manifest,"utf8"));
+  assert.equal(manifest.captions,"film.captions.vtt");
+  assert.notEqual(manifest.captions,manifest.chapters);
+  assert.match(readFileSync(report.captions!,"utf8"),/WEBVTT\n\n00:00:00\.300 --> 00:00:02\.800\ncount &lt; 20 &amp;&amp; ready/);
+  writeFileSync(captions,"WEBVTT\n\n00:03.500 --> 00:01.400\nWrong order");
+  assert.throws(()=>encodeForWeb(film,{captions}),/positive interval/);
+  writeFileSync(captions,"not timed");
+  assert.throws(()=>encodeForWeb(film,{captions}),/WebVTT or SRT/);
+});

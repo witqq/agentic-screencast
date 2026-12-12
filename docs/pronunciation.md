@@ -75,8 +75,8 @@ in the environment. Reuse the same cache; never delete paid audio for a pronunci
 check. `build --keys-only` still synthesizes missing audio, so use explicit `stub` for
 free implementation checks.
 
-`frames`, lint and the recording length guide use estimated timing, not measured audio;
-a preview's character count does not promise a duration. Karaoke distributes a beat's
+Lint, the recording length guide and `frames` without `--timing-from` use estimated
+speech timing. A preview's character count does not promise a duration. Karaoke distributes a beat's
 measured duration across the written words by length, without word-level recognition.
 When the spoken expansion has different words or counts, prefer `subtitle` to a karaoke
 highlight claiming exact alignment. Screen annotations should explain the operation

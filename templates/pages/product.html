@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="clay">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Бронь двух кругов</title>
+  <link rel="stylesheet" href="starter.css">
+</head>
+<body>
+<main data-at="b2">
+  <div class="wheels" data-cinematic-target="task">
+    <i>1</i><i>4</i><i>2</i><i>5</i><i>3</i><i>6</i>
+  </div>
+  <section>
+    <small>Суббота · 14:00</small>
+    <h1>Два круга<br>у окна</h1>
+    <p>Выбраны места 5 и 6</p>
+    <p class="answer" data-cinematic-target="result"><strong>Бронь подтверждена</strong></p>
+  </section>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

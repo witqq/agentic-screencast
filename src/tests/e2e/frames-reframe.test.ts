@@ -44,6 +44,80 @@ test("portrait frames and build retain the same landscape layout, overview and f
  }
 });
 
+test("a stopped portrait clip has the same camera window and prepared frame in preview and export", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-preview-frozen-"));
+  try {
+    execFileSync(ffmpeg, ["-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x17212b:s=640x360:r=10:d=3",
+      "-vf", "drawbox=x=520:y=100:w=100:h=120:color=blue:t=fill:enable='between(t,0.4,1.0)',"
+        + "drawbox=x=520:y=100:w=100:h=120:color=lime:t=fill:enable='gte(t,1.1)'",
+      "-pix_fmt", "yuv420p", join(dir, "clip.mp4")]);
+    writeFileSync(join(dir, "story.md"), `# A stopped clip
+voice: {"engine":"stub","name":"silent"}
+frame: {"width":640,"height":360,"fps":6}
+audio: false
+
+## still · video
+file: clip.mp4
+freezeAt: 0.6
+duration: 1.8
+fade: none
+overlay: {"camera":[{"at":0.2,"move":0.55,"hold":1,"area":[0.77,0.22,0.21,0.53],"dim":0,"ring":false}]}
+
+## framed · video
+file: clip.mp4
+from: 0.3
+to: 2.5
+speed: [{"at":0.4,"hold":1}]
+freezeAt: 1.2
+device: browser example.test
+duration: 1
+fade: none
+
+## spotlit · video
+file: clip.mp4
+from: 0.3
+to: 2.5
+freezeAt: 1.2
+device: browser example.test
+duration: 1.5
+fade: none
+spotlight: {"area":[0.77,0.22,0.21,0.53],"at":"0.05s","until":"1.4s","move":0.35,"slow":"stop","ring":false,"dim":0}
+`);
+    const run = (...args: string[]) => {
+      const result = spawnSync(process.execPath, [entry, ...args], { cwd: dir, encoding: "utf8",
+        env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, "cache") } });
+      assert.equal(result.status, 0, result.stderr.slice(-1400));
+      return JSON.parse(result.stdout);
+    };
+    const film = join(dir, "film.mp4");
+    const report = run("build", "story.md", "--format", "vertical", "--out", film) as {
+      scenes: Array<{ id: string; start: number }>;
+    };
+    const previewAt = (id: string, at: number) => {
+      const file = join(dir, `${id}-${at}.png`);
+      const { frames: [frame] } = run("frames", "story.md", "--format", "vertical", "--scene", id, "--at", `${at}s`, "--out", file) as {
+        frames: Array<{ source: number; sourceTimebase?: string; timing: string }>;
+      };
+      assert.equal(frame!.timing, "silent");
+      const preview = bounds(file);
+      const final = bounds(film, report.scenes.find(scene => scene.id === id)!.start + at);
+      for (const [index, edge] of preview.entries()) {
+        assert.ok(Math.abs(edge - final[index]!) <= 3, `${id} at ${at}s: preview ${preview} versus export ${final}`);
+      }
+      return { bounds: preview, frame: frame! };
+    };
+    const overview = previewAt("still", 0).bounds;
+    const focused = previewAt("still", 1.333).bounds;
+    assert.ok(overview[0]! - focused[0]! >= 10, "the camera brings the rightmost blue subject into the portrait window");
+    const { frame } = previewAt("framed", 0.5);
+    assert.equal(frame.source, 1.2);
+    assert.equal(frame.sourceTimebase, "retimed-clip");
+    const spotlit = previewAt("spotlit", 1).frame;
+    assert.equal(spotlit.source, 1.2);
+    assert.equal(spotlit.sourceTimebase, "retimed-clip");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("sheet every samples exclude the undecodable duration boundary",()=>{
  const dir=mkdtempSync(join(tmpdir(),"sc-sheet-boundary-"));
  execFileSync(ffmpeg,["-nostdin","-y","-loglevel","error","-f","lavfi","-i","color=c=blue:s=160x90:r=10:d=2","-pix_fmt","yuv420p",join(dir,"clip.mp4")]);

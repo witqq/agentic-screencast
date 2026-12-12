@@ -10,7 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { recordTake, type TakeMarks } from "../../capture.js";
-import { autoZoomCues, resolveMarks } from "../../marks.js";
+import { autoZoomCues, resolveMark, resolveMarks } from "../../marks.js";
 import { lint } from "../../lint.js";
 
 const require = createRequire(import.meta.url);
@@ -76,6 +76,10 @@ test("marks resolve in scenario fields and clicks become camera moves", () => {
   const named = { trimmed: 0, marks: { done: 5, "steps-end": 8 }, clicks: [] };
   assert.equal(resolveMarks("@done-3", named, "x"), "2");
   assert.equal(resolveMarks("@steps-end-1", named, "x"), "7");
+  assert.deepEqual(resolveMark("@steps-end-1", named, "x"), { name: "steps-end", second: 7 });
+  const exact = { ...named, marks: { ...named.marks, "steps-end-1": 9 } };
+  assert.equal(resolveMarks("@steps-end-1", exact, "x"), "9");
+  assert.deepEqual(resolveMark("@steps-end-1", exact, "x"), { name: "steps-end-1", second: 9 });
   assert.equal(resolveMarks("@steps-end", named, "x"), "8");
   assert.equal(resolveMarks('{"at":"@done-3"}', named, "x"), '{"at":2}');
   assert.throws(() => resolveMarks("@gone-3", named, "x"), /unknown mark @gone-3/);

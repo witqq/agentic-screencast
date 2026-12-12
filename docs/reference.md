@@ -28,11 +28,9 @@ It is enough to name the product or feature: the agent finds the available sourc
 decides on the story and asks only about missing access or a significant choice.
 You can start with the [skill](../skills/agentic-screencast/SKILL.md),
 the [ready example](../example/agent-video.md) and the [agent entry point](../AGENTS.md).
-Build a draft with the `stub` engine first:
-it produces silence and does not call a paid service.
+Use the local `stub` when a draft needs timing without real speech.
 
-Work through the skill: it carries the path from a request to a checked film, the brief the
-agent collects and the knowledge base it reads. Claude Code and Codex install skills themselves,
+The skill selects the [production route](workflows.md) and points to the knowledge needed for that decision. Claude Code and Codex install skills themselves,
 so simply ask the agent, for example: *"Install the Agentic Screencast skill from
 skills/agentic-screencast in this repository and make a one-minute film about our export with it."*
 
@@ -48,16 +46,20 @@ agentic-screencast atlas --out ./tool-atlas
 agentic-screencast atlas --json
 agentic-screencast help directing
 agentic-screencast help combinations
+agentic-screencast craft opening
+agentic-screencast craft --find "continuity"
 ```
+
+Ask what the viewer needs to understand, why it matters and what change they can see. Use `craft hook`, `craft coherence` and `craft narration` to shape the opening, connect causes to consequences and test the ending. A [silent exchange of lights](../example/storytelling/story.md) tells a story with one page and no narration. For a technical walkthrough, see [code execution](../example/directed-code-execution/README.md) and [technical views](../example/technical-views/README.md).
 
 Open `tool-atlas/index.html` to play native slide and overlay previews. Add `--transitions` to render transition films through the normal builder; the default gallery is fast and silent. Examples demonstrate possibilities, not a universal film recipe.
 
 
 ## Directed compositions and interface orientation
 
-The [directed-scenes guide](directed-scenes.md), also printed by `agentic-screencast help composition`, provides Report layouts (`diagram-code`, `pipeline`, `decision`, `lifecycle`, `before-after`, `overview-detail`, `ownership`) and ten actions (`reveal`, `focus`, `connect`, `trace`, `transfer`, `copy`, `replace`, `compare`, `camera`, `annotate`), with stable groups and dynamic slots. A camera hold keeps the fitted scale; an explicit pan travels across a wide target. A `report` scene binds their speech anchors to measured narration. These compositions require Agentic Report 0.22.0 or newer; the guide gives the installation command. Select a stage with `target: [data-composition-id="first-edit"]`; the shot fits that complete stage and leaves surrounding page prose outside it; use `zoom: 1` and `spotFrom: 999s` when the composition owns the camera. [Three worked films](../example/directed-compositions/README.md) combine the actions with existing perspective, dolly, 3D entrances and transitions.
+The [directed-scenes guide](directed-scenes.md), also printed by `agentic-screencast help composition`, explains how to choose Report layouts, including `layers` for ownership boundaries and `swimlane` for handoffs. It covers ten actions (`reveal`, `focus`, `connect`, `trace`, `transfer`, `copy`, `replace`, `compare`, `camera`, `annotate`), with stable groups and dynamic slots. A camera hold keeps the fitted scale; an explicit pan travels across a wide target. A `report` scene binds their speech anchors to measured narration. These compositions require Agentic Report 0.22.0 or newer; the guide gives the installation command. Select a stage with `target: [data-composition-id="first-edit"]`; the shot fits that complete stage and leaves surrounding page prose outside it; use `zoom: 1` and `spotFrom: none` when the composition owns the camera. [Three worked films](../example/directed-compositions/README.md) combine the actions with existing perspective, dolly, 3D entrances and transitions.
 
-Show every system interface whole before focusing on a part, in landscape, portrait, square, still images and presentations alike. Automatic portrait conversion of a landscape page, or a capture video identified by `autoZoom` or capture marks, contains the whole source frame first and then moves smoothly to its detail. It does not postpone narration or source actions. With no focus, the overview remains. Native portrait layouts need an authored orientation shot; ordinary unmarked video keeps its existing framing. The [interface example](../example/interface-overview/README.md) shows the complete sequence.
+When understanding a detail depends on its location, establish the viewport or a recognizable landmark before focusing on it. Automatic portrait conversion of a landscape page, or a capture video identified by `autoZoom` or capture marks, contains the whole source frame first and then moves smoothly to its detail. It does not postpone narration or source actions. With no focus, the overview remains. Native portrait layouts can establish their own overview. Ordinary unmarked video keeps its existing framing. The [interface example](../example/interface-overview/README.md) shows the complete sequence.
 
 ## Recording real actions
 
@@ -136,7 +138,7 @@ is possible only on a deliberate playwright update.
 ## Installation
 
 A user of the tool needs only the global installation from npm (`npm install
---global agentic-screencast`, then `npx playwright install chromium`) —
+--global agentic-screencast`, then `npx playwright@1.63.0 install chromium`) —
 as described in [README.md](../README.md). This section is for working from
 source: developing the tool or running a checkout without installation.
 
@@ -186,8 +188,13 @@ writes nothing into the tool's directory.
 npx agentic-screencast build --source story.md --out pitch.mp4
 ```
 
-One command: it generates the slides from the scenario, synthesises the lines, renders
-the scenes and joins the video. A repeated run takes unchanged scenes from the cache.
+Build generates the slides from the scenario, prepares narration, renders the scenes and joins the video. A repeated run takes unchanged scenes from the cache. With no configured voice it uses the local stub. An explicit `--narration spoken` requires a real engine and enabled audio. `--narration silent` requires the stub and produces an export with zero audio streams. Use a stub override with `--voice-json` when the scenario names a real voice. In spoken mode the tool checks the prepared text after applying pronunciation rules.
+
+Run `agentic-screencast plan --source story.md` with the intended build options first when you need to resolve the actual choice. The command reports selected scenes, frame dimensions, output, audio mode, effective voice and caption settings without writing generated sources or calling an engine. It checks any pronunciation file needed by the selected beats. Explicit spoken variants skip the dictionary. It stops for an external scene provider without executing it. `script --speech --json` and `script --visual` cover prepared speech and visual cues separately.
+
+Use `captions: {"style":"none"}` to leave both the scene-caption bar and timed subtitles out of the picture. Add `"srt":true` to export the timed subtitle file independently. The report lists its path and SHA-256. For timed subtitles on pages and slides, use `"style":"subtitle"` or `"style":"karaoke"` with `"everywhere":true`.
+
+SpeechKit requires a voice name. Its plan includes the synthesis language and speed sent to the provider and the configured pitch shift, if used. The system `say` engine reports its effective name. For `recorded`, preparation checks the presence of the files located by the selected prepared beats. The build decodes the files.
 
 The `--out` path is resolved from the current directory; without it the file goes
 into the data directory (`$AGENTIC_SCREENCAST_HOME/pitch.mp4`). Build progress goes to the
@@ -203,8 +210,7 @@ the error stream. Every entry of `warnings` — and every `lint` finding — has
 form `{rule, id, message, hint, advisory?}`: `id` names the check, `rule` the knowledge-base
 rule behind it (`FC-58` is rule 58 of `docs/film-craft.md`, `VA-5` step 5 of the licence
 section of `docs/visual-assets.md`), `hint` what to change. An empty issues list means these encoded properties match
-within one video frame and AAC packet padding, not that the film has been
-watched or its captions judged. A film with no parts has no chapter file;
+within one video frame and AAC packet padding. Caption meaning and subject choice are reviewed from the authored materials and measured beat observations. A film with no parts has no chapter file;
 rebuilding one without parts removes an older file at that output path.
 
 **While you are tuning a scene, build it alone:**
@@ -225,20 +231,85 @@ npx agentic-screencast frames --source story.md --except e1 --out sheet.png
 
 `--scene` generates only the selected scene; `--except` makes a sheet of the
 others, even if the omitted scene's material does not exist yet. The flags
-cannot be combined. Beat timing is estimated here. A video preview includes
-its subtitles and overlay when the scene has speech or an `overlay`. The sheet
+cannot be combined. Beat timing is estimated here. A video preview applies the configured subtitles and `overlay`. The sheet
 reports a large flat empty band on a drawn scene; an intentionally sparse
 trailer card is exempt.
 
-Fractional trim marks and preview seconds retain decoded video in portrait
-previews too; inspect the material and its focus, not only the subtitle layer.
+### Check timing and publish captions
+
+```sh
+agentic-screencast script --source story.md --visual --scene e1
+agentic-screencast script --source story.md --visual --audience
+agentic-screencast script --source story.md --visual --scene e1 --timing-from pitch.mp4
+agentic-screencast frames --source story.md --scene e1 --at @break-even --timing-from pitch.mp4 --out total.png
+agentic-screencast web pitch.mp4 --out web
+```
+
+`script --visual` gives scene-local seconds, text, prepared speech, targets and actions. Add `--scene` to isolate a scene. `--audience` separates speech, caption samples, external subtitles and authored text. Without a film, times and channels are estimates. Use `--voice-json` for an estimate with another voice. For measured timing use `--timing-from` instead. Both `script --visual` and `frames` verify the full report beside the MP4, its inputs and the export. Measured spans include film start times. Text samples cannot establish the readability of an entire shot.
+
+`frames --at` accepts a fraction (`0.8` or `80%`), seconds (`2.4s`), a beat (`b2+0.3`) or a unique `@name` for a moment or take mark. Source previews account for fractional trims, `speed` and `spotlight.slow`, including in portrait. Use `--timing-from` for the actual decoded frame with transitions and film-wide layers.
+
+`web` converts the verified SRT from the build report to a separate `.captions.vtt` track. Use `--captions edited.srt` or `--captions edited.vtt` for your own text. Chapters travel separately as `.chapters.vtt`. `--mute` omits audio from the web renditions. For a silent build use `--narration silent --voice-json '{"engine":"stub"}'`. A regular build with `audio: false` can still call the configured voice for timing and incur charges.
 
 ## How the input is organised
 
-There is one input — the **scenario file**. Slides and build scenes are generated from it,
-next to it, and are edited only through it. This is so because otherwise the description
-of one scene lives in two places, and an edit to a line stops reaching
-the frame.
+Use `new pitch` for a Markdown starter. Add `--checklist` if you want a checklist. The CLI looks for `story.md` first and falls back to `film.cinematic.json` if present. Name the source explicitly when working with variants. Edit the scenario and its assets. Regenerate derived files.
+
+### Cinematic HTML and video
+
+For a working example, run the following in a fresh directory. It tells a bakery's story with local pages and a timing stub. The film asks how much bread has to sell at half price to match the evening's usual revenue. See [Cinematic scenes](cinematic.md) or `agentic-screencast help cinematic` for the whole field guide.
+
+```sh
+agentic-screencast new pitch --cinematic
+agentic-screencast schema cinematic
+agentic-screencast scenes --source film.cinematic.json
+agentic-screencast plan --source film.cinematic.json --only value
+agentic-screencast script --source film.cinematic.json --visual --scene value
+agentic-screencast frames --source film.cinematic.json --scene value --at result --out price.png
+agentic-screencast animatic --source film.cinematic.json --scene value
+```
+
+The suffix `.cinematic.json` selects this input, including with `new pitch --out bakery.cinematic.json`. The starter text and pages are in Russian. `--lang` sets the language tag. Localize both the JSON and HTML for another audience. Choose `--format vertical` or `--format square` to create that layout.
+
+Save this example as `price.cinematic.json` beside the generated film. It uses the same page. Inspect the second beat with `agentic-screencast frames --source price.cinematic.json --scene value --at @break-even --out total.png`.
+
+```json
+{
+  "lang": "ru",
+  "sound": false,
+  "scenes": [{
+    "id": "value",
+    "kind": "transformation",
+    "material": {"source": "pages/pitch-discount.html"},
+    "beats": [
+      {"text": "После семи снижаем цену вдвое.", "target": "product", "motion": "still"},
+      {"text": "Четыре буханки по 60 рублей дадут те же 240.",
+       "moment": "break-even", "target": "benefit", "motion": "highlight"}
+    ]
+  }]
+}
+```
+
+- `scenes` is the only required film field. Each scene takes a unique `id`, a `kind` (`reveal`, `transformation`, `assembly`, `proof`, `mechanism`, `contrast`), a relative `material.source` and `beats`. Each beat takes `text`, optional spoken variant `speech`, unique scene-local `moment`, `target`, `mark` and `motion`. For a pause, use `"beats": [], "duration": 2`. A duration is a positive minimum of up to 600 seconds. Use `freezeAt` with a video second or `"@saved"` to hold one frame.
+- HTML exposes a subject with `data-cinematic-target="benefit"`. A beat inherits the previous target. Use `still`, `highlight`, `inspect` or HTML-only `kinetic` for an explicit motion. `effects: false` disables automatic staging and defaults the outgoing join to a cut. Explicit motion, page animation and sound have separate controls. An explicit `inspect` takes priority over automatic moves. See [camera timing and shared views](cinematic.md#write-one-scene).
+- For WebM, MP4, MOV or MKV a beat can say `{"text":"Both seats are booked.","mark":"@saved","target":"receipt"}`. The mark names a time in the take and the target names the visible region. The builder reads `booking.webm.marks.json` beside `booking.webm` and maps rectangles to the centred cover crop. Override entries with `material.marks` such as `{"saved":3.2}` and `material.targets` such as `{"receipt":{"area":[0.2,0.3,0.4,0.15]}}` in fitted frame fractions (left, top, width, height). Marks follow recording order. The builder fits the intervening footage to the words and holds the last marked frame. Repeating a mark creates a hold. Without an explicit `mark`, a scene can still use a mark named after its target. An explicit mark anywhere in the scene makes time and subject independent throughout it. Keep beat marks for moving clips without `freezeAt`.
+- A scene `direction` overrides film `direction`, then the genre default. `product-demo` or no genre selects `product-cinema`, `pitch` and `release` select `pitch`, `explainer` selects `technical`, `reel` and `trailer` select `vertical-burst`. Other directions are `kinetic-poster`, `warm-terminal` and `editorial`. Put `seam` on the incoming scene. Choose `cut`, `reveal`, `scale`, `surge`, `dissolve` or `continuity`. The latter morphs a shared HTML target across a join or uses a push.
+- Set `frame` with `width`, `height`, `fps` and optional `scale`. Set `zone` to `platform` or `plain`. Set a film or scene `look` by preset or object. Only a wide film takes `bars`. Captions default to `everywhere: true`, with scene overrides for `style`, `position`, `size`, `look` and `everywhere`. Only film captions take `srt`.
+- Omit `voice` for the local stub or select an authorized engine. Set `lang` and optional `pronounce`. Film or scene `sound: false` turns off generated music and accents. Set `sound.music` to `pulse`, `drive`, `groove`, `room` or `false`, `sound.accent` to `impact`, `hit`, `key`, `page` or `false`. `level` is −50 to −6 dB, `duck` is 6 to 40 dB under speech.
+- `animatic` previews about six seconds around the action and joins, using the adjacent scenes and existing takes. Default selection is the first `climax: true` scene or the one with most beats. It uses a local stub even for a voiced film, retaining enabled music and accents. Add `--narration silent` for zero audio streams. Only `animatic --narration spoken` uses the selected real voice and may incur charges.
+
+Check the full film and its joins at viewing size. `build --only value` keeps the timing allowance for adjacent transitions but only renders one scene. Verification requires a complete export.
+
+```sh
+agentic-screencast build --source film.cinematic.json --narration silent --out bakery.mp4
+agentic-screencast script --source film.cinematic.json --visual --audience --timing-from bakery.mp4
+agentic-screencast frames --source film.cinematic.json --scene value --at b2 --timing-from bakery.mp4 --out total.png
+agentic-screencast handover film.cinematic.json --film bakery.mp4 --narration silent
+```
+
+Editable examples include [type](../example/motion/kinetic-typography.cinematic.json), [mask](../example/motion/masked-reveal.cinematic.json), [mechanism](../example/motion/mechanism-data.cinematic.json), [continuity](../example/motion/transformation-continuity.cinematic.json) and [portrait](../example/motion/vertical-reel.cinematic.json). Keep their sibling `pages/` folder.
+
+### Markdown scenes
 
 A scene is a block: a heading with an identifier and a kind, several
 "key: value" fields, then speech as ordinary paragraphs without quotes. It can
@@ -251,34 +322,35 @@ sets the spoken variant of its beat: the ordinary text stays on screen and in fr
 reader, while synthesis and recording addressing get the variant.
 
 ```markdown
-# Film title
-voice: {"engine":"speechkit","name":"kuznetsov","speed":1.2}
+# Evening bread
+lang: en
+voice: {"engine":"stub","cps":15}
+captions: {"style":"subtitle","everywhere":true,"srt":true}
 
-## s03 · slides.compare
-kicker: what it is
-title: Scene title
-left: What it does :: gives one step at a time | does not let you go further
-right: What it does not do :: does not solve the task
-at: 0.7 2.2
+## e1 · slides.compare
+title: Six loaves left at seven
+left: Full price :: 2 × 4 = 8
+right: Half price :: 4 × 2 = 8
+at: b1 b1 b2
 
-The first beat: it is recorded and voiced separately.
+Two loaves at four coins each bring in eight coins.
 
-The second beat of the same scene.
-~ The second beat of the same scene, written the way it should be pronounced.
+@moment break-even
+At half price we need to sell four to earn the same amount.
 
-## s04 · slides.chapter
-title: Next step
-body: Show the result
+## e2 · slides.chapter
+title: What if we sell five?
+body: Ten coins in the till, one loaf left
 
-Now move to the result.
+Selling a fifth loaf brings in two extra coins. Only one loaf goes unsold.
 ```
 
 **A scene's kind belongs to the material PROVIDER, not to the tool.**
 In the scene heading the provider comes before the dot and its kind after it:
-`## s03 · slides.compare`. A provider with a single kind is written without
+`## e1 · slides.compare`. A provider with a single kind is written without
 a dot: `## s09 · page`.
 
-The tool brings three providers with it:
+The following providers are available. Only `report` needs the optional Agentic Report installation. Use 0.22.0 or newer for directed compositions and their `script --visual` review.
 
 | Kind | What for | Required fields |
 |---|---|---|
@@ -342,7 +414,8 @@ over the whole speech of the scene. Images and code are embedded into the genera
 so replacing a file under the same name rebuilds the scene.
 For a dense `slides.steps`, six to eight items use two columns in landscape and
 a vertical sequence in portrait. Four short `slides.chain` nodes share one
-landscape row and stack in portrait. Check the rendered frame for longer copy.
+landscape row and stack in portrait. For longer copy, check authored bounds and
+legibility observations. Inspect the exported frame at viewing size.
 
 A video insert is fitted to the film's frame: it is scaled preserving
 proportions, padded to the required size and converted to the film's
@@ -371,9 +444,16 @@ switch a toggle, a tab or a menu and reorder a list with its elements gliding to
 places, the pointer's `drag` carries an element, `overlay.thinking` lays "AI is thinking"
 over the answer's place and `overlay.torch` follows the pointer with a circle of light
 (`agentic-screencast help overlay`).
-For a scene with `freezeAt` the build measures the brightness spread in every `area` region
-on the frozen frame and fails if a region is almost empty: the failure names
-the scene and the measured contrast.
+For `freezeAt`, `build` and `frames` select the frame after applying `from`, `to` and any
+retiming from `speed` or `spotlight.slow`. The camera uses the same scene layout in both
+commands. A speech anchor in `spotlight.slow` can move a stop and change which frame the
+preview selects when estimated speech differs from the build. Use `frames --timing-from film.mp4`
+to retrieve the exported frame. In a device frame, `area` uses fractions of the clip. Otherwise it uses fractions
+of the fitted scene. With capture marks, `autoZoom: true` also works with `speed`. The camera follows the retimed recording. Inspect the result near each slowed action or hold.
+When the preview reports `sourceTimebase: "retimed-clip"`, its `source` is the second
+in the prepared clip.
+
+For a take mark, the build report keeps `clip` in the trimmed recording, `local` in the retimed scene and `film` in the finished video, all in seconds. Use `frames --at @saved --timing-from film.mp4` to see the first frame at or after the event. Older reports without `local` have millisecond precision. Rebuild if that distinction matters.
 
 The scene field `stills: @saved :: check the result` requests a control frame
 at a named take mark. A beat (`b2+0.3`), scene share (`80%`) or step
@@ -423,12 +503,9 @@ not silence:** a typo in a name would otherwise quietly throw away the slide's c
 A missing required field is also a parse error, and it names the scene
 kind and the field name.
 
-For a `page` scene the fields `target` and `mustRead` are not needed by parsing, but without them
-the frame criterion has nothing to check — see the section "An interface snapshot as a page".
+For a `page`, `target` frames a region and `mustRead` checks the text promised to the viewer. Use `zoom: 1` and `spotFrom: none` for an unobstructed view. The optional `focusRoot` scopes named beat targets independently of the camera.
 
-The base duration is set by the speech — the sum of its beat lengths plus a tail,
-rounded up to a whole frame. Annotations may extend the scene until
-the end of the last card or click.
+The base duration follows measured beats plus a tail, rounded up to a frame. Annotations can extend the scene to the end of the last card or click.
 
 ### Language and reading rules are film data
 
@@ -485,6 +562,7 @@ theme: calm-paper
 | `theme` | the name of a shipped theme or styling variables: they go to the page root and to the overlay | `neutral` |
 | `scheme` | `light` or `dark`: the scheme of every named theme in the film; its role colours come from the palette file shared with agentic-report | each theme's own |
 | `format` | format preset: `landscape`, `vertical` (1080×1920, 30 frames, with the platforms' safe zone), `square` | — |
+| `zone` | `platform` keeps feed controls clear, `plain` gives balanced side margins outside a feed | `platform` |
 | `look` | film look: grade, vignette, grain, letterbox — by name or as JSON | — |
 
 The list of themes with their fonts, the theme contract variables and the rules of partial
@@ -517,20 +595,12 @@ scenario header, not an edit to the tool. The shipped slides are drawn
 on a grid 1280 wide and stretched to ANY frame: font sizes and spacing
 stay the same numbers, only the magnification changes.
 
-`scale` is a pixel-density multiplier, like on a high-resolution
-screen: the page is drawn at the same size but captured with more
-pixels. It does NOT change the size of the finished file — that is set by `width`
-and `height`; with `scale: 2` a 1920×1080 frame stays 1920×1080, it just
-takes four times longer to draw. You rarely need to change it. A theme is "variable —
-value" pairs; the tool puts them into `:root` without interpreting them itself.
+The `scale` multiplier increases browser capture density. A 1280×720 viewport at 1.5 yields 1920×1080 source pixels. Check the encoded dimensions in `audit.measured.video`. Theme variables are applied to `:root`.
 
 Changing the frame or the quality invalidates the frame cache — by design:
 what was built at the old size does not fit the new one.
 
-Generated output is placed next to the source — the `slides/` directory and the
-`.generated-pitch.json` file. Editing them by hand is pointless: the next run
-overwrites them. Keep them out of version control, otherwise a second copy
-of the scenario comes back by the same route it was removed by.
+Keep generated pages (`slides/`), sound assets (`.agentic-screencast/cinematic-sound/`) and generated plans outside version control. The builder writes a `.generated-pitch-<digest>.json` file beside the source for each distinct plan, so a separate preview can run without changing an active build's selection. Full plans also have aliases such as `.generated-pitch.json` or `.generated-cinematic-pitch.json`.
 
 The `--deck` and `--pitch` flags accept ready data bypassing the scenario —
 they are for other people's sets, not for your own film.
@@ -598,17 +668,36 @@ npx agentic-screencast provider-check 'python3 /path/provider.py'
 
 ## Checks
 
+For authored HTML synchronized to named speech, see [JavaScript on the scene clock](directed-scenes.md#javascript-on-the-scene-clock). The same guide links standalone and editable examples.
+
 ### Code-tour frames and narration
 
 The current build report identifies the scenario and exported bytes. Each beat includes display text, prepared speech, audio key, measured start and duration. For declared focus, the report names the target and expression, sampled film frames and any failed condition. The renderer observes hold geometry on every rendered frame. Uninstrumented beats carry `not-requested`.
 
-Write `@focus owner :: hit?.target` on its own line in the narration paragraph. Use `@hold owner` to require a stationary target. A Report object or slot (for example `owner:value`) already has an address. For a custom page set `data-scene-target="owner"`. One matching object and expression are required. The source receives the active `data-sc-beat-focus` attribute. Rendering uses measured narration starts. The build compares small regions of the actual export with enabled and disabled focus and tracks hold geometry. `build --summary` returns structured failures by beat. `delivery --source story.md --out film.mp4` checks the current build receipt and file digests. `frames --timing-from film.mp4` uses the measured timing for a human preview. An unrequested focus has no visibility guarantee. Agents use data; media playback is for the audience.
+Delivery compares the first beat with the scene's speech lead, then checks the sequence of measured beat ends in that scene. It also checks the relationship between local time and the film's timeline, and whether focus observations fall inside the reported beat.
 
-For a soft image, compare `viewport`, `dpr`, PNG `capture`, then `audit.measured.video.width/height`. For raster images compare the selected file's physical `sourceWidth/sourceHeight` with its displayed bounds and density, accounting for `object-fit` and clipping. A vector or an unmeasured resource has null physical dimensions. For a crisp 1080p code shot at a 1280×720 CSS layout, the technical examples use `frame: {"width":1280,"height":720,"fps":24,"scale":1.5}`. Increase the original raster density or redraw the code from text when the source has too few pixels. The cache rechecks the local resources that Chromium actually loaded, including SVG documents inside an object, before reusing the matching segment and observations.
+In Markdown put one `@focus owner :: hit?.target` or `@hold owner` on its own line in the narration paragraph. The expression after `::` is optional and must match exactly once within the named object. Report gives objects and slots addresses such as `owner:value`. In custom HTML set `data-scene-target="owner"`. The active element receives `data-sc-beat-focus`. By default names resolve within the camera target or document. To choose another scope, set `focusRoot: article` to a selector matching one element.
 
-**The build audits encoded streams and chapters, but does not judge the visual
-frame.** Too much text, a line overflowing the edge and an unreadable
-caption are the business of `check`, and you have to run it yourself.
+```markdown
+@moment total
+@hold price
+@with quantity receipt for 1.5s
+Four loaves at half price bring in the same eight coins.
+```
+
+`@hold` requires a stationary target. A single `@with` after it in the same paragraph requires the other named objects to stay visible for the entire beat. Use distinct names. Optional `for 1.5s` sets a minimum measured beat duration. It does not extend the voice recording.
+
+`check` reports bindings in `focus`. A `resolved` binding matched the inspected state. A `failed` binding names the scope, target or expression to fix. A `deferred` one depends on runtime state. Read `sceneIssues` for camera or composition errors. Definitive errors stop a normal `build --summary` before speech with `phase: "preflight"`. The build compares focus samples against the decoded export and tracks hold geometry. `delivery --source story.md --out pitch.mp4` verifies the report, inputs and exported bytes. Inspect the result with `frames --timing-from pitch.mp4`.
+
+For a voice-over, pass `--narration spoken` to build and handover. The report compares samples from each beat with the encoded mix by time, level and correlation. A stub, inaudible sample or unrelated soundtrack fails the check. Listen for pronunciation and natural pauses. Use `--narration silent` for an export without audio.
+
+Use `slides.code` with `file` and `lines`, or embed the HTML from `agentic-screencast code-fragment --file source.ts --lines 3-10` in a named target. Add `--code-style` to build and handover for measured syntax colouring. Browser observations check visible token colours and contrast at sampled beats independently of focus. Monochrome code, contrast below 4.5:1 or an unmeasurable backing fails. Use an opaque solid backing over gradients or images. Keep the listing and its ancestors free of CSS filters and keep the root and body fully opaque. Run `agentic-screencast check-code-page --file page.html` to scroll standalone code blocks into view and inspect each measurement.
+
+For a soft image, compare `viewport`, `dpr`, PNG `capture`, then `audit.measured.video.width/height`. For raster images compare the selected file's physical `sourceWidth/sourceHeight` with its displayed bounds and density, accounting for `object-fit` and clipping. A vector or an unmeasured resource has null physical dimensions. For a 1920×1080 browser capture at a 1280×720 CSS layout, the technical examples use `frame: {"width":1280,"height":720,"fps":24,"scale":1.5}`. Increase the original raster density or redraw the code from text when the source has too few pixels. The cache rechecks the local resources that Chromium actually loaded, including SVG documents inside an object, before reusing the matching segment and observations.
+
+### Source checks and handover
+
+Use `check` separately for text density, overflow and readability. `order` skips MHTML and video and exits with code 2 if no scene applies. Run the npm commands in a source checkout.
 
 ```bash
 npx agentic-screencast check --source story.md   # frame criterion: text, font sizes, graphics
@@ -618,17 +707,13 @@ npx agentic-screencast script --source story.md  # readable scenario to the outp
 npx agentic-screencast schema                    # description of scene fields, JSON Schema
 npx agentic-screencast scenes --source story.md  # the source's scenes as JSON
 npx agentic-screencast craft spotlight          # film-craft rules for a decision, with FC numbers
-npm test                                     # the product's test suite
+npm test                                      # build, types, lint and unit tests
+npm run e2e                                   # browser and video checks
 ```
 
-`handover story.md --film <film>.mp4` is the gate before handing a film over: it runs `lint`, requires a non-empty MP4 and its full-film report (built after the scenario's last edit, no audit issue, no blocking warning), checks its stills and `checklist.md`, and prints `{verdict, checks, advisories}`, exiting 1 on fail. A `build --only` report cannot pass.
+`handover story.md --film <film>.mp4` checks full-film evidence, current input and export digests, audit findings, warnings and requested stills. The receipt supplies the language and format. It runs `lint` and checks `checklist.md` beside the scenario if present. Open boxes fail the check. `--checklist` requires the file. `--technical` skips standalone lint and the optional checklist. An explicit `--checklist` still applies. The `--narration spoken|silent` and `--code-style` flags require their measured evidence. A `build --only` report fails. The command prints `{verdict, checks, advisories}` and exits 1 on a failed check.
 
-`schema` prints a machine-readable description of a scene, `scenes` prints the scenes
-of the parsed scenario in the same form. Together they give another agent
-a check before building: get the schema, get the scenes, run one through
-the other with any JSON Schema validator (draft 2020-12). The schema is
-generated from the same tables by which parsing rejects an unknown field
-and requires a mandatory one — no second list is kept.
+Use `schema` with the scenes returned by `scenes --source story.md` for Markdown. Use `schema cinematic` with the whole film returned by `scenes --source film.cinematic.json`. Both schemas use JSON Schema draft 2020-12. For a field summary use `schema slides.steps`.
 
 `check` measures right on the frame, and takes the thresholds and the content criterion
 **from the provider and from the page itself**:
@@ -652,10 +737,10 @@ the end-to-end run).
 `lint` warns about a top title over an interface, subtitles alongside a top
 progress bar, typing too fast to read, a take piece crossing a mark not named
 in `stills`, and an abrupt screen change outside marks and `cameraMoves`.
-It places speech anchors by estimate; check the finished film after recording.
+It estimates speech anchors. Read measured anchors and warnings from the full build after recording.
 
-`still-hold`, `still-scene`, `long-scene`, `still-stretch`, `motion-stack` and
-`harsh-push` are timing/count observations marked `advisory: true`. They remain
+`still-hold`, `still-scene`, `long-scene`, `still-stretch`, `motion-stack`,
+`harsh-push`, `loop-start` and `empty-area` are observations marked `advisory: true`. They remain
 visible in `findings`/`warnings`; lint's `ok` and exit code reflect blocking
 findings, while handover returns these observations in `advisories`. A reading
 hold or coordinated combination needs directing judgment, not decoration to
@@ -676,7 +761,7 @@ in `PATH`), and it may be given together with what to run it with.
 ```bash
 npx agentic-screencast voices --engine speechkit
 npx agentic-screencast build --voice-json '{"engine":"speechkit","name":"kuznetsov","speed":1.2}'
-npx agentic-screencast build --voice-json '{"engine":"/path/python /path/voice.py","name":"baya","rules":"silero"}'
+npx agentic-screencast build --voice-json '{"engine":"/path/python /path/voice.py","name":"baya","rules":"ru-latin"}'
 npx agentic-screencast voice-check
 ```
 
@@ -719,7 +804,7 @@ engine and names each violation individually.
 Which engines are shipped, what each one needs and how to choose a voice is printed by
 `agentic-screencast help voice`; the engine's list of voices by `agentic-screencast
 voices`. The system voice (`say`) goes into a film only with the explicit permission
-of the owner — the "Voice" section of the skill.
+of the owner. See [voice and permissions](workflows.md#voice-and-permissions).
 
 ### A film voiced with your own voice
 
@@ -730,10 +815,7 @@ the film is built with the same commands and the same cache:
 npx agentic-screencast build --source story.md --voice-json '{"engine":"recorded","dir":"/path/to/recordings"}'
 ```
 
-A recording is **addressed by the text of the beat**: the file name is the `md5` of the text plus
-`.wav`. Hence a consequence you should know in advance: two beats
-with word-for-word identical text get the same recording. For a film
-scenario this is right — identical text should also sound identical.
+The file name is the MD5 digest of the prepared spoken text plus `.wav`. Two beats with the same spoken text share a recording. Check `script --speech --json` before recording. An explicit spoken variant takes priority over film `pronounce`.
 
 If the required file is missing, the build fails and says which line
 is missing, where to put it and under what name. There is no need to guess the addressing
@@ -745,10 +827,7 @@ The directory is set by the `dir` field in the voice data; without it
 contract requires (WAV 48 kHz mono) by the engine itself, so you can put in whatever
 the voice recorder produced.
 
-Reading rules (`rules`) are incompatible with this engine, and it refuses to
-work when they are set: rules rewrite the text for synthesis,
-while a person reads the line itself aloud — the recording address would be computed from
-what they did not pronounce.
+The recorded engine rejects `voice.rules`. Keep the film's pronunciation settings consistent between recording and building so the same text selects the same file.
 
 **A re-recording reaches the finished file.** This engine's fingerprint is
 a hash of the recording's content, so replacing the file changes the cache key, and the build
@@ -826,7 +905,7 @@ remains in both cases.
 Rules are selected explicitly by film `pronounce` or by `voice.rules`. An engine name does not automatically select rules; `voice.rules` replaces film rules, while an explicit beat variant bypasses both. For an external engine, name an available rules file directly:
 
 ```json
-{"engine": "/path/python /path/voice.py", "name": "baya", "rules": "silero"}
+{"engine": "/path/python /path/voice.py", "name": "baya", "rules": "ru-latin"}
 ```
 
 Changing the engine, voice or tempo invalidates both the sound and the frame cache —
@@ -874,12 +953,7 @@ because the interface is rendered on the client: a page saved the usual way
 would, when opened from a file, run its script again, the requests would go
 nowhere, and the frame would show an empty screen.
 
-**The page contract.** The tool needs one file per scene —
-a self-contained page whose scripts **do not run** when it is opened
-(MHTML satisfies this). Everything else is up to the consumer: capture
-with the subcommand below, with your own Playwright script or with anything else. A file
-that satisfies the contract fits a `page` scene without the tool's involvement. A consequence you should know: the tool
-injects the compositing layer before the document (`addInitScript`), not with a `<script>` tag.
+Use MHTML for a static snapshot. For a custom page you can instead supply self-contained HTML and let `window.renderAt(t, timeline)` draw each state from the scene clock. Keep all required assets local. The compositing layer loads before the document.
 
 **The subcommand knows nothing about your application.** How to sign in, which cookies
 to set, what to wait for, what to click and move — all comes from the settings:
@@ -918,42 +992,16 @@ and the snapshot is taken as a guest, that is, exactly as an outsider
 will see the page.
 
 A string of the form `${NAME}` anywhere in the settings is substituted from the environment
-or from the project's `.env`. This way credentials do not lie in the settings file
-and do not get into the snapshot: MHTML stores markup, cookies are not written into it.
+or from the project's `.env`. Keep credentials out of the settings file. Inspect saved markup and resources for private data before sharing a snapshot.
 
 Magnification is done in the live interface (`prep`), not by stretching the
 snapshot: the interface's service labels are 10–12 pixels, and in a
 1920×1080 frame they could not be read otherwise.
 
-A ready-page scene is marked with the `page` kind and declares `mustRead` —
-the selector of what the line promises to show. The frame is accepted
-when everything listed holds:
+A `page` can show the whole document without a target. The check requires page content and at least 85% coverage. An optional `mustRead` selector must resolve, fit completely and reach 16 screen pixels after scaling.
 
-- `mustRead` is found, fits in the frame **completely** and is readable — font size
-  no less than 16 screen pixels with all magnifications taken into account;
-- the target does not overflow the frame (the share of the frame taken by the target is no more than 1.15);
-- the page itself covers no less than 0.85 of the frame — otherwise it has
-  slid corner-first into the frame, and the viewer sees a highlighted corner instead of
-  the page;
-- the target takes no less than 0.002 of the frame — a target degenerated into a point
-  cannot be shown;
-- if the magnification is greater than one, the target **without** magnification takes
-  less than half of the frame: otherwise the whole layout would be declared the target
-  and there would be nothing to zoom into. At scale one this rule does not apply —
-  an honest "whole page" frame must not be forbidden by it.
-
-There is no unconditional requirement "the target takes half of the frame": it
-is contradictory for wide thin targets. A list row is four
-percent of the frame, and a requirement to take half would force zooming it
-so much that what was promised would be cut off by the edge.
+For a specific target other than `body`, the unscaled area must reach 0.2% of the frame. The scaled area may reach 115%. During a zoom the unscaled area normally needs to be below half the frame. A fully visible fitted composition can use a larger area. Check the actual edges and any small text at viewing size.
 
 ## What the tool does not do
 
-It does not decide for the author which story, meaning of an action, fact or voice to show:
-live actions are recorded, but checking that the viewer understood them is the agent's job.
-
-For a contracted voice-over or silent export, pass the same `--narration spoken|silent` to build and handover. Spoken mode checks a measured sample of each source beat against the encoded mix. The receipt gives its engine, position, level and correlation. A stub, inaudible sample or unrelated soundtrack fails handover. This measures signal presence, not pronunciation.
-
-Use the native code scene with file and lines, or generate a safe HTML excerpt for a custom page with `agentic-screencast code-fragment --file source.ts --lines 3-10`. Put the result inside a named scene target. Pass `--code-style` to both build and handover for a technical walkthrough. Browser observations measure distinct visible token colours per block at sampled beats independently of expression focus; the gate rejects monochrome blocks. Use a page with stable code for line-by-line narration.
-
-For a compiled standalone HTML page, run `agentic-screencast check-code-page --file page.html`. It scrolls visible code blocks into view and returns per-block browser measurements. Film receipts measure sampled states at capture time; the result does not rate code semantics or an entire layout.
+The author chooses the story, verifies facts and decides what the viewer should understand. Watch the final cut and listen to the finished mix. A technical pass cannot establish whether the explanation works.

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="folds">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Восемь слоёв</title>
+  <link rel="stylesheet" href="starter.css">
+  <style>
+    .layers i.extra, .layers + section small { opacity: calc(1 - var(--p)) }
+    .layers { translate: 0 calc(-5vmin - 5vmin * var(--p)) }
+  </style>
+</head>
+<body>
+<main data-at="b2">
+  <div class="layers" style="--n:8" role="img" aria-label="Бумага в 8 слоёв">
+    <i style="--i:0"></i>
+    <i style="--i:1" class="extra"></i>
+    <i style="--i:2" class="extra"></i>
+    <i style="--i:3" class="extra"></i>
+    <i style="--i:4" class="extra"></i>
+    <i style="--i:5" class="extra"></i>
+    <i style="--i:6" class="extra"></i>
+    <i style="--i:7" class="extra"></i>
+  </div>
+  <section>
+    <small data-cinematic-target="proof">Третий сгиб · 8 слоёв</small>
+    <h1 class="answer" data-cinematic-target="cta">Один лист</h1>
+  </section>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

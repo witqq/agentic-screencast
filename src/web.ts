@@ -14,6 +14,7 @@
 //
 // Запуск: web.js <film.mp4> [--out каталог] [--formats av1,vp9,h264] [--width 1280]
 //   [--quality high|balanced|small] [--mute] [--poster 1.5]
+import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, openSync, readSync, closeSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -67,6 +68,7 @@ export interface WebReport {
   posters: string[];
   /** главы WebVTT рядом с выпуском, если у ролика есть файл глав */
   chapters?: string;
+  captions?: string;
   /** миниатюры для перемотки: спрайт и дорожка WebVTT с областями `#xywh` */
   thumbnails?: { sprite: string; vtt: string; every: number; count: number };
   /** зацикленный GIF ролика или его куска: для README, задачи, чата, где видео не играет */
@@ -93,6 +95,7 @@ export interface WebManifest {
   /** в порядке предпочтения: браузер берёт первый, который умеет играть; H.264 — последним */
   sources: Array<{ src: string; type: string; format: WebFormat; width: number; height: number; bytes: number }>;
   chapters?: string;
+  captions?: string;
   thumbnails?: { sprite: string; vtt: string };
   gif?: string;
 }
@@ -227,10 +230,54 @@ export function mp4Codecs(file: string): string[] {
   return out;
 }
 
+function videoDigest(path: string) {
+  const digest = createHash("md5");
+  const file = openSync(path, "r");
+  try {
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
+    for (let count; (count = readSync(file, buffer)) > 0;) digest.update(buffer.subarray(0, count));
+    return digest.digest("hex");
+  } finally { closeSync(file); }
+}
+
+/** Convert the plain-text SRT format produced by writeSrt, preserving line breaks. */
+function captionTrack(file: string, digest?: string): string {
+  const bytes = readFileSync(file);
+  if (digest && createHash("sha256").update(bytes).digest("hex") !== digest) {
+    throw new Error("Subtitle file differs from the build: " + file);
+  }
+  const value = bytes.toString("utf8").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
+  const web = /^WEBVTT(?:[ \t][^\n]*)?\n/u.test(value);
+  const parts = value.split(/\n{2,}/);
+  if (web) parts.shift();
+  const seconds = (stamp: string) => stamp.replace(",", ".").split(":").reduce((n, unit) => n * 60 + Number(unit), 0);
+  let count = 0;
+  const blocks = parts.map((block, index) => {
+    if (web && /^(?:NOTE|STYLE|REGION)(?:\s|$)/u.test(block)) return block;
+    const lines = block.split("\n");
+    if (web ? !lines[0]!.includes("-->") : /^\d+$/.test(lines[0]!)) lines.shift();
+    const timing = lines.shift() ?? "";
+    const match = web
+      ? /^((?:\d{2,}:)?[0-5]\d:[0-5]\d\.\d{3})[ \t]+-->[ \t]+((?:\d{2,}:)?[0-5]\d:[0-5]\d\.\d{3})(?:[ \t].*)?$/u.exec(timing)
+      : /^(\d{2,}:[0-5]\d:[0-5]\d,\d{3}) --> (\d{2,}:[0-5]\d:[0-5]\d,\d{3})$/u.exec(timing);
+    if (!match || !lines.join("").trim() || !(seconds(match[2]!) > seconds(match[1]!))) {
+      throw new Error("Expected WebVTT or SRT with a positive interval at cue " + (index + 1) + " in " + file);
+    }
+    count++;
+    if (web) return block;
+    const text = lines.join("\n").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    return timing.replaceAll(",", ".") + "\n" + text;
+  });
+  if (!count) throw new Error("No timed captions in " + file);
+  if (web) return value + "\n";
+  return "WEBVTT\n\n" + blocks.join("\n\n") + "\n";
+}
+
 export function encodeForWeb(input: string, opts: {
   out?: string; formats?: WebFormat[]; width?: number; quality?: WebQuality; mute?: boolean; poster?: number;
   /** файл глав WebVTT; по умолчанию — `<ролик>.chapters.vtt` рядом с роликом, если он есть */
   chapters?: string;
+  captions?: string;
   /** шаг миниатюр в секундах; 0 — без миниатюр */
   thumbs?: number;
   /** язык дорожки глав */
@@ -240,6 +287,18 @@ export function encodeForWeb(input: string, opts: {
 } = {}): WebReport {
   const source = resolve(input);
   if (!existsSync(source)) throw new Error(msg("web.notFound", { file: input }));
+  const stem = source.replace(/\.[^./]+$/u, "");
+  const builtReport = stem + ".report.json";
+  const receipt = existsSync(builtReport) ? JSON.parse(readFileSync(builtReport, "utf8")) as {
+    lang?: string; srtSha256?: string; outputMd5?: string;
+  } : undefined;
+  const lang = opts.lang ?? receipt?.lang;
+  // Never pick up an unrelated .srt next to a later build with captions disabled.
+  const captions = opts.captions ? captionTrack(opts.captions) : receipt?.srtSha256
+    ? captionTrack(stem + ".srt", receipt.srtSha256) : undefined;
+  if (!opts.captions && captions && videoDigest(source) !== receipt?.outputMd5) {
+    throw new Error("Cannot attach generated subtitles to a changed video: " + input);
+  }
   const src = probe(source);
   const quality = opts.quality ?? "high";
   const formats = opts.formats ?? WEB_FORMATS;
@@ -313,11 +372,10 @@ export function encodeForWeb(input: string, opts: {
     report.posters.push(poster);
   }
 
-  // Язык ролика — у его глав и подписей: названный командой, иначе записанный сборкой в отчёт
-  // `<ролик>.report.json`. Без него страница ставила бы дорожке глав свой язык.
-  const builtReport = source.replace(/\.[^./]+$/u, "") + ".report.json";
-  const lang = opts.lang ?? (existsSync(builtReport)
-    ? (JSON.parse(readFileSync(builtReport, "utf8")) as { lang?: string }).lang : undefined);
+  if (captions) {
+    report.captions = join(outDir, `${name}.captions.vtt`);
+    if (!opts.captions || resolve(opts.captions) !== report.captions) writeFileSync(report.captions, captions);
+  }
 
   // Главы: файл, который сборка кладёт рядом с роликом, едет в выпуск дорожкой.
   const chaptersSrc = opts.chapters ?? source.replace(/\.[^./]+$/u, "") + ".chapters.vtt";
@@ -350,10 +408,13 @@ export function encodeForWeb(input: string, opts: {
   // Фрагмент страницы: источники по порядку предпочтения, запасной — последним.
   const order = WEB_FORMATS.map((f) => report.outputs.find((o) => o.format === f)).filter((o): o is WebOutput => Boolean(o));
   const rel = (p: string): string => basename(p);
-  const html = `<video controls playsinline preload="none"${audio ? "" : " muted loop"} width="${width}" height="${height}" poster="${rel(report.posters[0]!)}">\n`
-    + order.map((o) => `  <source src="${rel(o.file)}" type='${o.type}'>\n`).join("")
-    + (report.chapters ? `  <track kind="chapters" src="${rel(report.chapters)}" srclang="${lang ?? "en"}" label="Chapters" default>\n` : "")
-    + (report.thumbnails ? `  <track kind="metadata" src="${rel(report.thumbnails.vtt)}" label="thumbnails">\n` : "")
+  const attr = (s: string) => s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const url = (file: string) => encodeURIComponent(rel(file));
+  const html = `<video controls playsinline preload="none"${audio ? "" : " muted loop"} width="${width}" height="${height}" poster="${url(report.posters[0]!)}">\n`
+    + order.map((o) => `  <source src="${url(o.file)}" type='${o.type}'>\n`).join("")
+    + (report.captions ? `  <track kind="captions" src="${url(report.captions)}" srclang="${attr(lang ?? "und")}" label="Captions" default>\n` : "")
+    + (report.chapters ? `  <track kind="chapters" src="${url(report.chapters)}" srclang="${attr(lang ?? "en")}" label="Chapters"${report.captions ? "" : " default"}>\n` : "")
+    + (report.thumbnails ? `  <track kind="metadata" src="${url(report.thumbnails.vtt)}" label="thumbnails">\n` : "")
     + "</video>\n";
   // GIF — для мест, где видео не играет (README, задача, чат): своя палитра на кусок, чтобы цвета не
   // полосили, и бесконечный повтор. Весит он в разы больше видео, поэтому по умолчанию — кусок
@@ -375,6 +436,7 @@ export function encodeForWeb(input: string, opts: {
     ...(lang ? { lang } : {}),
     poster: { jpg: rel(report.posters[0]!), webp: rel(report.posters[1]!) },
     sources: order.map((o) => ({ src: rel(o.file), type: o.type, format: o.format, width: o.width, height: o.height, bytes: o.bytes })),
+    ...(report.captions ? { captions: rel(report.captions) } : {}),
     ...(report.chapters ? { chapters: rel(report.chapters) } : {}),
     ...(report.thumbnails ? { thumbnails: { sprite: rel(report.thumbnails.sprite), vtt: rel(report.thumbnails.vtt) } } : {}),
     ...(report.gif ? { gif: rel(report.gif.file) } : {}) };
@@ -388,9 +450,10 @@ if (process.argv[1] && resolve(process.argv[1]).endsWith("web.js")) {
   const arg = (k: string): string | undefined => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
   const input = args[0];
   const usage = "agentic-screencast web <film.mp4> [--out web] [--formats av1,vp9,h264] [--width 1280] "
-    + "[--quality high|balanced|small] [--mute] [--poster 1.5] [--chapters film.chapters.vtt] [--thumbs 2] [--lang ru] [--gif 2-8] [--gif-width 640]";
+    + "[--quality high|balanced|small] [--mute] [--poster 1.5] [--chapters film.chapters.vtt] [--captions film.srt|film.vtt] [--thumbs 2] [--lang ru] [--gif 2-8] [--gif-width 640]";
   if (!input || input.startsWith("--")) { console.error(usage); process.exit(2); }
   try {
+    if (args.includes("--captions") && (!arg("captions") || arg("captions")!.startsWith("--"))) throw new Error(usage);
     const formats = arg("formats")?.split(",").map((f) => f.trim()) as WebFormat[] | undefined;
     for (const f of formats ?? []) if (!WEB_FORMATS.includes(f)) throw new Error(msg("web.formats", { format: f, available: WEB_FORMATS.join(", ") }));
     const quality = arg("quality") as WebQuality | undefined;
@@ -408,6 +471,7 @@ if (process.argv[1] && resolve(process.argv[1]).endsWith("web.js")) {
       gif = { ...(m[1] ? { from: Number(m[1]), to: Number(m[2]) } : {}), ...(arg("gif-width") ? { width: Number(arg("gif-width")) } : {}) };
     }
     const report = encodeForWeb(input, { ...(arg("out") ? { out: arg("out") } : {}), ...(formats ? { formats } : {}), ...(gif ? { gif } : {}),
+      ...(arg("captions") ? { captions: arg("captions") } : {}),
       ...(arg("chapters") ? { chapters: arg("chapters") } : {}), ...(thumbs !== undefined ? { thumbs } : {}),
       // `--lang` у команды уходит окружением (как у всех команд); язык дорожки глав — он же.
       ...(arg("lang") ?? process.env.AGENTIC_SCREENCAST_FILM_LANG ? { lang: arg("lang") ?? process.env.AGENTIC_SCREENCAST_FILM_LANG } : {}),

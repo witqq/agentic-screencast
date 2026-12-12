@@ -7,7 +7,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -128,4 +129,54 @@ The second chapter begins with this sentence.
   // Стикер из GIF собирается — это путь, который руководство предлагает для анимаций.
   const s1 = frame(film, c2.start + 1.0), s2 = frame(film, c2.start + 1.25);
   assert.ok(diff(s1, s2, Math.round(0.4 * W) - 30, Math.round(0.4 * H) - 30, 60, 60) > 5, "the GIF sticker animates");
+});
+
+test("captions none keeps speech out of page and clip frames while delivering the timed SRT", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-captions-off-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const home = join(dir, ".home");
+  const caption = "Read the value in the editor.";
+  const options = { cwd: dir, encoding: "utf8" as const, env: { ...process.env, AGENTIC_SCREENCAST_HOME: home } };
+  const page = '<body style="margin:0;background:#202020"><div style="width:640px;height:30px;background:#48b070"></div></body>';
+  writeFileSync(join(dir, "page.html"), page);
+  execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "color=#202020:size=640x360:rate=10:duration=3",
+    "-vf", "drawbox=x=0:y=0:w=640:h=30:color=0x48b070:t=fill", join(dir, "clip.mp4")]);
+
+  const build = (style: "none" | "subtitle") => {
+    const source = `${style}.md`, output = `${style}.mp4`;
+    writeFileSync(join(dir, source), `# Captions
+lang: en
+voice: {"engine":"stub","cps":20}
+frame: {"width":640,"height":360,"fps":10}
+captions: {"style":"${style}","everywhere":true,"srt":true}
+
+## material-page · page
+page: page.html
+fade: none
+
+${caption}
+
+## material-clip · video
+file: clip.mp4
+fade: none
+
+${caption}
+`);
+    const plan = JSON.parse(execFileSync(process.execPath, [ENTRY, "plan", "--source", source], options));
+    assert.deepEqual(plan.captions, { style, everywhere: true, srt: true });
+    const report = JSON.parse(execFileSync(process.execPath, [ENTRY, "build", "--source", source, "--out", output], options));
+    const srt = readFileSync(report.srt, "utf8");
+    assert.equal(srt.match(/Read the value in the editor\./g)?.length, 2);
+    assert.equal(report.srtSha256, createHash("sha256").update(srt).digest("hex"));
+    return report.beats.map((beat: { start: number }) => frame(join(dir, output), beat.start + 0.6)) as Buffer[];
+  };
+  const hidden = build("none");
+  const shown = build("subtitle");
+  assert.equal(hidden.length, 2);
+  assert.equal(shown.length, 2);
+  for (let i = 0; i < hidden.length; i++) {
+    assert.ok(diff(hidden[i]!, shown[i]!, 70, 260, 500, 94) > 2, "visible captions change the lower frame");
+    assert.deepEqual(px(hidden[i]!, 320, 220), px(hidden[i]!, 320, 300), "the lower frame retains the source colour");
+    assert.ok(px(hidden[i]!, 320, 15)[1] > 120, "authored material stays visible");
+  }
 });

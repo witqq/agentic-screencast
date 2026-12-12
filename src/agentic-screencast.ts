@@ -29,28 +29,36 @@
 //
 // Голос порождает движок — обычная программа, названная данными голоса.
 // Свои переменные окружения объявляет он сам; инструмент о них не знает.
-import { reviewCompositions } from "./provider/report.js";
-import { resolveSpeechAnchor } from "./report-composition.js";
+import { visualScript } from "./visual-script.js";
 import { createHash } from "node:crypto";
 import { sceneSourceInputs, verifyDelivery } from "./delivery.js";
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { parseSource, toScript, SLIDES_DIR } from "./source.js";
+import { parseSource, toPitch, toScript, SLIDES_DIR } from "./source.js";
 import { generate as generateSlides } from "./generate.js";
-import type { Source } from "./source.js";
+import type { Captions, Pitch, Source, SourceReadOptions } from "./source.js";
 import { engineFor } from "./voice/index.js";
 import { builtinPaths } from "./voice/builtin.js";
-import { basename, dirname, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { msg, useLang } from "./msg.js";
 import { KINDS as TRANSITIONS } from "./transition.js";
 import { KINETIC } from "./overlay.js";
 import { brandTheme, dominantColors, parseHex } from "./brand.js";
-import { parseFormat } from "./format.js";
+import { cinematicJsonSchema, parseCinematicFilm } from "./cinematic-schema.js";
+import { cinematicStarter } from "./genre-starters.js";
+import { CINEMATIC_GENRES } from "./genre.js";
+import { isCinematicSource } from "./cinematic-source.js";
+import { frameOf, parseFormat } from "./format.js";
 import { THEME_GROUPS } from "./theme.js";
-import { craft, TOPICS } from "./craft.js";
+import { craft, craftRoute, findCraft, TOPICS } from "./craft.js";
 import { handover } from "./handover.js";
 import { speechPlan } from "./speech-plan.js";
+import {
+  buildAudioEnabled, buildLanguage, describeBuildFrame, describeBuildVoice, legacyVoice, readBuildFlag, readVoiceOverride,
+  prepareBuildSpeech, resolveBuildVoice, selectBuildScenes,
+} from "./build-options.js";
+import { narrationMode } from "./narration.js";
 
 /** Токены группы строками по ширине справки. */
 const wrapTokens = (keys: readonly string[]): string => {
@@ -90,58 +98,71 @@ const HELP = `Agentic Screencast ${VERSION}
 Build reproducible videos from one declarative scenario.
 
 Usage:
+  agentic-screencast new <genre> --cinematic [--format vertical|square]
+  agentic-screencast schema cinematic
+  agentic-screencast animatic --source film.cinematic.json [--scene id]
+  agentic-screencast plan [--source story.md] [--only scene] [--narration spoken|silent]
   agentic-screencast build [--source story.md] [--code-style] [--summary] [--narration spoken|silent] [--out video.mp4] [--only scene] [--keys-only] [--lang ru] [--format vertical]
   agentic-screencast delivery --source story.md --out video.mp4
   agentic-screencast record [--source story.md]
   agentic-screencast check|order|script|scenes [--source story.md]
-  agentic-screencast script [--source story.md] --visual | --speech [--json] [--voice-json '{...}']
+  agentic-screencast script [--source story.md] --visual [--scene id] [--audience] [--timing-from film.mp4] | --speech [--json] [--voice-json '{...}']
   agentic-screencast schema [<kind> | film | pronounce] [--source story.md]
   agentic-screencast snapshot <config.json> [output-directory]
   agentic-screencast verify [--scene scene.json]
   agentic-screencast lint [--source story.md]
-  agentic-screencast new <genre> [--lang ru] [--format vertical|square] [--out story.md]
-  agentic-screencast frames [--source story.md] [--at 0.8|80%|2.4s|b2+0.5] [--scene id | --except id] [--out sheet.png]
+  agentic-screencast new <genre> [--lang ru] [--format vertical|square] [--out story.md] [--cinematic] [--checklist]
+  agentic-screencast frames [--source story.md] [--at 0.8|80%|2.4s|b2+0.5|@name|intro|action|result|outro] [--scene id | --except id] [--out sheet.png] [--timing-from film.mp4]
   agentic-screencast sheet <clip> [--count 12 | --every 2] [--from s --to s] [--out sheet.png]
   agentic-screencast theme --from logo.png [--base neutral] | --colors "#a,#b"
-  agentic-screencast web <film.mp4> [--out web] [--formats av1,vp9,h264] [--width 1280] [--quality high|balanced|small] [--mute] [--thumbs 2] [--gif 2-8]
+  agentic-screencast web <film.mp4> [--out web] [--formats av1,vp9,h264] [--width 1280] [--quality high|balanced|small] [--mute] [--captions film.srt|film.vtt] [--thumbs 2] [--gif 2-8]
   agentic-screencast voices [--voice-json '{...}']
   agentic-screencast voice-check [command]
   agentic-screencast provider-check <command>
   agentic-screencast check-code-page --file page.html
   agentic-screencast code-fragment --file source.ts [--lines 4-9]
-  agentic-screencast handover [--code-style] [story.md] [--film draft.mp4] [--narration spoken|silent]
+  agentic-screencast handover [--checklist] [--technical] [--code-style] [story.md] [--film draft.mp4] [--narration spoken|silent]
   agentic-screencast atlas [--json | --markdown | --out directory [--transitions]]
-  agentic-screencast craft [<topic>] [--json]
+  agentic-screencast craft [<topic>|FC-4|--find "search phrase"] [--json]
   agentic-screencast paths
   agentic-screencast version
 A command that reads a scenario also takes its path first: lint story.md.
+plan prints the effective voice, selected scenes and audio mode without rendering
+or calling a provider. Use script --visual for the scene-local timeline and
+--audience for speech and caption channels. --timing-from verifies an
+export first. Use --speech to check pronunciation before paying for voice.
+build without a voice uses a silent stub. An explicit spoken or silent
+contract is checked before generated files or speech are produced.
 
 handover is the gate before the film goes to the owner: lint of the scenario,
 a non-empty MP4 and its full-film report (built after the scenario's last
-edit, no audit issue, no blocking warning), its stills on disk and checklist.md
-without an open box. A build --only report cannot pass. It prints
+edit, no audit issue, no blocking warning), its stills on disk and any existing checklist.md
+without an open box. Use --checklist to require that file. A build --only report cannot pass. It prints
 {verdict: "pass"|"fail", checks: [{name, passed, findings}], advisories: [...]} and exits 1 on
 fail; --film names the film, otherwise the newest report beside the scenario.
+Use --technical for verification alone or when a caller owns editorial approval.
+It checks the export and its report without standalone lint or checklist. Set --code-style and
+--narration to contract the measured code and audio checks.
 
 craft <topic> prints the 3–7 film-craft rules for the decision at hand — a scene
 kind (slides, page, video, report, trailer), a technique (spotlight, speed,
 captions, transitions, sound, vertical, capture, stills, theme, numbers…), a
 genre (product-demo, explainer, pitch, reel, release) or a finding's id
 (still-scene): each with its FC number, title and statement from
-docs/film-craft.md. craft alone lists the topics.
+docs/film-craft.md. For writing, try craft opening, hook, coherence,
+language or narration. craft alone lists the topics. craft --find "known"
+locates passages in installed guides and research notes.
 
 Guides: agentic-screencast help video | help capture | help overlay
         agentic-screencast help slides | help vertical | help text
         agentic-screencast help transitions | help sound | help themes | help voice | help web
-        agentic-screencast help knowledge | help directing | help combinations | help atlas | help composition
+        agentic-screencast help knowledge | help workflows | help directing | help combinations | help atlas | help composition | help cinematic
 Use the stub voice for cost-free checks. See README.md for the scenario and extension contracts.`;
 const VIDEO_HELP = `Scenes, the build and its checks: what each command does
 
-This is the tool's reference. How to take the brief, which voice to use and
-the path from a request to a film are in the skill
-(skills/agentic-screencast/SKILL.md); the directing rules and the reasons for
-them are in docs/film-craft.md; story shapes per genre in
-docs/scenario-playbook.md.
+This is the tool's reference. Use help workflows for standalone production,
+delegated production, revision, or the technical handoff. Film craft lives
+in docs/film-craft.md and genre guidance in docs/scenario-playbook.md.
 
 Scene kinds come from providers: slides.<kind> (slides.chapter opens a
 film or a part; help slides lists them all), page (a saved
@@ -167,7 +188,11 @@ agentic-screencast schema <kind> prints a kind's fields.
           speech: reveal, focus, connect, trace, copy, transfer, replace, compare,
           camera and annotate; groups and slots preserve stable context.
           Frame a specific [data-composition-id="..."] with zoom: 1
-          and spotFrom: 999s so object actions carry the explanation.
+          and spotFrom: none so object actions carry the explanation.
+          Put @hold formula :: count >= 20 and @with test large for 1.5s
+          on separate lines in the same narration paragraph. The expression
+          stays fixed. Both other data-scene-target objects must remain
+          in view through this beat, for at least 1.5 seconds.
           A composition target fits the whole stage with room for captions;
           surrounding page prose is kept outside the filmed picture.
           help composition gives complete recipes and existing effects.
@@ -228,13 +253,13 @@ agentic-screencast schema <kind> prints a kind's fields.
           device puts it in a browser or phone frame or a plain framed
           window (help slides).
 
-For every system interface and aspect ratio: establish the complete application
-screen first, then focus or zoom into a part whose location is known. Reserve
-an opening beat for the whole screen and name detail focus at b2 or later.
-Native portrait material needs the same orientation. help composition maps
-this into worked scenes, with existing 3D, camera and animation effects.
+When an interface detail needs orientation, establish the viewport or a
+recognizable landmark before focusing on it. help composition maps this into
+worked scenes with camera and animation effects.
 
 Building:
+  plan --source story.md                  the selected scenes, frame, output
+      and voice without generating files or calling an engine
   build --source story.md --out film.mp4   the whole film; scenes that did
       not change come from the cache (a page scene's key covers the page and
       the files it links by relative path: images, styles, scripts, fonts)
@@ -243,6 +268,8 @@ Building:
   build --keys-only                        voice every beat (a network engine
       charges for it) and print each beat's synthesis text, key and length,
       without drawing frames
+  build --narration spoken|silent         check the requested sound before
+      generation. Silent needs the stub and exports without an audio stream.
   build --lang ru | --format vertical      a translation, a vertical cut of a
       landscape scenario (help vertical)
 The build prints its report as JSON on stdout and writes the same report
@@ -264,6 +291,10 @@ Checking:
                      schema <kind> and schema film print fields readably
   lint               the director rules (help vertical lists them)
   frames, sheet      frames without a build (help vertical)
+  code-fragment --file source.ts --lines 4-9
+                     formatted source excerpt with visible syntax roles
+  check-code-page --file page.html
+                     measured syntax colours of visible HTML code blocks
   check              the frame criterion on built pages: fits, readable
                      text, contrast, by the provider's thresholds (docs/reference.md,
                      "Checks"); a finished clip is outside its scope
@@ -384,8 +415,9 @@ landscape take, the crop also scales a small subject and follows that path;
 check target and crop measurements in the delivery data.
 from: @opened and to: @saved (or seconds) on a video scene play only that
 piece of the take, so one take serves several scenes; inside the scene
-every clip second — marks, speed, freezeAt, stills — counts from the start
-of the piece, and marks and clicks outside it drop out.
+marks, speed and still anchors use seconds from the start of the piece.
+Marks and clicks outside it drop out. freezeAt selects a frame after
+applying the trim and any timing changes from speed or spotlight.slow.
 The blank frames a recording starts with are trimmed (trimStart: false to
 keep them), and a page error during the take fails it with the message
 instead of recording a frozen screen.
@@ -494,9 +526,9 @@ On a video scene the camera also moves over running footage without
 freezeAt: the highlight and its dimming ride under the zoom, while cards
 and the caption stay screen-sized above it, and the bottom caption plate
 (captions style bar) fades while the camera leads; subtitles stay, and give
-way only to a card laid over them. On a freezeAt scene the build refuses a camera area that
-is nearly flat on the frozen frame, naming the scene and the measured
-contrast.
+way only to a card laid over them. In a freezeAt scene with a device, areas
+are fractions of the clip. Otherwise they are fractions of the fitted
+scene. Low-contrast rejection requires a brightness measurement from FFmpeg.
 
 Slow motion is a separate field of a video scene, because it retimes the
 clip itself rather than drawing over it:
@@ -533,8 +565,7 @@ For narration before an action, hold the clip's first frame at 0 for the
 measured introductory beat, then let the recorded action play. Leave the
 clip at its normal speed when the spoken line and visible action should run
 together. A changed voice or line needs the hold checked against the final
-audio. autoZoom and speed cannot be combined on one video scene; record the
-pause in the take when that scene also needs automatic camera following.
+audio. Automatic zoom and cursor follow use retimed capture events when speed changes.
 
 Why time stops inside the shot rather than in a scene of its own:
 docs/film-craft.md, rule 17.
@@ -638,8 +669,9 @@ Captions are a header field of the film:
 captions: {"style":"karaoke","everywhere":true,"srt":true}
 
   bar       the plate at the bottom with the whole scene's line (default)
-  subtitle  the current beat in pieces of at most two lines
+  subtitle  the current beat divided into short pieces
   karaoke   the same, with the spoken word highlighted
+  none      keep speech out of the picture; srt can still write a subtitle file
 Subtitles use white letters with a black outline and soft shadow by default,
 without a plate. "look":"plate" uses the theme's dense --sc-sub-bg backing
 to keep the text distinct over busy interfaces. The karaoke word takes the
@@ -651,20 +683,21 @@ text they would otherwise leave alone; srt writes film.srt beside the
 MP4, each beat starting where its audio starts. Subtitles stay on while a
 spotlight holds its subject — they are the words for viewers without sound —
 and give way only to a card laid over them, for as long as it is visible.
-"size": 1.25 makes subtitles 1.25 times larger (0.8 to 1.6): the frame and
-the .srt cut each beat into shorter pieces so a piece still takes two lines,
-and slides keep a band that tall free under their text.
+"size": 1.25 makes subtitles 1.25 times larger (0.8 to 1.6). The frame and
+.srt split each beat into pieces aiming for two lines. Slides reserve space
+for enabled top or bottom subtitles. A caption-lines warning identifies a sampled
+piece that occupied more than two lines.
 "position": "top" puts the subtitles (or the bar) at the top of the safe zone
 and "middle" in its middle; bottom is the default. A scene changes it for
 itself with captions: top | middle | bottom | auto.
 At the top, cards and titles set at the top stand below the subtitles and
 slides keep the top band free; in the middle, nothing moves aside, so choose
 it only over an empty part of the frame. "auto" lets the build choose per
-scene: it avoids bands occupied by named targets and camera subjects,
-including the visible band of a portrait crop, then compares image detail
-in the remaining bands. A clip is sampled twice a second and a drawn scene
-once in its middle. Bottom stays preferred unless another safe band is
-clearly emptier; the build report lists each choice as captionPlaces.
+scene. It ranks the bands using sampled image detail, measured subjects in
+rendered scenes and camera areas in recordings. A clip is sampled twice a second
+and a drawn scene once in its middle for image detail. The bottom is preferred
+when subject clearance and detail allow it. The report lists each chosen band
+as captionPlaces.
 frames draws such scenes at the bottom. lint names subtitles at the top
 together with a progress bar at the top (captions-top-progress). Karaoke
 timing is an estimate: a beat's measured duration is shared between words in
@@ -904,13 +937,13 @@ cannot meet that ceiling, the build fails. Peak correction can leave the
 achieved loudness below the target. A silent track (the stub voice) is left
 as it is.
 audio: false in the header writes a film without a sound track: the
-narration still sets every scene's length, but the MP4 carries only video.
+configured voice still sets every scene's length and may call a paid provider.
+Use --narration silent --voice-json '{"engine":"stub"}' to avoid synthesis.
 
 The build report shows audio.music, audio.sfx[].underSpeech and
-audio.loudness (target, input — the mix before normalising — and measured,
-the finished AAC's integrated loudness, or null for silence or a stream too
-short to measure). audio.encoded gives its final truePeak in dBTP and
-corrected flag; audio: false has no audio measurement. Where to find free
+audio.loudness when normalization runs (target, input and measured).
+audio.encoded gives the final AAC's integrated loudness and truePeak in dBTP
+(each null if unavailable), and the corrected flag. audio: false has no audio measurement. Where to find free
 music and sounds, how to choose them by genre and tempo, and how to credit
 them: docs/sound.md.`;
 const THEMES_HELP = `Named looks: one word in the header styles the whole film
@@ -1108,12 +1141,12 @@ Beyond them the full-frame kinds are:
             slides.outro or the narration instead
 
 Living kinds keep moving while the voice speaks:
-  marquee   items: 🟣 Linear | 🟢 Notion | …, rows: 2, speed: 110 — an endless
+  marquee   items: 🟣 Notes | 🟢 Photos | …, rows: 2, speed: 110 — an endless
             strip of logos or short labels, the second row the other way;
             "many use it and the list goes on"
   stack     items: ⭐ Title :: text | … — a deck of cards; on each item's
             moment the top card flies off and the deck springs forward
-  orbit     items: 🟣 Linear | … — icons circling the kicker and title in the
+  orbit     items: 🟣 Notes | … — icons circling the kicker and title in the
             middle, one orbit up to six, two beyond (the outer one reversed)
   chat      items: you :: question | Agent :: answer | … — bubbles pop in turn
             (you, user, me on the right); before each answer a sheen runs across
@@ -1134,7 +1167,7 @@ Living kinds keep moving while the voice speaks:
   wall      images: a.png | b.png | c.png | … (three or more) — a wall of
             screenshots tilted in 3D, its four columns sliding past each
             other, the title over it: "the product is big, many screens"
-  cloud     items: 🟣 Linear | 🟢 Notion | … — labels on a turning sphere,
+  cloud     items: 🟣 Notes | 🟢 Photos | … — labels on a turning sphere,
             the near ones large and bright, the far ones small, dim and soft:
             everything around the product, in depth
   shell     items: $ npm test :: ✔ 302 passed | ✔ build ready, name: zsh —
@@ -1288,6 +1321,8 @@ the browser takes the first it can play and H.264 stays last as the fallback.
               without music: peak at or under -80 dBFS) leaves without a
               track by itself, with audio: false and a muted loop snippet
   --poster    the second shown before playback (JPEG and WebP)
+  --captions  WebVTT or SRT captions. By default a verified build SRT travels
+              with the film as an independent WebVTT captions track.
   --chapters  a WebVTT chapter file; by default film.chapters.vtt, which the
               build writes beside a film that has parts, joins as a track
   --thumbs    seconds between seek thumbnails (default: 1/60 of the film;
@@ -1309,7 +1344,7 @@ ends. The report is JSON on stdout.
 
 Beside the files web writes film.web.json, a manifest for the page that shows
 the film: size, duration, whether it has sound, the posters, the sources in
-order of preference with their type and bytes, the chapter track and its
+order of preference with their type and bytes, captions, the chapter track and its
 language, the thumbnails and the GIF — every path relative to the manifest, so
 the folder moves as a whole. A page builder reads it instead of guessing file
 names; agentic-report takes it as ::video{from="web/film.web.json"} (or the
@@ -1357,8 +1392,9 @@ path; establish an unmarked UI recording with contain/device or an explicit
 whole-screen opening. Captions, titles and cards are laid out again inside
 the vertical safe zone; a card near focus moves to the top. Letterbox bars
 from look are left out and the report says so; a device clip is re-laid.
-frames uses the final portrait viewport/window for converted pages and capture;
-its beat timing is estimated. Explicit scale multiplies that window rather
+Source-based frames uses the final portrait viewport or window for converted
+pages, frozen clips and capture with estimated beat timing. With --timing-from it reads the
+corresponding frame of the verified export. Explicit scale multiplies that window rather
 than fitting its target; omit it for the target-fit default, or use pan/loupe.
 See help composition and example/interface-overview for whole → travel → detail
 and Report mechanisms timed to narration, without added checking gates.
@@ -1377,19 +1413,30 @@ Helpers that save a full build:
       reel) with its pages, ready to build on the free stub voice; with
       --format vertical or square the header also gets zone: platform (the
       brief decides where the film is watched) and the phone pace, cps 13
-  agentic-screencast frames --source story.md [--at 0.8|80%|2.4s|b2+0.5] [--scene id | --except id]
+  agentic-screencast frames --source story.md [--at 0.8|80%|2.4s|b2+0.5|@name|intro|action|result|outro] [--scene id | --except id]
+      [--timing-from film.mp4]
       one frame per scene on a labelled sheet, or one still with --scene;
       --except omits one scene from the sheet. The two flags cannot be combined.
       A bare number in --at is a share of the scene (0.8 = 80%), seconds take
-      an s (2.4s) — unlike stills:, where a bare number is seconds. Beats are
-      estimated from the text, nothing is synthesised; the film-wide layers
-      (progress bar, part label, presenter) are not drawn. A drawn scene
-      whose frame has a flat empty band a third of its height or more is
-      listed in "empty" (film craft 58). A video scene
-      shows a frame of the piece it plays (from/to), labelled with the scene
-      second and the source second it came from, with its camera in place.
-      Fractional trim marks and --at seconds keep decoded video visible in
-      portrait previews as well as landscape previews.
+      an s (2.4s). A bare number in stills: is seconds.
+      @name selects a single named moment or take mark. In a cinematic
+      scene, intro, action, result and outro select planned events.
+      --timing-from uses measured times for either form.
+      For a preview from the source, the command estimates beat timing from
+      the text and renders the selected frame locally. For a moving clip,
+      the preview applies from/to, speed and spotlight.slow. Speech-based
+      timing is still an estimate. Use --timing-from for the exported frame.
+      For freezeAt, build and frames use the same rules to prepare the
+      clip and camera window. Speech anchors in spotlight.slow can move a
+      stop when estimated timing differs from the measured build. This can
+      change the selected frame. When speed or spotlight.slow changes the
+      clip, source is a second in the prepared clip and sourceTimebase is
+      "retimed-clip". Fractional trim marks and --at seconds work in both formats.
+      With --timing-from, keep the full build report next to the MP4.
+      The command verifies the source and export, then extracts the measured
+      frame from the final film, including transitions and film-wide layers.
+      A drawn scene with a flat empty band a third of its height or more is
+      listed in "empty" (film craft 58).
   agentic-screencast sheet clip.mp4 [--count 12 | --every 2] [--from 5 --to 20]
       a contact sheet of a raw clip with the second of every frame, to pick
       the pieces (from/to) of downloaded or recorded material before writing
@@ -1412,7 +1459,8 @@ Helpers that save a full build:
       <film>.stills/ (a whole-film build; --only leaves them) and lists them in
       its report ("stills": scene, moment, time, note, file) for human preview. Naming stills
       does not re-render a scene. The report also gives every take's marks
-      in film time after speed ("marks": scene, mark, clip, film) and the
+      in the trimmed clip, retimed scene and final film ("marks": scene,
+      mark, clip, local, film). Use local for frame selection. It also names the
       paths of the subtitle and chapter files ("srt", "chaptersFile").
       The report on stdout is JSON: "out", "duration", "scenes" (per scene:
       "start" and "end" in the film, transitions' overlaps included,
@@ -1435,7 +1483,7 @@ Helpers that save a full build:
       "timing" (where the build spent its time), "segments" (each scene's
       cached clip and its checksum), "warnings" (findings per scene: a
       push-in that crops its subject (push-crop), a lowered loupe
-      (loupe-scale), a subtitle that took three lines (caption-lines), page
+      (loupe-scale), a subtitle that took more than two lines (caption-lines), page
       text past the feed's safe zone (safe-zone), an empty band a third of
       the frame (empty-area), small focus text (legibility), a focus arriving on
       an element not on screen yet (focus-unseen), small page text
@@ -1554,9 +1602,9 @@ Shipped engines:
   say        the macOS built-in synthesizer, offline; "name" is a macOS voice
              (say -v '?' lists them, e.g. Samantha for English; the default
              is Milena), speed is not applied. A system voice is used
-             only with the owner's explicit permission (the skill, section
-             Voice). It paces itself by its own commands inside a beat's spoken
-             variant (~): [[rate 140]] sets words per minute, [[slnc 300]]
+             only with the owner's explicit permission (see Voice and permissions
+             in help workflows). Inside a beat's spoken variant (~),
+             [[rate 140]] sets words per minute and [[slnc 300]]
              inserts 300 ms of silence —
              ~ [[rate 130]] In a world [[slnc 400]] where pâté is served at seven
   piper      a local neural synthesizer, offline
@@ -1612,9 +1660,8 @@ synthesis and keeps its length: voice: {"engine":"speechkit","name":"filipp",
 "pitch":-3} gives a lower, heavier read. The take is cached without the
 shift, so trying another pitch synthesises nothing and costs nothing.
 
-Which voice a film gets is agreed with its owner — the rules are in the skill,
-section Voice. voices lists what an engine offers; voice-check exercises an
-external one.`;
+Voice decisions and permissions are in help workflows. voices lists what an
+engine offers. voice-check exercises an external one.`;
 
 /** Значение флага; без умолчания может отсутствовать. */
 function arg(k: string): string | undefined;
@@ -1632,13 +1679,13 @@ function arg(k: string, d?: string): string | undefined {
 function sourceArg(): string {
   const named = arg("source");
   if (named !== undefined) return named;
-  const switches = new Set(["--code-style", "--summary", "--keys-only", "--json", "--speech", "--visual"]);
+  const switches = new Set(["--code-style", "--summary", "--keys-only", "--json", "--speech", "--visual", "--technical", "--audience", "--checklist"]);
   for (let i = 0; i < rest.length; i++) {
     const token = rest[i]!;
     if (!token.startsWith("-")) return token;
     if (!switches.has(token)) i++;
   }
-  return "story.md";
+  return !existsSync("story.md") && existsSync("film.cinematic.json") ? "film.cinematic.json" : "story.md";
 }
 
 // Команда работает в своём процессе, а тот — в своей группе процессов: прерывание команды
@@ -1654,10 +1701,14 @@ const run = (file: string, args: string[]): void => {
 
 const HOME = resolve(process.env.AGENTIC_SCREENCAST_HOME ?? resolve(process.cwd(), ".agentic-screencast"));
 
-/** Источник → порождённые слайды и сцены. Ничего рукописного между ними. */
-/** Разбор источника с внятной ошибкой: стек здесь не помогает никому. */
-function readSource(path: string): Source {
-  try { return parseSource(path); }
+/** The selected scene owns its presentation. External subtitles are a film-wide export. */
+function plannedCaptions(film?: Captions, scenes?: readonly {captions?:Captions}[]) {
+  const active = scenes?.length === 1 ? scenes[0]?.captions ?? film : film;
+  return { style: active?.style ?? "bar", everywhere: active?.everywhere === true, srt: film?.srt === true };
+}
+
+function readSource(path: string, options?: SourceReadOptions): Source {
+  try { return parseSource(path, options); }
   catch (e) {
     const err = e as { sourceError?: boolean; code?: string; message?: string };
     if (err.sourceError || err.code === "ENOENT") {
@@ -1675,7 +1726,7 @@ function requireFile(path: string, what: "Slides" | "Scenes" | "Scene"): string 
   if (existsSync(path)) return path;
   // Подсказка называет источник только там, где подкоманда его принимает:
   // у `verify` входом служит сцена, и совет «--source» увёл бы читателя.
-  const hint = ["build", "check", "script", "slides"].includes(cmd)
+  const hint = ["build", "check", "plan", "script", "slides"].includes(cmd)
     ? msg("cli.hintSource", { cmd: String(cmd) })
     : msg("cli.hintScene", { cmd: String(cmd) });
   console.error(`${msg("cli.fileMissing", { what: msg(`cli.file${what}`), path })}\n${hint}`);
@@ -1746,8 +1797,9 @@ switch (cmd) {
     else if (topic === "transitions") console.log(TRANSITIONS_HELP);
     else if (topic === "sound") console.log(SOUND_HELP);
     else if (topic === "voice") console.log(VOICE_HELP);
+    else if (topic === "cinematic") console.log(readFileSync(resolve(HERE,"..","docs","cinematic.md"),"utf8"));
     else if (topic === "web") console.log(WEB_HELP);
-    else if (topic === "knowledge" || topic === "directing" || topic === "combinations" || topic === "atlas") console.log(readFileSync(resolve(HERE, "..", "docs", `${topic}.md`), "utf8"));
+    else if (topic === "knowledge" || topic === "workflows" || topic === "directing" || topic === "combinations" || topic === "atlas") console.log(readFileSync(resolve(HERE, "..", "docs", `${topic}.md`), "utf8"));
     else if (topic === "composition") console.log(readFileSync(resolve(HERE, "..", "docs", "directed-scenes.md"), "utf8"));
     else if (!topic) console.log(HELP);
     else { console.error(`${msg("cli.unknownTopic", { topic })}\n\n${HELP}`); process.exit(2); }
@@ -1758,6 +1810,7 @@ switch (cmd) {
     if (!file) throw new Error("check-code-page requires --file");
     const {chromium} = await import("playwright");
     const {observePage} = await import("./frame-observation.js");
+    const {codeBlockStyleProblem} = await import("./handover.js");
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage();
@@ -1769,12 +1822,13 @@ switch (cmd) {
         if (!await el.isVisible()) continue;
         await el.scrollIntoViewIfNeeded();
         await el.evaluate(node => node.setAttribute("data-sc-style-probe",""));
-        const sample = await page.evaluate(observePage, undefined);
+        const sample = await observePage(page);
         results.push(...sample.codeStyles.filter(block=>block.probed));
         await el.evaluate(node => node.removeAttribute("data-sc-style-probe"));
       }
-      console.log(JSON.stringify({blocks:results, passed:results.length>0 && results.every(block=>block.distinct)}));
-      if (!results.length || results.some(block=>!block.distinct)) process.exitCode = 1;
+      const passed = results.length > 0 && !results.some(codeBlockStyleProblem);
+      console.log(JSON.stringify({ blocks: results, passed }));
+      if (!passed) process.exitCode = 1;
     } finally { await browser.close(); }
     break;
   }
@@ -1786,10 +1840,13 @@ switch (cmd) {
     break;
   }
   case "handover": {
-    // Одни ворота перед сдачей: lint, отчёт последней сборки, контрольные кадры и чеклист.
     try {
-      const { narrationMode } = await import("./narration.js");
-      const result = await handover(sourceArg(), arg("film"), narrationMode(arg("narration")), rest.includes("--code-style"));
+      const result = await handover(sourceArg(), {
+        film: readBuildFlag(rest, "film"),
+        narration: narrationMode(readBuildFlag(rest, "narration")),
+        codeStyle: rest.includes("--code-style"),
+        technical: rest.includes("--technical"), checklist: rest.includes("--checklist"),
+      });
       console.log(JSON.stringify(result, null, 1));
       process.exit(result.verdict === "pass" ? 0 : 1);
     } catch (e) { console.error((e as Error).message); process.exit(2); }
@@ -1800,13 +1857,27 @@ switch (cmd) {
     break;
   }
   case "craft": {
+    if (rest.includes("--find")) {
+      try {
+        const hits = findCraft(readBuildFlag(rest, "find")!);
+        if (rest.includes("--json")) console.log(JSON.stringify(hits));
+        else console.log(hits.length ? hits.map(hit => hit.heading + "\n" + hit.excerpt + "\n" + hit.file + ":" + hit.line).join("\n\n")
+          : "No match. Run agentic-screencast craft to see topics.");
+      } catch (error) { console.error((error as Error).message); process.exitCode = 2; }
+      break;
+    }
     // Правила базы по теме решения: текст — из docs/film-craft.md, здесь только выбор.
     const topic = rest.find((x) => !x.startsWith("-"));
     if (!topic) { console.log(msg("craft.topics", { topics: Object.keys(TOPICS).join(", ") })); break; }
     try {
       const rules = craft(topic);
-      if (rest.includes("--json")) console.log(JSON.stringify({ topic, rules }, null, 1));
-      else console.log(rules.map((r) => `${r.rule} · ${r.title}\n  ${r.text}`).join("\n\n"));
+      const route = craftRoute(topic);
+      if (rest.includes("--json")) console.log(JSON.stringify({ topic, route, rules }, null, 1));
+      else {
+        if (route) console.log(route.decision + "\n" + route.example + "\n" + route.syntax + "\n");
+        console.log(rules.map(r => [r.rule + " · " + r.title, r.text,
+          rules.length === 1 && r.counterexample ? "Example to repair · " + r.counterexample : ""].filter(Boolean).join("\n")).join("\n\n"));
+      }
     } catch (e) { console.error((e as Error).message); process.exit(2); }
     break;
   }
@@ -1819,31 +1890,22 @@ switch (cmd) {
   case "script": {
     // Читаемый сценарий ПЕЧАТАЕТСЯ, а не хранится файлом: копия ушла бы
     // жить своей жизнью, ради устранения чего всё и делалось.
-    const source = readSource(sourceArg());
     if (rest.includes("--visual")) {
-      const voice = arg("voice-json");
-      const plan = speechPlan(source, voice ? JSON.parse(voice) : undefined);
-      const scenes = await Promise.all(plan.scenes.map(async (scene,i) => {
-        const raw = source.scenes[i]!;
-        const compositions = raw.provider === "report" ? await reviewCompositions(source.dir, raw.fields) : [];
-        const names = scene.beats.map(beat => beat.moment);
-        const resolveCue = (at: string) => resolveSpeechAnchor(at, names, names.length);
-        for (const composition of compositions) for (const cue of composition.cues) {
-          resolveCue(cue.at!);
-          if (cue.until) resolveCue(cue.until);
-        }
-        const spans = scene.beats.map(({anchor,moment,text,speech,focus},index) => {
-          const previous = scene.beats[index-1]?.focus;
-          const sameFocus = Boolean(focus && previous && focus.target === previous.target && focus.expression === previous.expression);
-          const actions = compositions.flatMap(composition => composition.cues
-            .filter(cue => /^b[1-9]\d*/.exec(resolveCue(cue.at!))?.[0] === anchor)
-            .map(cue => ({composition:composition.id,...cue})));
-          return {anchor,moment,text,speech,focus:focus ?? null,sameFocus,actions};
-        });
-        return {id:scene.id, provider:raw.provider, material:raw.fields.report ?? raw.fields.page ?? raw.fields.file, target:raw.fields.target, compositions, spans};
-      }));
-      console.log(JSON.stringify({scenes},null,2));
-    } else if (rest.includes("--speech")) {
+      try {
+        const path = sourceArg();
+        const scene = readBuildFlag(rest, "scene");
+        const film = readBuildFlag(rest, "timing-from");
+        const source = readSource(path, { onlyScene: scene });
+        console.log(JSON.stringify(await visualScript(path, source, { scene, film,
+          voice: readVoiceOverride(readBuildFlag(rest, "voice-json")), audience:rest.includes("--audience") }), null, 2));
+      } catch (error) {
+        console.error((error as Error).message);
+        process.exitCode = 2;
+      }
+      break;
+    }
+    const source = readSource(sourceArg());
+    if (rest.includes("--speech")) {
       const voice = arg("voice-json");
       const plan = speechPlan(source, voice ? JSON.parse(voice) : undefined);
       console.log(rest.includes("--json") ? JSON.stringify(plan, null, 1)
@@ -1857,7 +1919,8 @@ switch (cmd) {
     // Без этой команды описание формата было бы нечем воспользоваться:
     // сценарий это текст, схема проверяет JSON, и подать ей на вход было
     // бы нечего. Печатается ровно то, что вернул разбор, без второй формы.
-    console.log(JSON.stringify(readSource(sourceArg()).scenes, null, 1));
+    const path = sourceArg();
+    console.log(JSON.stringify(isCinematicSource(path) ? parseCinematicFilm(path) : readSource(path).scenes, null, 1));
     break;
   }
   case "delivery": {
@@ -1869,39 +1932,95 @@ switch (cmd) {
     }
     break;
   }
+  case "plan":
   case "build": {
-    // Источник — вход по умолчанию; готовые данные берутся, только если
-    // о них попросили явно.
-    const source = arg("pitch") || arg("deck") ? arg("source") : sourceArg();
-    if (source) {
-      const storyDigest = createHash("sha256").update(readFileSync(source)).digest("hex");
-      const prepared = readSource(source);
-      const { src, pitchFile, sourceFiles } = generateSlides(prepared);
-      const voiceJson = arg("voice-json") ?? JSON.stringify(src.voice ?? {});
-      // Partial builds cannot be delivered and a key preview creates no export.
-      const sourceInputs = arg("only") || rest.includes("--keys-only")
-        ? [] : await sceneSourceInputs(prepared, sourceFiles, JSON.parse(voiceJson));
-      run("build.js", ["--pitch", pitchFile, ...(rest.includes("--code-style") ? ["--code-style"] : []), ...(rest.includes("--narration") ? ["--narration", arg("narration","")] : []), "--story-sha256", storyDigest, "--source-path", resolve(source), "--source-inputs", JSON.stringify(sourceInputs), ...(rest.includes("--summary") ? ["--summary"] : []), "--out", arg("out", `${HOME}/pitch.mp4`),
-        ...(voiceJson && voiceJson !== "{}" ? ["--voice-json", voiceJson] : []),
-        ...(arg("only") ? ["--only", arg("only")!] : []),
-        ...(rest.includes("--keys-only") ? ["--keys-only"] : [])]);
-      break;
+    try {
+      const readingPlan = cmd === "plan";
+      const narration = narrationMode(readBuildFlag(rest, "narration"));
+      const override = readVoiceOverride(readBuildFlag(rest, "voice-json"));
+      const only = readBuildFlag(rest, "only");
+      const out = readBuildFlag(rest, "out") ?? resolve(HOME, "pitch.mp4");
+      const deck = readBuildFlag(rest, "deck");
+      const pitchArg = readBuildFlag(rest, "pitch");
+      const source = readBuildFlag(rest, "source") ?? (pitchArg || deck ? undefined : sourceArg());
+      const keysOnly = rest.includes("--keys-only");
+      const codeStyle = rest.includes("--code-style");
+      const operation = { action: keysOnly ? "keys-only" : "export", out: keysOnly ? null : resolve(out), codeStyle };
+      const flags = [
+        ...(codeStyle ? ["--code-style"] : []),
+        ...(narration ? ["--narration", narration] : []),
+        ...(rest.includes("--summary") ? ["--summary"] : []),
+        ...(only !== undefined ? ["--only", only] : []),
+        ...(keysOnly ? ["--keys-only"] : []),
+      ];
+
+      if (source) {
+        const storyDigest = readingPlan || !existsSync(source) ? undefined
+          : createHash("sha256").update(readFileSync(source)).digest("hex");
+        const prepared = readSource(source, {
+          builtinProvidersOnly: readingPlan, onlyScene: isCinematicSource(source) ? only : undefined,
+          beforeSceneValidation: (header, scenes) => {
+            const voice = resolveBuildVoice(override ?? header.voice, narration, header.audio);
+            const selected = selectBuildScenes(scenes, only, narration);
+            prepareBuildSpeech(selected, voice, header.pronounce, header.dir, narration);
+          },
+        });
+        const voice = resolveBuildVoice(override ?? prepared.voice, narration, prepared.audio);
+        const scenes = selectBuildScenes(prepared.scenes, only, narration);
+        if (readingPlan) {
+          const directed = prepared.cinematicFilm ? toPitch({ ...prepared, scenes: [...scenes] }) : undefined;
+          console.log(JSON.stringify({
+            ...operation, source: resolve(source), lang: prepared.lang ?? null, ...describeBuildFrame(prepared.frame),
+            narration: narration ?? null, audio: buildAudioEnabled(narration, prepared.audio), voice: describeBuildVoice(voice),
+            captions: plannedCaptions(prepared.captions, directed?.scenes),
+            scenes: scenes.map(({id, provider, kind, beats}, i) => ({id, provider,
+              kind: directed?.cinematicFilm?.scenes[i]?.kind ?? kind, beats: beats.length,
+              ...(directed ? { captions: directed.scenes[i]!.captions } : {})})),
+          }, null, 2));
+          break;
+        }
+        const { pitchFile, sourceFiles } = generateSlides(prepared, prepared.cinematicFilm ? { onlyScene: only } : {});
+        const sourceInputs = only || keysOnly
+          ? [] : await sceneSourceInputs(prepared, sourceFiles, voice);
+        run("build.js", ["--pitch", pitchFile, ...flags, "--story-sha256", storyDigest!,
+          "--source-path", resolve(source), "--source-inputs", JSON.stringify(sourceInputs),
+          "--out", out, "--voice-json", JSON.stringify(voice)]);
+        break;
+      }
+
+      const pitchFile = requireFile(pitchArg ?? "", "Scenes");
+      const pitch = JSON.parse(readFileSync(pitchFile, "utf8")) as Pitch;
+      const lang = buildLanguage(pitch.lang);
+      if (lang) useLang(lang);
+      const voice = resolveBuildVoice(override ?? legacyVoice(readBuildFlag(rest, "engine"), readBuildFlag(rest, "voice")),
+        narration, pitch.audio);
+      const scenes = selectBuildScenes(pitch.scenes, only, narration);
+      prepareBuildSpeech(scenes, voice, pitch.pronounce,
+        pitch.dir ?? dirname(resolve(pitchFile)), narration);
+      if (deck) requireFile(deck, "Slides");
+      if (readingPlan) {
+        console.log(JSON.stringify({
+          ...operation, pitch: resolve(pitchFile), deck: deck ? resolve(deck) : null, lang: lang ?? null, ...describeBuildFrame(pitch.frame),
+          narration: narration ?? null, audio: buildAudioEnabled(narration, pitch.audio), voice: describeBuildVoice(voice),
+          captions: plannedCaptions(pitch.captions, scenes),
+          scenes: scenes.map(({id, beats, captions, cinematic}) => ({id, beats: beats.length,
+            ...(cinematic === undefined ? {} : {kind:pitch.cinematicFilm?.scenes[cinematic]?.kind}),
+            ...(captions ? {captions} : {})})),
+        }, null, 2));
+        break;
+      }
+      if (deck) {
+        const r = spawnSync(process.execPath, [resolve(HERE, "provider/slides/page.js"), deck,
+          resolve(dirname(deck), SLIDES_DIR)], { stdio: ["ignore", "ignore", "inherit"] });
+        if (r.error) throw r.error;
+        if (r.status !== 0) process.exit(r.status ?? 1);
+      }
+      run("build.js", ["--pitch", pitchFile, ...flags,
+        "--out", out, "--voice-json", JSON.stringify(voice)]);
+    } catch (error) {
+      console.error(msg("build.preflight", { why: (error as Error).message }));
+      process.exitCode = 2;
     }
-    const deck = arg("deck");
-    if (deck) {
-      requireFile(deck, "Slides");
-      const r = spawnSync("node", [resolve(HERE, "slides.js"), deck,
-        resolve(dirname(deck), SLIDES_DIR)], { stdio: "inherit" });
-      if (r.status) process.exit(r.status);
-    }
-    // Голос задаётся либо парой флагов, либо объектом целиком: у провайдера
-    // могут быть свои параметры (темп у SpeechKit), и они не должны теряться.
-    const voiceJson = arg("voice-json");
-    run("build.js", ["--pitch", requireFile(arg("pitch", ""), "Scenes"),
-      "--out", arg("out", `${HOME}/pitch.mp4`),
-      ...(voiceJson ? ["--voice-json", voiceJson]
-        : ["--voice", arg("voice", "kuznetsov"), "--engine", arg("engine", "speechkit")]),
-      ...(rest.includes("--keys-only") ? ["--keys-only"] : [])]);
     break;
   }
   case "slides": {
@@ -1910,7 +2029,7 @@ switch (cmd) {
     const source = arg("deck") ? undefined : sourceArg();
     if (source) { const { slidesDir } = generate(source); console.log(slidesDir); break; }
     const deck = requireFile(arg("deck") ?? "", "Slides");
-    run("slides.js", [deck, arg("out", resolve(dirname(deck), SLIDES_DIR))]);
+    run("provider/slides/page.js", [deck, arg("out", resolve(dirname(deck), SLIDES_DIR))]);
     break;
   }
   case "order": {
@@ -1926,7 +2045,7 @@ switch (cmd) {
     const source = arg("pitch") ? undefined : sourceArg();
     const pitchFile = source ? generate(source).pitchFile
       : requireFile(arg("pitch") ?? "", "Scenes");
-    run("slide-check.js", [pitchFile, arg("at", "0.95")]);
+    run("slide-check.js", [pitchFile, arg("at", "0.95"), ...(rest.includes("--code-style") ? ["--code-style"] : [])]);
     break;
   }
   case "verify": {
@@ -1992,7 +2111,15 @@ switch (cmd) {
     run("snapshot.js", rest);
     break;
   }
+  case "animatic": {
+    run("animatic.js", rest);
+    break;
+  }
   case "schema": {
+    if (rest[0] === "cinematic" || isCinematicSource(arg("source") ?? "")) {
+      console.log(JSON.stringify(cinematicJsonSchema(), null, 2));
+      break;
+    }
     // Машинно читаемое описание входного формата: чужой агент проверяет
     // свой сценарий до сборки, не читая разборщик.
     //
@@ -2014,15 +2141,47 @@ switch (cmd) {
       console.error(msg("cli.newUsage", { genres: genres.join(", ") }));
       process.exit(2);
     }
-    const out = resolve(arg("out", "story.md"));
+    const cinematic = rest.includes("--cinematic") || isCinematicSource(arg("out") ?? "");
+    const out = resolve(arg("out", cinematic ? "film.cinematic.json" : "story.md"));
+    if (cinematic && !isCinematicSource(out)) {
+      console.error("Choose an output ending in .cinematic.json"); process.exit(2);
+    }
     if (existsSync(out)) { console.error(msg("cli.exists", { path: out })); process.exit(2); }
+    const lang = process.env.AGENTIC_SCREENCAST_FILM_LANG;
+    if (lang !== undefined && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u.test(lang)) {
+      console.error(msg("cli.langTag", { lang })); process.exit(2);
+    }
+    const writeChecklist = () => {
+      if (!rest.includes("--checklist")) return undefined;
+      const checklist = resolve(dirname(out), "checklist.md");
+      if (!existsSync(checklist)) {
+        const craft = readFileSync(resolve(HERE, "..", "docs", "film-craft.md"), "utf8");
+        const rules = [...craft.matchAll(/^## (\d+)\. (.+)$/gm)].map((m) => `- ${m[1]}. ${m[2]}`).join("\n");
+        writeFileSync(checklist, readFileSync(resolve(dir, "checklist.md"), "utf8").replace("<!-- film-craft rules -->", rules));
+      }
+      return checklist;
+    };
+    if (cinematic) {
+      const kind = CINEMATIC_GENRES.find(name => name === genre);
+      if (!kind) throw new Error("No cinematic starter for " + genre);
+      const scenes = cinematicStarter(kind);
+      const frame = frameOf(parseFormat(arg("format") ?? "landscape"), {fps:30});
+      const pages = resolve(dirname(out), "pages");
+      mkdirSync(pages, { recursive:true });
+      for (const file of new Set(["pages/starter.css", ...scenes.map(scene => scene.material.source)])) {
+        const path = resolve(dirname(out), file);
+        if (!existsSync(path)) copyFileSync(resolve(dir, file), path);
+      }
+      writeFileSync(out, JSON.stringify({genre, lang:lang ?? "ru", frame, voice:{engine:"stub", name:"silent", cps:13}, scenes}, null, 2) + "\n");
+      console.log(JSON.stringify({scenario:out, pages, ...(lang && !/^ru(?:-|$)/.test(lang)
+        ? {note:"The starter uses Russian sample text. Localize the words and HTML before publishing."} : {}), checklist: writeChecklist(), next: "agentic-screencast plan --source " + JSON.stringify(out)}));
+      break;
+    }
     let text = readFileSync(resolve(dir, `${genre}.md`), "utf8");
     // Язык ролика — сразу в шапке: от него зависят надзаголовки слайдов, переносы и правила
     // чтения. Заготовки в угловых скобках — указания пишущему на любом языке; их заменяют текстом.
     // Общий разбор снял `--lang` в окружение варианта сценария; у `new` он значит язык заготовки.
-    const lang = process.env.AGENTIC_SCREENCAST_FILM_LANG;
     if (lang !== undefined) {
-      if (!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u.test(lang)) { console.error(msg("cli.langTag", { lang })); process.exit(2); }
       text = text.replace(/^lang: .*$/m, `lang: ${lang}`);
     }
     const format = arg("format");
@@ -2040,22 +2199,15 @@ switch (cmd) {
         text = text.replace(/^(voice: \{"engine":"stub",[^\n]*"cps":)15\}$/m, "$113}");
       }
     }
+    mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, text);
     const pages = resolve(dirname(out), "pages");
     mkdirSync(pages, { recursive: true });
     for (const f of readdirSync(resolve(dir, "pages"))) {
+      if (!text.includes("pages/" + f)) continue;
       if (!existsSync(resolve(pages, f))) copyFileSync(resolve(dir, "pages", f), resolve(pages, f));
     }
-    // Чеклист ролика — рядом со сценарием: путь от брифа до передачи с обязательными артефактами,
-    // решение по каждому приёму и правила базы знаний, взятые из её заголовков в момент заготовки,
-    // чтобы список не расходился с базой.
-    const checklist = resolve(dirname(out), "checklist.md");
-    if (!existsSync(checklist)) {
-      const craft = readFileSync(resolve(HERE, "..", "docs", "film-craft.md"), "utf8");
-      const rules = [...craft.matchAll(/^## (\d+)\. (.+)$/gm)].map((m) => `- ${m[1]}. ${m[2]}`).join("\n");
-      writeFileSync(checklist, readFileSync(resolve(dir, "checklist.md"), "utf8").replace("<!-- film-craft rules -->", rules));
-    }
-    console.log(JSON.stringify({ scenario: out, pages, checklist, next: `agentic-screencast frames --source ${basename(out)}` }, null, 1));
+    console.log(JSON.stringify({ scenario: out, pages, checklist: writeChecklist(), next: `agentic-screencast frames --source ${JSON.stringify(out)}` }, null, 1));
     break;
   }
   case "web": {

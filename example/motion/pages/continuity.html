@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="train">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Запас времени</title>
+  <link rel="stylesheet" href="motion.css">
+</head>
+<body>
+<main data-at="b2">
+  <small>Поезд 48 · Платформа 3</small>
+  <h1 data-cinematic-target="request">Отправление в 17:20</h1>
+  <div class="answer">
+  <div class="ticket" data-cinematic-target="result">
+      <div><small>Поезд · 17:20</small><b>На платформе к</b></div>
+      <time>17:15</time>
+    </div>
+  </div>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

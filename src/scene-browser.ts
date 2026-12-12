@@ -1,0 +1,162 @@
+import type { Browser, Page } from "playwright";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { fontFaceCss, themeFamilies, FONT_PROBE } from "./fonts.js";
+import { parseOverlay } from "./overlay.js";
+import { recordRenderInputs } from "./render-inputs.js";
+import { UI_OVERVIEW_BRIDGE } from "./ui-overview.js";
+import { REPORT_COMPOSITION_BRIDGE } from "./report-composition.js";
+import type { RenderOpts, RenderScene } from "./render.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CLOCK = readFileSync(resolve(HERE, "browser", "clock.js"), "utf8");
+const STAGE = UI_OVERVIEW_BRIDGE + "\n" + readFileSync(resolve(HERE, "browser", "stage.js"), "utf8") + "\n" + REPORT_COMPOSITION_BRIDGE;
+
+function watchAuthoredMotion() {
+  const host = window as Window & { __scHasAuthoredMotion?: () => boolean };
+  // Data blocks, including the JSON metadata used by authored HTML, cannot change the DOM.
+  const classicScript = /^(?:(?:application|text)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/;
+  const canRun = (node: Element) => {
+    if (node.matches("iframe, object, embed")) return true;
+    if (node.localName === "script") {
+      const type = (node.getAttribute("type") ?? "").trim().toLowerCase();
+      if (type === "module" || (!type || classicScript.test(type)) && !node.hasAttribute("nomodule")) return true;
+    }
+    return node.getAttributeNames().some(name => name.startsWith("on") && name in node);
+  };
+  const visited = new WeakSet<Element>();
+  const sawMotion = (root: Node) => {
+    if (!(root instanceof Element)) return false;
+    for (const element of [root, ...root.querySelectorAll("*")]) {
+      if (visited.has(element)) continue;
+      visited.add(element);
+      if (canRun(element)) return true;
+    }
+    return false;
+  };
+  // Store potential behavior during initialization, before a script can remove its tag.
+  const active = (mutations: MutationRecord[]) => mutations.some(mutation => [...mutation.addedNodes].some(sawMotion));
+  let observed = false;
+  const probe = new MutationObserver(mutations => {
+    if (active(mutations)) {
+      observed = true;
+      probe.disconnect();
+    }
+  });
+  probe.observe(document, { childList: true, subtree: true });
+  host.__scHasAuthoredMotion = () => {
+    observed ||= active(probe.takeRecords());
+    probe.disconnect();
+    delete host.__scHasAuthoredMotion;
+    return observed || typeof window.renderAt === "function" || [...document.querySelectorAll("*")].some(canRun);
+  };
+}
+
+/** Use the exported frame's camera window, including its rounding to capture pixels. */
+export async function sceneClip(page: Page, frame: Pick<RenderOpts, "width" | "height" | "scale" | "crop">) {
+  if (!frame.crop) return undefined;
+  const mid = await page.evaluate(() => window.__stage.focusX());
+  const left = Math.max(0, Math.min(frame.width - frame.crop.width, mid - frame.crop.width / 2));
+  return { x: Math.round(left * frame.scale) / frame.scale, y: 0, width: frame.crop.width, height: frame.height };
+}
+
+/** Advance the page and its embedded compositions in capture order. */
+export async function seekScenePage(page: Page, time: number, observeTarget?: string): Promise<boolean> {
+  const seen = await page.evaluate(async ({t, target}) => {
+    await window.__clock.seek(t);
+    return !target || window.__stage.shown(target);
+  }, {t:time, target:observeTarget});
+  for (const frame of page.frames()) {
+    if (frame === page.mainFrame()) continue;
+    await frame.evaluate((t) => window.__clock?.seek(t), time).catch(() => {});
+  }
+  return seen;
+}
+
+export async function motionSampleTimes(page: Page, scene: RenderScene,
+  frame: Pick<RenderOpts, "motionBlur" | "fps" | "freeze">, time: number,
+): Promise<number[]> {
+  const blur = frame.motionBlur;
+  if (!blur || blur.samples <= 1 || frame.freeze !== undefined || scene.__overlayOnly
+    || !await page.evaluate(t => window.__stage.moving(t), time)) return [];
+  return Array.from({ length: blur.samples }, (_, index) =>
+    time + ((index + 0.5) / blur.samples - 0.5) * blur.shutter / frame.fps);
+}
+
+export async function invalidCameraTargets(page: Page, targets: string[]): Promise<string[]> {
+  if (!targets.length) return [];
+  return page.evaluate(selectors => selectors.filter(selector => {
+    try { document.querySelector(selector); return false; }
+    catch { return true; }
+  }), targets);
+}
+
+/** Load the same browser scene for inspection, previews and recording. */
+export async function mountScenePage(browser: Browser, scene: RenderScene,
+  o: Pick<RenderOpts, "width" | "height" | "scale" | "crop">,
+  options: { inspect?: "bindings" | "frame"; inspectFocus?: boolean; trackInputs?: boolean } = {},
+) {
+  const ctx = await browser.newContext({
+    viewport: { width: o.width, height: o.height },
+    deviceScaleFactor: o.scale,
+  });
+  try {
+    // Часы внедряются ДО документа — иначе композиция успеет прочитать реальные.
+    await ctx.addInitScript({ content: CLOCK });
+    // Композиция — тоже до документа, а не тегом <script> в него. Причина
+    // в подложках-снимках интерфейса: в файле MHTML скрипты документа
+    // не исполняются вовсе, и добавленный тег молча ничего не делает,
+    // а кадр при этом получается — просто без зума и подсветки.
+    await ctx.addInitScript({ content: options.inspectFocus
+      ? STAGE + "\n;(" + watchAuthoredMotion.toString() + ")();" : STAGE });
+    const page = await ctx.newPage();
+    const renderInputs = options.trackInputs ? recordRenderInputs(page, scene.__src ?? HERE) : async () => [];
+    // Снимок интерфейса самодостаточен: сеть в прогоне запрещена, чтобы
+    // «работает» не означало «дотянулось до живого сервера».
+    if (scene.offline) {
+      await page.route("**", (r) =>
+        r.request().url().startsWith("file:") ? r.continue() : r.abort());
+    }
+    if (scene.__overlayOnly) {
+      await page.goto("about:blank");
+      await page.evaluate(() => { document.documentElement.style.background = "transparent"; });
+    } else {
+      await page.goto(pathToFileURL(resolve(scene.__src ?? HERE, scene.page)).href, {
+        waitUntil: "load",
+      });
+    }
+    // Direct scene.json/pitch consumers bypass parseSource. Normalize their
+    // cards too, so automatic reading time matches the rendered duration.
+    let staged = scene.overlay
+      ? { ...scene, overlay: parseOverlay(JSON.stringify(scene.overlay)) } : scene;
+    // Шрифты темы — из набора, вшитыми в страницу; кадр снимается только после того, как они
+    // загружены на латинице и кириллице, и слайд перемерен уже ими.
+    const families = themeFamilies(scene.theme as Record<string, string> | undefined).map((f) => f.family);
+    const authoredMotion = Boolean(options.inspectFocus) && !scene.__overlayOnly && await page.evaluate(() =>
+      (window as Window & { __scHasAuthoredMotion?: () => boolean }).__scHasAuthoredMotion?.() ?? false);
+    const invalidTarget = typeof scene.target === "string" && scene.target && scene.target !== "body"
+      ? (await invalidCameraTargets(page, [scene.target]))[0] : undefined;
+    if (invalidTarget) {
+      if (!options.inspect) throw new Error(`Invalid scene camera selector: ${invalidTarget}`);
+      // Continue independent checks after recording a definitive camera error.
+      staged = { ...staged, target: undefined, focusRoot: staged.focusRoot ?? invalidTarget };
+    }
+    const issue = await page.evaluate(({ material, inspection }) => window.__stage.mount(material, inspection), {
+      inspection: invalidTarget ? "camera-invalid" as const : options.inspect,
+      material: { ...staged, __fontCss: fontFaceCss(scene.theme as Record<string, string> | undefined),
+        ...(o.crop ? { __cropWidth: o.crop.width, ...(o.crop.overview ? { __uiOverview: true } : {}) } : {}) },
+    });
+    if (families.length) {
+      await page.evaluate(async ({ fams, probe }) => {
+        await Promise.all(fams.flatMap((f) => ["400", "700"].map((w) => document.fonts.load(`${w} 40px "${f}"`, probe))));
+        await document.fonts.ready;
+        (window as unknown as { __refit?: () => void }).__refit?.();
+      }, { fams: families, probe: FONT_PROBE });
+    }
+    return { context: ctx, page, renderInputs, authoredMotion, invalidTarget, issue };
+  } catch (error) {
+    await ctx.close();
+    throw error;
+  }
+}

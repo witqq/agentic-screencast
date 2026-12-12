@@ -1,0 +1,75 @@
+{
+  "genre": "reel",
+  "direction": "vertical-burst",
+  "voice": {
+    "engine": "stub",
+    "name": "silent",
+    "cps": 13
+  },
+  "frame": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "kind": "reveal",
+      "climax": true,
+      "material": {
+        "source": "pages/reel-hook.html"
+      },
+      "beats": [
+        {
+          "text": "На бумаге читается слово «лес».",
+          "target": "result",
+          "motion": "still"
+        },
+        {
+          "text": "А как оно выглядит на самом штампе?",
+          "motion": "kinetic"
+        }
+      ]
+    },
+    {
+      "id": "motion",
+      "kind": "transformation",
+      "seam": "surge",
+      "material": {
+        "source": "pages/reel-motion.html"
+      },
+      "beats": [
+        {
+          "text": "На штампе буквы вырезаны зеркально.",
+          "target": "request",
+          "motion": "still"
+        },
+        {
+          "text": "Прижмём его к бумаге.",
+          "target": "result",
+          "motion": "still"
+        }
+      ]
+    },
+    {
+      "id": "loop",
+      "kind": "contrast",
+      "seam": "scale",
+      "material": {
+        "source": "pages/reel-loop.html"
+      },
+      "beats": [
+        {
+          "text": "Теперь слово читается слева направо.",
+          "target": "result",
+          "motion": "still"
+        },
+        {
+          "text": "Осталось добавить к нему три ели.",
+          "target": "cta",
+          "motion": "still"
+        }
+      ]
+    }
+  ]
+}

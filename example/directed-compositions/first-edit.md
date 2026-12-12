@@ -21,7 +21,7 @@ report: reports/first-edit/report.md
 target: [data-composition-id="first-edit"]
 mustRead: [data-composition-object="shape"]
 zoom: 1
-spotFrom: 999s
+spotFrom: none
 fade: none
 transition: zoom 0.6
 stills: b3+0.8 :: Shape holds the edited value

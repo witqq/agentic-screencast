@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="bike">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Полтора оборота</title>
+  <link rel="stylesheet" href="starter.css">
+</head>
+<body>
+<main data-at="b2">
+  <svg class="art" viewBox="0 0 500 300" role="img" aria-label="Передняя звезда на 36 зубьев и задняя на 24">
+    <g transform="translate(132 150)">
+      <g class="wheel" data-teeth="36">
+        <circle r="108" fill="none" stroke="#85efda" stroke-width="12" pathLength="72" stroke-dasharray="1 1"/>
+        <circle r="102" fill="#173643" stroke="#85efda" stroke-width="5"/>
+        <path d="M0 -101V101M-101 0H101" stroke="#85efda" stroke-width="6"/>
+        <circle r="13" fill="#10232c" stroke="#85efda" stroke-width="6"/>
+        <circle cy="-101" r="11" fill="#ffb965"/>
+      </g>
+    </g>
+    <g transform="translate(382 150)">
+      <g class="wheel" data-teeth="24">
+        <circle r="72" fill="none" stroke="#f2fcff" stroke-width="12" pathLength="48" stroke-dasharray="1 1"/>
+        <circle r="66" fill="#173643" stroke="#f2fcff" stroke-width="5"/>
+        <path d="M0 -65V65M-65 0H65" stroke="#f2fcff" stroke-width="6"/>
+        <circle r="13" fill="#10232c" stroke="#f2fcff" stroke-width="6"/>
+        <circle cy="-65" r="11" fill="#ffb965"/>
+      </g>
+    </g>
+    <path d="M147.55 43.13L392.37 78.75A72 72 0 0 1 392.37 221.25L147.55 256.87A108 108 0 1 1 147.55 43.13Z" stroke="#99b8c5" fill="none" stroke-width="4"/>
+  </svg>
+  <section>
+    <small>Смена передачи</small>
+    <h1 data-cinematic-target="proof">Сзади 24 зуба</h1>
+    <div class="answer" data-cinematic-target="evidence">
+      <p class="formula">36 ÷ 24 = <strong>1,5</strong></p>
+      <p>Полтора оборота задней звезды</p>
+    </div>
+  </section>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = (t, timeline) => {
+  const start = Number(stage.dataset.at);
+  const p = Math.min(1, Math.max(0, (t - start) / ((timeline.duration - start) * .68)));
+  for (const wheel of document.querySelectorAll(".wheel")) {
+    wheel.setAttribute("transform", "rotate(" + (360 * p * 36 / Number(wheel.dataset.teeth)) + ")");
+  }
+  stage.style.setProperty("--p", Math.min(1, p * 5));
+};
+</script>
+</body>
+</html>

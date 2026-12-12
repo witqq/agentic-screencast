@@ -15,8 +15,8 @@ const ENTRY = resolve(ROOT, "dist", "agentic-screencast.js");
 
 /** Правила, на которые можно ссылаться: номер и название в том виде, в каком ссылки их подразумевают. */
 const RULES: Array<[number, string]> = [
-  [1, "The genre: a short film, not a screen recording"],
-  [2, "The subject comes from the source, never from imagination"],
+  [1, "Choose the form for the viewer"],
+  [2, "Separate observed facts, proposed ideas and fiction"],
   [3, "Parts follow a meaningful order and preserve context"],
   [4, "Narration is one continuous text, cut afterwards"],
   [5, "One text layer at a time"],
@@ -29,12 +29,12 @@ const RULES: Array<[number, string]> = [
   [12, "Show what it holds under load"],
   [13, "The animation being filmed must itself be worth filming"],
   [14, "Verify by measurement, not impression"],
-  [15, "Ask before building"],
+  [15, "Resolve only consequential unknowns"],
   [16, "A caption must say what is on screen right now"],
   [17, "Stop time inside the shot, do not cut to a still"],
   [18, "Choose isolation or additive emphasis for the evidence"],
   [19, "Screen recording has its own frame budget — measure it"],
-  [21, "Film a live application in ONE unbroken take"],
+  [21, "Keep continuity across a live task"],
   [22, "Time marks must come from the recording, not from the wall clock"],
   [23, "When debug chrome is to be hidden, hide it AFTER it exists, and verify it is gone"],
   [24, "A card arrives as an object, not as a sticker"],
@@ -77,7 +77,7 @@ const RULES: Array<[number, string]> = [
   [61, "A sound accent follows the law of a colour accent"],
   [62, "The subtitle face is chosen, and the word lights by colour only"],
   [63, "Choose film treatment for the subject and protect evidence"],
-  [64, "The first three seconds show the product"],
+  [64, "Give the opening distinctive evidence"],
   [65, "The film ends on its result"],
   [66, "Coordinate motion around an understandable focus"],
 ];

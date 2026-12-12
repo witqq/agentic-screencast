@@ -90,7 +90,10 @@ export function highlight(text: string, range?: string): Array<{ no: number; htm
 export function codeFragment(text: string, range?: string): string {
   const palette = resolveTheme("neutral", undefined, "dark");
   const lines = highlight(text,range).map(l => l.html.replace(/<\/?i>/g,"").replace(/<span class="tk-(\w+)">/g,
-    (_,role:string) => '<span class="tk-'+role+'" style="color:'+palette["--code-"+role]+'">'));
+    (_, role: string) => {
+      const token = "--code-" + role;
+      return '<span class="tk-' + role + '" style="color:var(' + token + ',' + palette[token] + ')">';
+    }));
   return '<pre style="background:var(--code-bg,'+palette["--code-bg"]+');color:var(--code-ink,'+palette["--code-ink"]+')"><code>'+lines.join("\n")+'</code></pre>';
 }
 

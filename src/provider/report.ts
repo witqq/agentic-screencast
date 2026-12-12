@@ -82,7 +82,7 @@ function compilerEntry(filmDir: string): string {
  */
 const SCENE_DEFAULTS = { topbar: false, review: false, schemeToggle: false, themeSwitcher: false };
 
-interface ReviewedComposition {id:string; cues:Array<Record<string,string>>}
+export interface ReviewedComposition {id:string; cues:Array<Record<string,string>>}
 export async function reviewCompositions(dir: string, fields: Record<string,string|undefined>): Promise<ReviewedComposition[]> {
   const compiler = await import(pathToFileURL(compilerEntry(dir)).href);
   const input = resolve(dir, fields.report!);
@@ -108,6 +108,7 @@ export async function reviewCompositions(dir: string, fields: Record<string,stri
       await page.route(/^https?:/, route => route.abort());
       await page.goto(pathToFileURL(output).href);
       const id = await page.evaluate(selectedComposition,fields.target);
+      if (id === null) throw new SourceError(`Report camera target is missing: ${fields.target}`);
       return id ? all.filter(c => c.id === id) : all;
     } finally { await browser.close(); }
   } finally { await rm(temporary,{recursive:true,force:true}); }

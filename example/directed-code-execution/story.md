@@ -10,7 +10,7 @@ captions: {"style":"subtitle","everywhere":true,"srt":true}
 report: report.md
 target: [data-composition-id="address"]
 zoom: 1
-spotFrom: 999s
+spotFrom: none
 captions: top
 fade: none
 spotlight: [{"target":"[data-composition-id=address] [data-composition-object=code] pre .line:nth-child(2)","at":"b2","until":"b2.end-0.8","scale":3,"move":1.2,"pan":true,"ring":false,"dim":0}]
@@ -27,7 +27,7 @@ stills: b2+1 :: метод и пояснение | b3+1.7 :: результат
 report: report.md
 target: [data-composition-id="source-lines"]
 zoom: 1
-spotFrom: 999s
+spotFrom: none
 captions: top
 transition: push 0.5 up
 spotlight: [{"target":"[data-composition-id=source-lines] [data-composition-object=code] pre .line:nth-child(8)","at":"b2","until":"b2.end-0.8","scale":3,"move":1.2,"pan":true,"ring":false,"dim":0}]

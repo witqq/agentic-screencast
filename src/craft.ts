@@ -5,11 +5,38 @@
 // Текст правил не копируется: команда читает заголовок и первый абзац правила из
 // docs/film-craft.md, поэтому знание живёт в одном месте. Здесь лежит только то, какие правила
 // относятся к теме. Находка `lint` или сборки тоже тема: `craft still-scene` — её правило.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { PRODUCT_ROOT } from "./self-hash.js";
 import { RULES } from "./rules.js";
 import { msg } from "./msg.js";
+
+/** Search the guides shipped with this CLI. No embedding service or second copy of the knowledge base. */
+export function findCraft(phrase: string) {
+  const query = phrase.trim().toLowerCase();
+  if (!query) throw new Error("Specify a phrase after --find.");
+  const root = resolve(PRODUCT_ROOT, "docs");
+  const hits: Array<{ file: string; line: number; heading: string; excerpt: string; rank: number }> = [];
+  for (const dir of [root, resolve(root, "research")]) {
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir).filter(name => name.endsWith(".md") && name !== "RELEASING.md").sort()) {
+      const file = resolve(dir, name);
+      let heading = name, found = false;
+      const lines = readFileSync(file, "utf8").split("\n");
+      for (const [index, raw] of lines.entries()) {
+        const title = /^#{1,6}\s+(.+)/u.exec(raw)?.[1];
+        if (title) { heading = title; found = false; }
+        if (found) continue;
+        const at = raw.toLowerCase().indexOf(query);
+        if (at === -1) continue;
+        const excerpt = (title ? lines.slice(index + 1, index + 4).join(" ") : raw.slice(Math.max(0, at - 66))).trim().slice(0, 210);
+        hits.push({ file, line: index + 1, heading, excerpt, rank: title ? 0 : name === "atlas.md" ? 2 : 1 });
+        found = true;
+      }
+    }
+  }
+  return hits.sort((a,b) => a.rank - b.rank).slice(0, 8).map(({rank:_rank, ...hit}) => hit);
+}
 
 /** Тема → номера правил film-craft, по порядку важности для решения. */
 export const TOPICS: Record<string, number[]> = {
@@ -37,19 +64,69 @@ export const TOPICS: Record<string, number[]> = {
   // жанры
   "product-demo": [40, 41, 27, 12, 64, 65],
   explainer: [3, 4, 41, 13, 65],
-  pitch: [64, 40, 41, 65, 2],
+  pitch: [4, 56, 49, 40, 65, 2],
+  brief: [26, 15, 49, 11],
+  audience: [49, 26, 3, 57],
+  opening: [3, 40, 49],
+  hook: [3, 40, 65],
+  coherence: [3, 4, 41],
+  language: [4, 44, 49],
+  narration: [4, 16, 44, 56],
+  handoff: [47, 39, 14, 31, 57],
+  debugging: [23, 29, 22, 38, 47],
+  material: [30, 43, 42, 28, 2],
+  research: [56, 2, 11, 41, 3],
+  technical: [3, 18, 33, 56, 60],
+  hold: [9, 18, 33, 50],
+  landing: [49, 40, 43, 61, 65],
+  cinematic: [43, 66, 52, 63, 61],
+  reveal: [40, 59, 66],
+  transformation: [3, 52, 66],
+  assembly: [9, 59, 66],
+  proof: [56, 2, 18, 33],
+  mechanism: [3, 18, 9, 66],
+  contrast: [33, 56, 43, 18],
   reel: [64, 58, 35, 65, 66],
   release: [2, 27, 40, 64, 65],
   story: [1, 2, 4, 40, 41, 64, 65],
 };
 
-export interface CraftRule { rule: string; title: string; text: string }
+const routes: Record<string, [string, string, string]> = {
+  opening: ["Who is making a choice, and why now? Name the concrete situation before the first unfamiliar term. For a lookup, open with the answer.", "example/idea-video.md", "help video"],
+  hook: ["Give the viewer something real to anticipate. Six minutes to the street, two flights of stairs, one heavy case. Show how the choice plays out.", "example/idea-video.md", "help slides"],
+  coherence: ["Read just the claim of each scene. If a link is missing, name the event or assumption that makes the next fact relevant. Rain added 20 litres, so the drop of 10 hides a withdrawal of 30.", "example/technical-views/cycle-story.md", "help composition"],
+  language: ["Restore the actor and action. Replace ‘Implementation of a rate adjustment occurs’ with ‘At 20 prints the shop charges three coins per print.’ Keep qualifications and exact terms.", "example/technical-views/policy-story.md", "help voice"],
+  narration: ["Read the actual spoken words without the pictures once a passage feels hard to follow. Replace a vague pronoun, give the missing premise or split the turn before adjusting timing.", "example/technical-views/light/story.md", "help voice"],
+  pitch: ["Separate evidence from a prediction. Give the listener a decision and the cheapest experiment that could change it.", "example/idea-video.md", "help slides"],
+  research: ["Keep the source and uncertainty with the claim. Show which observation would reverse the recommendation.", "example/idea-video.md", "help slides"],
+  technical: ["Follow one real input through its owner and receiver. Change just that input to expose the branch.", "example/technical-views/decision-story.md", "schema report"],
+  hold: ["Keep the cause and outcome in one view. Use @hold then @with for the full spoken interval.", "example/technical-views/policy-story.md", "schema page"],
+  landing: ["Give the page a useful poster and one self-contained action or story beat. Export captions beside chapters.", "example/storytelling/story.md", "help web"],
+  report: ["Use a selected Agentic Report composition when its objects already explain the relationship.", "example/directed-compositions/change-event.md", "schema report"],
+  camera: ["Establish the wider layout before approaching a detail. Keep the final state readable.", "example/interface-overview/story.md", "help overlay"],
+  cinematic: ["Use named subjects when the event, framing and speech need independent timing.", "example/motion/mechanism-data.cinematic.json", "schema cinematic"],
+  reveal: ["Uncover the consequence after the subject is recognizable.", "example/motion/masked-reveal.cinematic.json", "schema cinematic"],
+  transformation: ["Preserve one landmark across the change.", "example/motion/transformation-continuity.cinematic.json", "schema cinematic"],
+  contrast: ["Keep both states on the same scale while their difference appears.", "example/motion/kinetic-typography.cinematic.json", "schema cinematic"],
+  mechanism: ["Move only what the operation changes. Keep the owner visible.", "example/motion/mechanism-data.cinematic.json", "schema cinematic"],
+  vertical: ["Check the result at phone width, including any player controls.", "example/motion/vertical-reel.cinematic.json", "help vertical"],
+};
+export function craftRoute(topic: string) {
+  const route = routes[topic] ?? (["assembly", "proof"].includes(topic) ? routes.cinematic : undefined);
+  if (!Array.isArray(route)) return undefined;
+  const [decision, file, syntax] = route;
+  return { decision, example: resolve(PRODUCT_ROOT, file), syntax: "agentic-screencast " + syntax };
+}
+
+export interface CraftRule { rule: string; title: string; text: string; counterexample?: string }
 
 /** Правило film-craft по номеру: заголовок и первый абзац — само правило, без контрпримера. */
 function ruleOf(doc: string, n: number): CraftRule {
   const m = new RegExp(`\\n## ${n}\\. ([^\\n]+)\\n\\n([\\s\\S]*?)(?:\\n\\n|$)`, "u").exec(doc);
   if (!m) throw new Error(`film-craft has no rule ${n}`);
-  return { rule: `FC-${n}`, title: m[1]!.trim(), text: m[2]!.replace(/\s+/gu, " ").trim() };
+  const section = doc.slice(m.index).split(/\n## \d+\. /u)[1] ?? "";
+  const counterexample = /\*\*Counter-example\.\*\*\s*([\s\S]+?)(?:\n\n|$)/u.exec(section)?.[1]?.replace(/\s+/gu, " ").trim();
+  return { rule: `FC-${n}`, counterexample, title: m[1]!.trim(), text: m[2]!.replace(/\s+/gu, " ").trim() };
 }
 
 export function craftTopics(): string[] {
@@ -61,8 +138,8 @@ export function craft(topic: string): CraftRule[] {
   const file = resolve(PRODUCT_ROOT, "docs", "film-craft.md");
   if (!existsSync(file)) throw new Error(msg("craft.noDoc", { path: file }));
   const doc = readFileSync(file, "utf8");
-  const finding = RULES[topic];
-  const numbers = TOPICS[topic] ?? (finding?.startsWith("FC-") ? [Number(finding.slice(3))] : undefined);
+  const finding = /^FC-\d+$/u.test(topic) ? topic : Object.hasOwn(RULES, topic) ? RULES[topic] : undefined;
+  const numbers = (Object.hasOwn(TOPICS, topic) ? TOPICS[topic] : undefined) ?? (finding?.startsWith("FC-") ? [Number(finding.slice(3))] : undefined);
   if (!numbers) throw new Error(msg("craft.unknown", { topic, topics: Object.keys(TOPICS).join(", ") }));
   return numbers.map((n) => ruleOf(doc, n));
 }

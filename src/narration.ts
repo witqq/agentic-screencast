@@ -47,11 +47,12 @@ export function measureNarration(film: string, wav: string, start: number, durat
 
 type Sample = ReturnType<typeof measureNarration>;
 type Receipt = { narration?: string; beats?: {start:number; spoken:number; narration?:Sample}[];
-  audit?: {measured?: {audioStreams?:number}}; audio?: {encoded?: {truePeak?:number|null}} };
+  audit?: {measured?: {audioStreams?:number}} };
 
 export function narrationFindings(report: Receipt, mode: NarrationMode): string[] {
   if (mode !== report.narration) return ["Build with --narration " + mode];
-  if (mode === "silent") return report.audit?.measured?.audioStreams === 0 || report.audio?.encoded?.truePeak === null ? [] : ["Expected a silent export"];
+  if (mode === "silent") return report.audit?.measured?.audioStreams === 0 ? [] : ["Expected a silent export without an audio stream"];
+  if (report.audit?.measured?.audioStreams !== 1) return ["Expected one audio stream for a spoken export"];
   if (!report.beats?.length) return ["No narration beats"];
   return report.beats.flatMap((beat,i) => {
     const s = beat.narration;

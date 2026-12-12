@@ -62,14 +62,18 @@
     return acc;
   }
 
+  const animationsOf = (root: AnimRoot): Animation[] => root.getAnimations?.() ?? [];
+  const svgAnimations = "svg animate, svg animateMotion, svg animateTransform, svg set, svg discard";
+
   window.__clock = {
+    hasAnimations: () => roots().some(root => animationsOf(root).length > 0) || Boolean(document.querySelector(svgAnimations)),
     /** Выставить время кадра и привести всю страницу в состояние этого момента. */
     seek(tSeconds: number): void {
       now = tSeconds * 1000;
 
       // 1. Web Animations во всех корнях, включая shadow DOM.
       for (const r of roots()) {
-        for (const a of r.getAnimations ? r.getAnimations() : []) {
+        for (const a of animationsOf(r)) {
           try {
             a.pause();
             a.currentTime = now;

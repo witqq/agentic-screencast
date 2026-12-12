@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="folds">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Сгиб пополам</title>
+  <link rel="stylesheet" href="starter.css">
+</head>
+<body>
+<main data-at="b2">
+  <div class="layers" style="--n:2" role="img" aria-label="Бумага в 2 слоя">
+    <i style="--i:0"></i>
+    <i style="--i:1" class="extra"></i>
+  </div>
+  <section>
+    <small>Бумага · первый сгиб</small>
+    <div class="swap">
+      <h1 data-cinematic-target="hook">Один лист</h1>
+      <h1 data-cinematic-target="product">Два слоя</h1>
+    </div>
+  </section>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>

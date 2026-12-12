@@ -95,3 +95,34 @@ test("pitch shifts a beat's voice by semitones and keeps its length", () => {
   const bad = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.match(bad.stderr, /voice\.pitch: expected semitones from -12 to 12/);
 });
+
+test("a silent render preserves film-wide visuals and skips the declared soundtrack", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-silent-mix-"));
+  writeFileSync(join(dir, "clock.wav"), "a deliberately invalid soundtrack that must never be mixed");
+  writeFileSync(join(dir, "story.md"), [
+    "# Silent",
+    'music: {"file":"clock.wav","bpm":120}',
+    'frame: {"width":320,"height":180,"fps":5,"scale":1}',
+    'progress: {"position":"bottom"}',
+    "pronounce: unused-dictionary.json",
+    "## a · slides.number",
+    "values: 1 :: First",
+    "",
+    "The first state.",
+    "~ The first state.",
+    "## b · slides.number",
+    "values: 2 :: Second",
+    "transition: cut",
+    "",
+    "The second state.",
+    "~ The second state.",
+  ].join("\n"));
+  const run = spawnSync(process.execPath, [ENTRY, "build", "story.md", "--narration", "silent", "--out", "silent.mp4"],
+    { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
+  assert.equal(run.status, 0, run.stderr);
+  const receipt = JSON.parse(run.stdout);
+  assert.equal(receipt.narration, "silent");
+  assert.equal(receipt.audit.measured.audioStreams, 0);
+  assert.deepEqual(receipt.audit.issues, []);
+  assert.equal(receipt.scenes.length, 2);
+});

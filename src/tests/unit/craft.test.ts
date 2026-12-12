@@ -3,8 +3,26 @@
 // неизвестная тема — ошибка с перечнем тем.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { craft, TOPICS } from "../../craft.js";
+import { readFileSync } from "node:fs";
+import { craft, TOPICS, craftTopics, findCraft } from "../../craft.js";
 import { RULES } from "../../rules.js";
+
+test("search reaches the shipped measurement notes and returns an openable passage", () => {
+  const hit = findCraft("Cyrillic coverage").find(item => item.file.endsWith("fonts.md"));
+  assert.ok(hit);
+  assert.match(readFileSync(hit.file,"utf8").split("\n")[hit.line-1]!, /Cyrillic coverage/iu);
+});
+
+test("each published directing rule has a decision or a finding, and an individual lookup", () => {
+  const doc = readFileSync(new URL("../../../docs/film-craft.md", import.meta.url), "utf8");
+  const reachable = new Set(craftTopics().flatMap(topic => craft(topic).map(item => item.rule)));
+  for (const match of doc.matchAll(/^## (\d+)\. (.+)$/gmu)) {
+    const id = "FC-" + match[1];
+    assert.ok(reachable.has(id), id);
+    assert.equal(craft(id)[0]?.title, match[2]);
+  }
+  assert.match(craft("FC-4")[0]?.counterexample ?? "", /labels/iu);
+});
 
 test("every craft topic gives 3–7 film-craft rules with a title and a statement", () => {
   for (const topic of Object.keys(TOPICS)) {

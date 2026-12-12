@@ -1,0 +1,95 @@
+/* Every shot leaves the upper and lower edges open for captions. */
+* { box-sizing: border-box }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden }
+body { color: var(--fg); background: var(--paper); font: 500 4vmin/1.26 system-ui, sans-serif }
+main {
+  --p: 1;
+  position: absolute; inset: 14% 8% 19%;
+  display: grid; grid-template-columns: 44% 51%; gap: 5%; align-items: center;
+}
+section { min-width: 0 }
+h1, p { margin: 0; text-wrap: balance }
+h1 { font-size: 7.8vmin; line-height: 1.05; letter-spacing: -.045em }
+p { margin-top: 3vmin }
+small { display: block; margin-bottom: 2.8vmin; font: bold 2.7vmin/1.25 monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--tone) }
+strong { color: var(--tone) }
+.art { width: 100%; max-height: 58vh }
+.swap { display: grid }
+.swap > * { grid-area: 1 / 1 }
+.swap:has(.is-result) > :first-child, html:not([data-cinematic-kind]) .swap > :first-child { visibility: hidden }
+.answer { opacity: var(--p); translate: 0 calc((1 - var(--p)) * 2vmin) }
+.line { padding: 2.5vmin 0; border-top: .22vmin solid currentColor; display: flex; justify-content: space-between; gap: .75em }
+
+.clay { --paper: #ffefd9; --fg: #29231d; --tone: #964329 }
+.clay h1, .bakery h1, .coast h1 { font-family: Georgia, serif; font-weight: 500 }
+.clay .swap p { font-weight: 700; color: #234c47 }
+.wheels { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2vmin; padding: 1.5vmin 5vmin 1.5vmin 0; border-right: 1vmin double #548983 }
+.wheels i { display: grid; place-items: center; justify-self: center; width: 14vmin; aspect-ratio: 1; border-radius: 50%; border: .6vmin double; font: 600 4.5vmin system-ui }
+.wheels i:nth-child(even) { color: #fff5df; background: #234c47; scale: calc(.94 + .06 * var(--p)) }
+.wheels i:nth-child(2) { color: inherit; background: transparent; scale: 1 }
+.bakery { --paper: #fcf4df; --fg: #3d261a; --tone: #a23d12 }
+.bread { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2.8vmin; padding: 3vmin; background: #4a2d21; border-radius: 2vmin }
+.bread i { display: block; aspect-ratio: 2; border-radius: 45% 45% 37% 37%; background: repeating-linear-gradient(115deg, transparent 0 17%, #ffd785 18% 22%, transparent 23% 27%), linear-gradient(#e9a43c,#be5719); box-shadow: inset 0 -1.6vmin #8f3518 }
+.bread .sold { opacity: calc(1 - .8 * var(--p)); transform: translateY(calc(-1.5vmin * var(--p))) }
+.bakery p { font-variant-numeric: tabular-nums }
+.bakery .price { color: var(--tone); font-weight: 750; font-size: 6vmin }
+.coast { --paper: #091c2f; --fg: #fff7da; --tone: #ffc370 }
+.coast body { background: radial-gradient(ellipse at 32% 40%,#214860,#091c2f 68%) }
+.coast h1 { font-size: 8.5vmin }
+.coast .swap { min-height: 18vmin }
+.bike { --paper: #10232c; --fg: #f0fff7; --tone: #84edd8 }
+.bike body { background-image: radial-gradient(#284552 .13vmin, transparent .16vmin); background-size: 3vmin 3vmin }
+.bike h1 { font-size: 6.4vmin }
+.bike .formula { font-size: 6vmin; letter-spacing: -.04em; font-weight: 750; font-variant-numeric: tabular-nums }
+.album { --paper: #f4f4fa; --fg: #171526; --tone: #6238aa }
+.album main { display: flex; flex-direction: column; justify-content: center; align-items: stretch }
+.album h1 { font-size: 6vmin }
+.photos { display: grid; grid-template-columns: repeat(4,1fr); gap: 2.2vmin }
+.photos figure { margin: 0; border-radius: 1.4vmin; overflow: hidden; position: relative; aspect-ratio: 1; background: #26223e }
+.photos i { display: block; width: 100%; height: 100%; position: relative; background: radial-gradient(circle at 69% 25%, #fff4bd 0 8%, transparent 8.5%), linear-gradient(#ff9271, #ffdb98 63%, #ee8b72 65%) }
+.photos i::before, .photos i::after { content: ""; position: absolute; inset: 22% -15% 0; background: #9c5967; clip-path: polygon(0 60%, 33% 6%, 45% 35%, 58% 17%, 100% 74%, 100% 100%, 0 100%) }
+.photos i::after { background: #3c3048; inset: 56% -4% -1%; scale: -1 1 }
+.photos figure:nth-child(2) i { filter: hue-rotate(184deg); scale: -1 1 }
+.photos figure:nth-child(3) i { filter: hue-rotate(316deg) }
+.photos figure:nth-child(4) i { filter: hue-rotate(224deg); scale: 1.4 }
+.photos.side figure:not(:nth-child(2)) i { rotate: calc((var(--p) - 1) * 90deg) }
+.photos.marked figure:not(:nth-child(2)) { outline: .65vmin solid var(--tone); outline-offset: .3vmin }
+.photos figcaption { position: absolute; top: 1vmin; left: 1vmin; font: 700 2.8vmin monospace; padding: .3em .55em; border-radius: 50%; color: white; background: #22153f }
+.album .bar { display: flex; justify-content: space-between; gap: 2vmin; align-items: center }
+.album .bar p { margin: 0 }
+.album .bar b { padding: 1vmin 2vmin; border-radius: .8vmin; background: #51338e; color: white }
+
+.folds { --paper: #241a57; --fg: #fff9f0; --tone: #cef881 }
+.folds .layers { display: grid; place-items: center; height: 55vmin; perspective: 130vmin; translate: 0 -3vmin }
+.layers i { grid-area: 1/1; display: block; width: var(--size, 68%); aspect-ratio: 1.65; background: #cef881; border: .45vmin solid #241a57; transform: translateY(calc((var(--i) - (var(--n) - 1)/2) * -3.2vmin)) rotateX(56deg) rotateZ(-34deg) }
+.layers i:nth-child(even) { background: #ff9977 }
+.layers i.extra { opacity: var(--p) }
+.layers i:last-child { background: linear-gradient(90deg, transparent 49.5%,#20185645 49.5% 50.5%, transparent 50.5%), #cef881 }
+
+@media (max-aspect-ratio: 5/4) {
+  main { inset: 13% 13% 23%; grid-template-columns: 1fr; gap: 4vmin; align-content: center; text-align: center }
+  .art { max-height: 29vmin }
+  .wheels { width: 37vmin; justify-self: center }
+  .wheels i { width: 8vmin; font-size: 3vmin }
+  .bread { width: 36vmin; justify-self: center; padding: 1vmin; gap: 1vmin }
+  h1, .bike h1, .coast h1 { font-size: 5.4vmin }
+  .coast .swap { min-height: 11vmin }
+  small { font-size: 2.4vmin; margin-bottom: 1vmin }
+  p, .bakery .price, .bike .formula { font-size: 3.8vmin; margin-top: 1vmin }
+  .folds .layers { height: 37vmin; --size: 40% }
+  .album .bar, .line { font-size: 3.2vmin }
+}
+@media (max-aspect-ratio: 3/4) {
+  main { inset: 12% 19% 34% 7%; gap: 5vmin }
+  .art { max-height: 49vmin }
+  .wheels { width: 55vmin }
+  .wheels i { width: 13vmin; font-size: 4vmin }
+  .bread { width: 50vmin; gap: 2vmin; padding: 2vmin }
+  h1, .bike h1, .coast h1 { font-size: 7vmin }
+  .coast .swap { min-height: 15vmin }
+  small { font-size: 3vmin; margin-bottom: 2vmin }
+  p, .bakery .price, .bike .formula { font-size: 4.5vmin; margin-top: 2vmin }
+  .album .photos { grid-template-columns: repeat(2, 1fr); width: 57vmin; align-self: center }
+  .album .bar { flex-direction: column; font-size: 4vmin }
+  .folds .layers { height: 49vmin; --size: 62% }
+}

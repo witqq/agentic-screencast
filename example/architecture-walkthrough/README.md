@@ -5,7 +5,7 @@ Four scenes teach one mechanism: content copying, the time/state/DOM call chain,
 Use Node 24.18 or newer and Screencast's installed package or built checkout. From a new film directory:
 
 ```sh
-npm install --save-dev agentic-report@0.22.0
+npm install --save-dev agentic-report@0.23.0
 node <screencast-root>/example/architecture-walkthrough/prepare.mjs --report ./node_modules/agentic-report
 node <screencast-root>/dist/agentic-screencast.js build story.md --out draft.mp4
 ```

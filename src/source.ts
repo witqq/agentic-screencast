@@ -42,11 +42,15 @@
 // Незнакомое поле — ошибка разбора, а не молчаливое игнорирование:
 // иначе опечатка в имени поля тихо выкинет содержимое слайда.
 
+import { CAPTION_POSITIONS, validateCaptions } from "./caption-options.js";
+import { validSceneId } from "./scene-id.js";
+import { cinematicSource, cinematicPitch, isCinematicSource } from "./cinematic-source.js";
+import type { CinematicFilm } from "./cinematic.js";
 import { parseHits, type Hit } from "./effects.js";
 import { clipToFrame, parseFit, type Fit } from "./fit.js";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { providerFor, type KindSpec } from "./provider/index.js";
+import { isBuiltin as isBuiltinProvider, providerFor, type KindSpec } from "./provider/index.js";
 import { parseOverlay, type SceneOverlay } from "./overlay.js";
 import { resolveTheme, SCHEMES, type Scheme, type ThemeInput } from "./theme.js";
 import { parseSpeed, type SpeedStep } from "./speed.js";
@@ -54,7 +58,7 @@ import { msg, useLang } from "./msg.js";
 import { CUT, parseTransition, ZOOM, type Transition } from "./transition.js";
 import { anchorSeconds, estimateBeats, parseSpotlight, type Spotlight } from "./spotlight.js";
 import { parseStills, type Still } from "./stills.js";
-import { isMarkReference, marksOf, resolveMarks, trimMarks, type AutoZoom, type Trim } from "./marks.js";
+import { isMarkReference, marksOf, resolveMark, resolveMarks, trimMarks, type AutoZoom, type Trim } from "./marks.js";
 import type { Music } from "./mix.js";
 import { parseDevice, type Device } from "./device.js";
 import { parseLook, type Look } from "./look.js";
@@ -87,6 +91,8 @@ export interface BeatFocus {
   target: string;
   expression?: string;
   hold: boolean;
+  alsoVisible?: string[];
+  minSeconds?: number;
 }
 
 export interface Beat {
@@ -108,6 +114,8 @@ export interface RawScene {
   beats: Beat[];
   /** вся речь сцены одной строкой — для подсказки в кадре и отчётов */
   caption: string;
+  /** Names of the take marks resolved from stills against this scene's trim. */
+  stillMarkNames?: string[];
   __line?: number;
   /** The recording UI may omit a scene whose take is still being made. */
   recordUnavailable?: Pick<UnavailableMaterial, "kind" | "file">;
@@ -139,8 +147,8 @@ export type Theme = Record<string, string>;
 /** Всё, что относится к ролику целиком, а не к отдельной сцене. */
 /** Как ролик показывает речь на экране и нужен ли файл субтитров. */
 export interface Captions {
-  /** bar — плашка внизу (умолчание); subtitle — субтитры по тактам; karaoke — с подсветкой слова */
-  style?: "bar" | "subtitle" | "karaoke";
+  /** Способ показа речи в кадре. none оставляет кадр без текста речи. */
+  style?: "bar" | "subtitle" | "karaoke" | "none";
   /** показывать и на тех сценах, где поставщик подпись прячет (слайды) */
   everywhere?: boolean;
   /** положить рядом с MP4 файл субтитров .srt */
@@ -153,7 +161,7 @@ export interface Captions {
   position?: CaptionPosition;
 }
 
-export const CAPTION_POSITIONS = ["bottom", "top", "middle", "auto"] as const;
+export { CAPTION_POSITIONS };
 export type CaptionPosition = typeof CAPTION_POSITIONS[number];
 
 /** Ведущий в кадре: видео в круге поверх всего ролика. */
@@ -200,6 +208,7 @@ export interface Film {
 }
 
 export interface Source {
+  cinematicFilm?: CinematicFilm;
   /** Snapshots of optional inputs at the point where authoring references are resolved. */
   resolvedInputs?: Array<{path: string; digest: string | null}>;
   title: string;
@@ -354,6 +363,9 @@ export interface Deck { slides: Slide[] }
 export interface Focus { sel: string; at: string }
 
 export interface PitchScene {
+  cinematic?: number;
+  captions?: Captions;
+  look?: Look;
   id: string;
   /** поставщик материала и его вид — как их назвал заголовок сцены */
   provider: string;
@@ -365,6 +377,7 @@ export interface PitchScene {
   /** материал — видеофайл, а не страница */
   video?: boolean;
   target?: string;
+  focusRoot?: string;
   mustRead?: string;
   focus?: Focus[];
   offline?: boolean;
@@ -427,6 +440,7 @@ export interface SceneMusic {
 }
 
 export interface Pitch {
+  cinematicFilm?: CinematicFilm;
   scenes: PitchScene[];
   /** Явные части из авторского сценария, независимо от порождённого списка глав. */
   authoredParts?: string[];
@@ -436,6 +450,7 @@ export interface Pitch {
   /** посторонние поставщики: их объявил ролик, и проверкам они тоже нужны */
   providers?: Record<string, string>;
   frame?: Frame;
+  previewCps?: number;
   encode?: Encode;
   theme?: Theme;
   pronounce?: unknown;
@@ -462,7 +477,7 @@ export interface Pitch {
  * Поля, допустимые у ЛЮБОЙ сцены: хвост тишины и временные аннотации
  * принадлежат композиции, а не конкретному поставщику материала.
  */
-export const COMMON: string[] = ["tail", "overlay", "duration", "part", "transition", "fade", "sfx", "music", "flash", "shake", "rgb", "speechAt", "captions", "spotlight", "theme", "stills"];
+export const COMMON: string[] = ["tail", "overlay", "duration", "part", "transition", "fade", "sfx", "music", "flash", "shake", "rgb", "speechAt", "captions", "spotlight", "theme", "stills", "focusRoot"];
 
 /**
  * Состав полей и их обязательность живут у ПОСТАВЩИКА и спрашиваются
@@ -539,6 +554,17 @@ export function beatsOf(prose: string[]): Beat[] {
       const match = /^@(focus|hold)\s+([\w.:-]+)(?:\s+::\s+(.+))?$/.exec(line);
       if (!match || focus) throw new SourceError("Use one @focus or @hold target [:: exact expression] per narration beat.");
       focus = { target: match[2]!, hold: match[1] === "hold", ...(match[3] ? { expression: match[3] } : {}) };
+    } else if (/^@with\b/.test(line)) {
+      const match = /^@with\s+([\w.:-]+(?:\s+[\w.:-]+)*?)(?:\s+for\s+(\d+(?:\.\d+)?)s)?$/.exec(line);
+      const targets = match?.[1]?.split(/\s+/) ?? [];
+      const seconds = match?.[2] === undefined ? undefined : Number(match[2]);
+      if (!focus?.hold || focus.alsoVisible || !targets.length || targets.includes(focus.target)
+        || new Set(targets).size !== targets.length || targets.includes("for")
+        || (seconds !== undefined && (!Number.isFinite(seconds) || seconds <= 0))) {
+        throw new SourceError("After @hold, use one @with otherTarget [anotherTarget] [for 1.5s] with distinct names in the same paragraph.");
+      }
+      focus.alsoVisible = targets;
+      if (seconds !== undefined) focus.minSeconds = seconds;
     } else if (line.startsWith("~")) speech.push(line.slice(1).trim());
     else text.push(line);
   }
@@ -792,8 +818,17 @@ export function localize(folded: Array<{ n: number; line: string }>, want?: stri
   return { lines: out, langs, ...(target ? { variant: target } : {}), dropped, untranslated, errors };
 }
 
-export function parseSource(file: string, opts: { lang?: string; format?: string; recording?: boolean;
-  onlyScene?: string; exceptScene?: string } = {}): Source {
+export interface SourceReadOptions {
+  lang?: string;
+  format?: string;
+  recording?: boolean;
+  onlyScene?: string;
+  exceptScene?: string;
+  beforeSceneValidation?: (header: Readonly<Pick<Source, "voice" | "audio" | "pronounce" | "dir">>, scenes: readonly RawScene[]) => void;
+  builtinProvidersOnly?: boolean;
+}
+
+export function parseSource(file: string, opts: SourceReadOptions = {}): Source {
   // Язык сбрасывается к тому, что задало окружение, и только затем ролик
   // может его назвать. Без сброса язык прошлого разбора оставался бы
   // назначенным: в одном процессе роликов бывает несколько — так, сервер
@@ -801,24 +836,52 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
   // говорил бы языком первого. Обнаружено прогоном: сообщения соседнего
   // разбора приходили на чужом языке.
   useLang(undefined);
+  if (isCinematicSource(file)) {
+    try {
+      const source = cinematicSource(file, opts);
+      useLang(source.lang);
+      opts.beforeSceneValidation?.(source, source.scenes);
+      return source;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") throw error;
+      throw new SourceError((error as Error).message);
+    }
+  }
   const text = readFileSync(file, "utf8");
   const lines = text.split("\n");
   const out: Source = { title: "", voice: null, scenes: [], dir: dirname(resolve(file)) };
   let themeWritten: { line: number; input: ThemeInput } | undefined;
   let schemeLine: number | undefined;
   let lookLine = 1;
-  const spec = (sc: { provider: string; kind: string }): KindSpec => specOf(sc, out.providers ?? {});
+  const spec = (sc: { provider: string; kind: string }): KindSpec => {
+    if (opts.builtinProvidersOnly && !isBuiltinProvider(sc.provider) && Object.hasOwn(out.providers ?? {}, sc.provider)) {
+      throw new SourceError(msg("source.externalProviderPlan", { provider: sc.provider }));
+    }
+    return specOf(sc, out.providers ?? {});
+  };
   let scene: RawScene | null = null;
   let prose: string[] = [];
+  const fieldLines = new Map<RawScene, Array<{ name: string; line: number }>>();
 
   const closeScene = () => {
-    const s = scene;
-    if (!s) return;
+    if (!scene) return;
+    scene.beats = beatsOf(prose);
+    scene.caption = scene.beats.map(beat => beat.text).join(" ").replace(/\s+/g, " ").trim();
+    out.scenes.push(scene);
+    scene = null;
+    prose = [];
+  };
+
+  const validateScene = (s: RawScene) => {
+    try { spec(s); } catch (error) { err(s.__line ?? 0, (error as Error).message); }
+    for (const { name, line } of fieldLines.get(s) ?? []) {
+      if (!spec(s).fields.includes(name) && !COMMON.includes(name)) {
+        err(line, msg("source.badField", { key: name, kind: s.kind }) + didYouMean(name, [...spec(s).fields, ...COMMON]));
+      }
+    }
     const conflicts: string[] = [];
-    const beats = beatsOf(prose);
-    const caption = beats.map((b) => b.text).join(" ").replace(/\s+/g, " ").trim();
+    const beats = s.beats;
     if (s.provider === "video" && beats.some(beat => beat.focus)) throw new SourceError("DOM beat focus needs a rendered scene, not captured video.");
-    s.beats = beats;
     // Речь обязательна всем, кроме видов, объявивших себя молчаливыми:
     // ею задаётся длина сцены, и её отсутствие — почти всегда обрыв
     // сценария. У готового видео длину задаёт файл.
@@ -925,7 +988,10 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
           s.fields.stills = s.fields.stills.split("|").map((item) => {
             const [moment, ...rest] = item.split("::");
             const m = moment!.trim();
-            return m.startsWith("@") ? [`clip:${resolveMarks(m, marks, msg("source.stillsWhere", { id: s.id }))}${m}`, ...rest].join(" ::") : item;
+            const mark = m.startsWith("@") ? resolveMark(m, marks, msg("source.stillsWhere", { id: s.id })) : undefined;
+            if (!mark) return item;
+            (s.stillMarkNames ??= []).push(mark.name);
+            return [`clip:${mark.second}${m}`, ...rest].join(" ::");
           }).join("|");
         } catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
       }
@@ -934,7 +1000,6 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
       if (!missingMaterial && !marksOf(resolve(out.dir, s.fields.file ?? "")))
         err(s.__line ?? 0, msg("source.autoZoomMarks", { id: s.id, file: s.fields.file }));
       try { parseAutoZoom(s.fields.autoZoom); } catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: (e as Error).message })); }
-      if (s.fields.speed) conflicts.push("autoZoom + speed");
     }
     if (s.fields.stills !== undefined) {
       // У видеосцены отметки уже заменены секундами выше (или об ошибке уже сказано там).
@@ -1059,7 +1124,7 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
     // смысл только когда речь сцены разобрана целиком.
     const anchors: string[] = [
       ...(s.fields.at ? s.fields.at.split(/\s+/) : []),
-      ...(s.fields.spotFrom ? [s.fields.spotFrom] : []),
+      ...(s.fields.spotFrom && s.fields.spotFrom !== "none" ? [s.fields.spotFrom] : []),
       ...(s.fields.focus ? s.fields.focus.split("|").map((x) => x.split("@")[1] ?? "") : []),
       ...[...(s.fields.overlay ?? "").matchAll(/"at"\s*:\s*"(b\d[^"]*)"/g)].map((m) => m[1]!),
     ].filter((x) => x.trim());
@@ -1072,11 +1137,7 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
           { anchor: a.trim(), id: s.id, beats: beats.length }));
       }
     }
-    s.caption = caption;
     delete s.__line;
-    out.scenes.push(s);
-    scene = null;
-    prose = [];
   };
 
   // Вариант языка выбирается до разбора: `--lang` у команды доходит сюда окружением.
@@ -1091,7 +1152,8 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
     if (line.startsWith("## ")) {
       closeScene();
       const [id, what] = line.slice(3).split("·").map((s) => s.trim());
-      if (!id || !what) err(n, msg("source.badHeader"));
+      if (!validSceneId(id) || !what) err(n, msg("source.badHeader"));
+      if (out.scenes.some(item => item.id === id)) err(n, msg("source.duplicateScene", { id: id! }));
       // До точки — поставщик материала, после — его вид. Без точки имя
       // значит и то и другое: так устроены поставщики с единственным
       // видом, вроде готовой страницы и готового видео.
@@ -1100,9 +1162,7 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
       const kind = dot > 0 ? what!.slice(dot + 1) : what!;
       scene = { id: id as string, provider: providerName, kind, __line: n,
         fields: {}, beats: [], caption: "" };
-      // Вид проверяется СРАЗУ: иначе опечатка в имени всплывёт много позже,
-      // на первом же поле, и читатель будет чинить поле вместо заголовка.
-      try { spec(scene); } catch (e) { err(n, String((e as Error).message)); }
+      fieldLines.set(scene, []);
       continue;
     }
 
@@ -1194,8 +1254,7 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
         else err(n, msg("source.badFilmField", { key: key! }) + didYouMean(key!, FILM_FIELDS));
         continue;
       }
-      if (!spec(scene).fields.includes(key!) && !COMMON.includes(key!))
-        err(n, msg("source.badField", { key: key!, kind: scene.kind }) + didYouMean(key!, [...spec(scene).fields, ...COMMON]));
+      fieldLines.get(scene)!.push({ name: key!, line: n });
       scene.fields[key!] = value!.trim();
       continue;
     }
@@ -1205,6 +1264,14 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
     else if (line.trim()) err(n, msg("source.textOutside"));
   }
   closeScene();
+  if (!out.scenes.length) err(1, msg("source.noScenes"));
+  const want = opts.format ?? (process.env.AGENTIC_SCREENCAST_FILM_FORMAT || undefined);
+  if (want && want !== (out.format ?? "landscape")) {
+    try { parseFormat(want); } catch (e) { err(1, msg("source.badFormat", { why: (e as Error).message })); }
+    if (out.format && out.format !== "landscape") err(1, msg("source.formatReframe", { format: want, current: out.format }));
+  }
+  opts.beforeSceneValidation?.(out, out.scenes);
+  for (const raw of out.scenes) validateScene(raw);
   // Поле чужого языка выброшено из варианта, но его имя проверяется всё равно:
   // опечатка в `titel.ru` иначе всплыла бы только в сборке на русском.
   for (const d of loc.dropped) {
@@ -1221,10 +1288,7 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
   // Сценарий не переписывается: его страницы свёрстаны в своём кадре, клипы сняты
   // в нём же, и сборка кадрирует их окном нового формата у цели фокуса. Слайды
   // рисуются заново под новый кадр — у них вёрстка и есть содержание.
-  const want = opts.format ?? (process.env.AGENTIC_SCREENCAST_FILM_FORMAT || undefined);
   if (want && want !== (out.format ?? "landscape")) {
-    try { parseFormat(want); } catch (e) { err(1, msg("source.badFormat", { why: (e as Error).message })); }
-    if (out.format && out.format !== "landscape") err(1, msg("source.formatReframe", { format: want, current: out.format }));
     if (want !== "landscape") {
       const src = { width: Number(out.frame?.width ?? 1920), height: Number(out.frame?.height ?? 1080) };
       out.reframe = src;
@@ -1263,7 +1327,6 @@ export function parseSource(file: string, opts: { lang?: string; format?: string
       out.safe = { ...z, top: Math.max(z.top, bar), bottom: Math.max(z.bottom, bar) };
     }
   }
-  if (!out.scenes.length) err(1, msg("source.noScenes"));
   // Ролик без темы носит тему по умолчанию из таблицы тем: запасных значений в коде рисования нет.
   // Схема шапки выбирает светлый или тёмный набор названной темы.
   try { out.theme = resolveTheme(themeWritten?.input, undefined, out.scheme); }
@@ -1297,10 +1360,14 @@ export function sceneTheme(raw: string, film: Theme | undefined, scheme?: Scheme
  * звука. Сборка переводит те же якоря заново по измеренным тактам (`overlayRaw`).
  */
 export function overlayMoment(beats: Beat[], fields: Record<string, string | undefined>, voice: Source["voice"]): (a: string) => number {
-  const cps = Number((voice as { cps?: number } | null)?.cps) > 0 ? Number((voice as { cps: number }).cps) : 15;
-  const { starts, ends } = estimateBeats(beats, Number((fields.speechAt ?? "0").replace(/s$/i, "")) || 0, cps);
+  const { starts, ends } = estimateBeats(beats, Number((fields.speechAt ?? "0").replace(/s$/i, "")) || 0, previewCps(voice));
   const duration = Math.max(ends.at(-1) ?? 0, Number(fields.duration) || 0);
   return (a) => anchorSeconds(a, starts.length ? starts : [0], duration, ends);
+}
+
+function previewCps(voice: Source["voice"]): number {
+  const cps = Number((voice as { cps?: number } | null)?.cps);
+  return Number.isFinite(cps) && cps > 0 ? cps : 15;
 }
 
 /** В накладке есть момент, названный якорем такта, — сборка переводит его по измеренной речи. */
@@ -1339,7 +1406,12 @@ function flowSeams(src: Source, scenes: PitchScene[]): void {
   }
 }
 
+export function speechLeadOf(field: string | undefined): number {
+  return field ? Number(field.replace(/s$/i, "")) : 0;
+}
+
 export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
+  if (src.cinematicFilm) return cinematicPitch(src);
   // Части ролика: явные `part:` берут верх. Если автор назвал части сам, заставки глав и титры
   // (виды с `chapterFrom`) новых частей не открывают — иначе обзор с пятнадцатью частями получал в
   // полосе хода и в главах каждый титр и каждую заставку темы отдельной частью.
@@ -1356,7 +1428,7 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
     const zoom = effects.zoom as Record<string, unknown> | undefined;
     if (zoom) effects.zoom = { ...zoom, scale: Number(f.zoom ?? (zoom.scale as number) ?? 1) };
     const spot = effects.spot as Record<string, unknown> | undefined;
-    if (spot && f.spotFrom) effects.spot = { ...spot, from: f.spotFrom };
+    if (spot && f.spotFrom) effects.spot = f.spotFrom === "none" ? { ...spot, hidden: true } : { ...spot, from: f.spotFrom };
     // Затемнения краёв сцены: поле сцены поверх умолчаний поставщика.
     if (f.fade) effects.fade = { ...(effects.fade as Record<string, unknown> | undefined), ...parseFade(f.fade) };
     return {
@@ -1369,6 +1441,7 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
       ...(spec.offline ? { offline: true } : {}),
       ...(spec.video ? { video: true } : {}),
       ...(f.target ? { target: f.target } : { target: "body" }),
+      ...(f.focusRoot ? { focusRoot: f.focusRoot } : {}),
       ...(f.mustRead ? { mustRead: f.mustRead } : {}),
       // Подвижный фокус: «селектор @ якорь момента», через «|».
       // Кадр при этом стоит на месте — переходит только пятно, вслед
@@ -1398,7 +1471,7 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
       ...(f.stills ? { stills: parseStills(f.stills, `scene ${s.id} stills`) } : {}),
       ...(f.sfx ? { sfx: parseSfx(f.sfx, src.dir, `scene ${s.id} sfx`, /./) } : {}),
       ...(f.music ? { music: parseSceneMusic(f.music, src.dir) } : {}),
-      ...(f.speechAt ? { speechAt: Number(f.speechAt.replace(/s$/i, "")) } : {}),
+      ...(f.speechAt ? { speechAt: speechLeadOf(f.speechAt) } : {}),
       ...(f.captions ? { captionsAt: f.captions.trim() as CaptionPosition } : {}),
       ...(f.flash ? { flash: parseHits(f.flash, "flash") } : {}),
       ...(f.shake ? { shake: parseHits(f.shake, "shake") } : {}),
@@ -1420,7 +1493,7 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
     if (!src.scenes[i]!.fields.fade) fadeOf(cur).in = 0;
   }
   if (src.flow === "auto") flowSeams(src, scenes);
-  const pitch: Pitch = { scenes };
+  const pitch: Pitch = { scenes, previewCps: previewCps(src.voice) };
   if (explicitParts) pitch.authoredParts = src.scenes.flatMap((s) => s.fields.part ? [s.fields.part] : []);
   if (src.tail !== undefined) pitch.tail = src.tail;
   if (src.providers) pitch.providers = src.providers;
@@ -1503,17 +1576,7 @@ export function parseFade(raw: string): { in?: number; out?: number } {
 export function parseCaptions(json: string): Captions {
   const v = objectOf(json, "captions");
   onlyKeys(v, ["style", "everywhere", "srt", "size", "look", "position"], "captions");
-  if (v.position !== undefined && !(CAPTION_POSITIONS as readonly unknown[]).includes(v.position))
-    throw new Error(msg("source.options", { field: "captions.position", options: CAPTION_POSITIONS.join(" | ") }));
-  if (v.look !== undefined && !["outline", "plate"].includes(String(v.look)))
-    throw new Error(msg("source.captionsLook"));
-  if (v.size !== undefined && !(typeof v.size === "number" && v.size >= 0.8 && v.size <= 1.6))
-    throw new Error(msg("source.captionsSize"));
-  if (v.style !== undefined && !["bar", "subtitle", "karaoke"].includes(String(v.style)))
-    throw new Error(msg("source.captionsStyle"));
-  for (const k of ["everywhere", "srt"]) if (v[k] !== undefined && typeof v[k] !== "boolean")
-    throw new Error(msg("source.booleanField", { field: `captions.${k}` }));
-  return v as Captions;
+  return validateCaptions(v);
 }
 
 /** Шапка `pip:` — видео ведущего в круге. */

@@ -15,6 +15,7 @@ import { pushScale } from "./camera.js";
 import type { LiveCameraPlan } from "./capture.js";
 import { marksOf, type Trim } from "./marks.js";
 import type { SceneOverlay } from "./overlay.js";
+import type { Fit } from "./fit.js";
 
 export interface LiveCameraScene {
   id: string;
@@ -24,7 +25,7 @@ export interface LiveCameraScene {
   speed?: unknown[];
   freezeAt?: number;
   device?: unknown;
-  fit?: unknown;
+  fit?: Fit | Fit["mode"];
 }
 
 export type LiveCameraResult =
@@ -40,7 +41,7 @@ export type LiveCameraResult =
 function eligible(s: LiveCameraScene, reframed: boolean): boolean {
   const cues = s.overlay?.camera ?? [];
   return cues.length > 0 && !reframed && !s.speed?.length && s.freezeAt === undefined && !s.device
-    && (s.fit === undefined || s.fit === "contain")
+    && (s.fit === undefined || (typeof s.fit === "string" ? s.fit : s.fit.mode) === "contain")
     && cues.every((c) => c.area && !c.follow && !c.target && !c.pan);
 }
 
@@ -57,11 +58,16 @@ export function mapTime(old: Record<string, number>, fresh: Record<string, numbe
   };
 }
 
-export function liveCamera(s: LiveCameraScene, dir: string, reframed: boolean): LiveCameraResult {
+export function liveCamera(s: LiveCameraScene, dir: string, reframed: boolean,
+  frame?: { width: number; height: number }): LiveCameraResult {
   if (process.env.AGENTIC_SCREENCAST_NO_LIVE_CAMERA === "1" || !eligible(s, reframed)) return { baked: false };
   const take = resolve(dir, s.page);
   const marks = marksOf(take);
   if (!marks?.script || !existsSync(take)) return { baked: false };
+  // Letterboxing changes frame-relative coordinates. Keep the final-frame camera
+  // whenever its coordinates cannot be used directly in the recorded viewport.
+  const size = (marks as { size?: typeof frame }).size;
+  if (frame && size && size.width * frame.height !== size.height * frame.width) return { baked: false };
   const from = s.trim?.from ?? 0;
   const named = Object.entries(marks.marks).sort((a, b) => a[1] - b[1]);
   const cues: LiveCameraPlan["cues"] = s.overlay!.camera!.map((c) => {
@@ -73,7 +79,8 @@ export function liveCamera(s: LiveCameraScene, dir: string, reframed: boolean): 
       keep: Boolean(c.keep), dim: (c.dim ?? 1) > 0 };
   });
   const output = `${take}.${s.id}.cam.webm`;
-  const hash = createHash("md5").update(JSON.stringify({ cues, take: readFileSync(`${take}.marks.json`, "utf8") })).digest("hex");
+  const hash = createHash("md5").update(JSON.stringify({ cues, take: readFileSync(`${take}.marks.json`, "utf8") }))
+    .update(readFileSync(take)).digest("hex");
   const plan: LiveCameraPlan = { source: take, output, hash, trimmed: marks.trimmed, cues };
   let recorded = false;
   if (marksOf(output)?.cameraPlan !== hash || !existsSync(output)) {

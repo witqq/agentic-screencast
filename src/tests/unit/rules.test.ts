@@ -58,9 +58,12 @@ test("lint names a sound file without a line in assets/CREDITS.md, and not one t
   assert.deepEqual(found(), []);
 });
 
-test("the skill's core names 10–15 rules, each a heading of film-craft", () => {
+test("the skill leads to the craft shortlist and its current numbered rules", () => {
   const skill = read("skills/agentic-screencast/SKILL.md");
-  const core = skill.slice(skill.indexOf("## The core"), skill.indexOf("\n## ", skill.indexOf("## The core") + 5));
+  assert.match(skill, /\]\(\.\.\/\.\.\/docs\/knowledge\.md\)/u);
+  const map = read("docs/knowledge.md");
+  assert.match(map, /\]\(film-craft\.md\)/u);
+  const core = map.split("## Craft rules to consult first")[1] ?? "";
   const rules = [...core.matchAll(/^- \*\*(FC-\d+)\*\*/gmu)].map((m) => m[1]!);
   assert.ok(rules.length >= 10 && rules.length <= 15, `${rules.length} core rules`);
   const craft = new Set([...read("docs/film-craft.md").matchAll(/^## (\d+)\. /gmu)].map((m) => `FC-${m[1]}`));

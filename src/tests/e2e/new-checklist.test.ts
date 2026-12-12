@@ -13,7 +13,7 @@ const ENTRY = resolve(ROOT, "dist", "agentic-screencast.js");
 
 test("new writes a film checklist with every film-craft rule and every technique row", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-new-checklist-"));
-  const r = spawnSync("node", [ENTRY, "new", "explainer"], { cwd: dir, encoding: "utf8" });
+  const r = spawnSync("node", [ENTRY, "new", "explainer", "--checklist"], { cwd: dir, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(readdirSync(dir).sort(), ["checklist.md", "pages", "story.md"]);
   const list = readFileSync(join(dir, "checklist.md"), "utf8");

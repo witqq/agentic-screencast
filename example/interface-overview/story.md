@@ -8,7 +8,7 @@ flow: auto
 ## board · page
 page: board.html
 zoom: 1
-spotFrom: 999s
+spotFrom: none
 overlay: {"camera":[{"at":"b2","target":"#orders","scale":1.12,"move":0.9,"hold":1.5,"keep":true,"ring":false,"dim":0.12}]}
 stills: 0.6s :: The full workspace establishes the panel location | b2+0.45 :: The camera travels toward the orders panel | b2+1.2 :: The orders panel is enlarged
 

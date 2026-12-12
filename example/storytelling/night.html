@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru" data-sc-page>
+<meta charset="utf-8">
+<title>Свет в окне</title>
+<style>body{margin:0;background:#111438;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas width="1600" height="900" aria-label="Бумажный самолётик перелетает через ночной город. В ответ зажигаются окна, и на фасадах возникает светящееся сердце."></canvas>
+<script>
+const ctx = document.querySelector("canvas").getContext("2d");
+const tau = Math.PI * 2;
+const ease = s => (s = Math.min(1,Math.max(0,s)), s*s*(3-2*s));
+const noise = n => (Math.sin(n*17.65+2)*12783.16%1+1)%1;
+function dot(x,y,r,c) {
+  ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,y,r,0,tau); ctx.fill();
+}
+function box(x,y,w,h,c) {
+  ctx.fillStyle=c; ctx.fillRect(x,y,w,h);
+}
+function glow(x,y,r,c) {
+  const halo=ctx.createRadialGradient(x,y,0,x,y,r);
+  halo.addColorStop(0,c); halo.addColorStop(1,"transparent");
+  dot(x,y,r,halo);
+}
+function path(points,c) {
+  ctx.fillStyle=c;ctx.beginPath();
+  points.forEach(([x,y])=>ctx.lineTo(x,y));ctx.closePath();ctx.fill();
+}
+// The paper plane banks along a single path. Both paper folds share its tangent.
+function flight(s) {
+  return [213+1174*s+68*Math.sin(tau*s), 499-286*Math.sin(Math.PI*s)-52*Math.sin(2*tau*s)-75*s];
+}
+function plane(s) {
+  const [x,y]=flight(s), [u,v]=flight(s+.001);
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(v-y,u-x));
+  ctx.scale(1+Math.sin(Math.PI*s)*.8, .83+Math.cos(3*tau*s)*.18);
+  glow(0,0,85,"#ffca7560");
+  path([[-38,-19],[42,0],[-13,3]],"#fff6dc");
+  path([[-13,3],[42,0],[-24,14]],"#dd865f");
+  path([[-26,7],[42,0],[-28,23]],"#ffcc83");
+  ctx.restore();
+}
+const heart=["011000110","111101111","111111111","011111110","001111100","000111000","000010000"];
+function paint(t) {
+  const fly=ease((t-1.25)/3.7);
+  const city=ease((t-4.85)/2.4);
+  const sky=ctx.createLinearGradient(0,0,0,900);
+  sky.addColorStop(0,"#101435");sky.addColorStop(.5,"#544478");sky.addColorStop(1,"#e57968");
+  box(0,0,1600,900,sky);
+  glow(885,592,640,"#ff9b7740");
+  ctx.save();
+  ctx.translate(800,450);
+  const push=1+.046*ease(t/8);
+  ctx.scale(push,push);ctx.translate(-800,-450);
+  for(let i=0;i<190;i++) {
+    const x=noise(i)*1600,y=noise(i+211)*475;
+    ctx.globalAlpha=(.43+.28*Math.sin(t*1.6+i))*(1-y/600);
+    dot(x,y,.6+noise(i+90)*1.6,"#fff4c9");
+  }
+  ctx.globalAlpha=1;
+  glow(1157,152,188,"#ffd9a653");dot(1157,152,68,"#ffebc5");
+  for(let i=0;i<6;i++) {
+    const x=150+i*285+16*t, y=145+noise(i+104)*242;
+    ctx.fillStyle="#a18bb721";ctx.beginPath();ctx.ellipse(x,y,84+noise(i)*114,6+noise(i)*5,0,0,tau);ctx.fill();
+  }
+  for(let i=0;i<39;i++) {
+    const x=i*44, y=396+noise(i+19)*130;
+    box(x,y,48,560,"#4c436d");box(x+14,y-13,15,20,"#4c436d");
+    for(let j=0;j<20;j++)if(noise(i*20+j)>.6)box(x+5+j%3*13,y+8+Math.floor(j/3)*18,6,9,"#fcb7865c");
+  }
+  // Two neighbours. The first lit dormer sends the plane.
+  for(const [x,y,on] of [[213,499,ease((t-.05)/.55)],[1387,424,ease((t-4.64)/.44)]]) {
+    const left=x-163;
+    box(left,y-81,326,700,"#211f46");
+    box(left,y-81,16,700,"#352c54");box(left+65,y-160,40,107,"#201e43");
+    path([[left-28,y-74],[x,y-190],[x+191,y-74]],"#151938");
+    path([[x,y-190],[x+191,y-74],[x+156,y-74]],"#ae6074");
+    for(let j=0;j<12;j++) {
+      const col=j%3,row=Math.floor(j/3), xx=x+(col-1)*98, yy=y+row*112;
+      const light=j===1?on:city*noise(j+55)*.34;
+      box(xx-35,yy-43,70,89,"#161939");box(xx-30,yy-37,60,74,"#3d385f");
+      ctx.globalAlpha=light;glow(xx,yy,159,"#ff995eb0");
+      box(xx-30,yy-37,60,74,"#ffca73");box(xx-23,yy-35,39,71,"#fff2bb");
+      ctx.globalAlpha=1;box(xx-2,yy-37,4,74,"#292343");box(xx-30,yy-14,60,4,"#292343");
+      box(xx-40,yy+37,80,7,"#655072");
+    }
+  }
+  for(let i=0;i<3;i++) {
+    const x=410+262*i, y=392+[0,29,-18][i];
+    box(x,y,256,563,["#292550","#24234b","#302654"][i]);
+    box(x-6,y,268,9,"#875573");box(x+163,y-51,25,51,"#302650");box(x+25,y-24,72,24,"#302650");
+    for(let j=0;j<3;j++)for(let row=0;row<8;row++){
+      const column=3*i+j;
+      const xx=x+48+j*80,yy=471+54*row;
+      box(xx-19,yy-18,38,36,"#151732");box(xx-16,yy-15,32,31,"#443963");
+      const lit=heart[row]?.[column]==="1";
+      const alpha=lit?ease((t-4.97-(8-column)*.146-row*.115)/.38):0;
+      ctx.globalAlpha=alpha;
+      glow(xx,yy,66,"#ff71318c");box(xx-16,yy-15,32,31,"#ffac58");box(xx-11,yy-15,22,30,"#fff3ac");
+      ctx.globalAlpha=1;box(xx-1,yy-16,3,33,"#332141");
+    }
+  }
+  if(fly>0 && fly<1) {
+    for(let i=0;i<120;i++) {
+      const s=fly-i*.003;
+      if(s<=0)break;
+      const [x,y]=flight(s);
+      ctx.globalAlpha=(1-i/120)*ease((1-fly)*8);
+      dot(x+noise(i)*3,y+Math.sin(i+t*2)*i*.12,1+noise(i)*2.1,"#ffe5aa");
+    }
+    ctx.globalAlpha=ease(fly*14)*ease((1-fly)*14);plane(fly);ctx.globalAlpha=1;
+  }
+  ctx.restore();
+  for(let i=0;i<65;i++)dot(i*27,921+24*Math.sin(i*.39)+noise(i)*31,57+noise(i)*37,"#12152f");
+}
+window.renderAt=paint;
+paint(0);
+</script>
+</html>

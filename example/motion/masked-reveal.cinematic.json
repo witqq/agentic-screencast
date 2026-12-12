@@ -1,0 +1,55 @@
+{
+  "genre": "release",
+  "direction": "pitch",
+  "voice": {
+    "engine": "stub",
+    "name": "silent",
+    "cps": 13
+  },
+  "frame": {
+    "width": 1280,
+    "height": 720,
+    "fps": 25
+  },
+  "scenes": [
+    {
+      "id": "mask",
+      "kind": "reveal",
+      "climax": true,
+      "material": {
+        "source": "pages/mask.html"
+      },
+      "beats": [
+        {
+          "text": "На макете площади фонтан стоит у самой дороги.",
+          "target": "before",
+          "motion": "still"
+        },
+        {
+          "text": "Поднимем верхний слой и посмотрим, что под ним.",
+          "target": "result",
+          "motion": "still"
+        }
+      ]
+    },
+    {
+      "id": "proof",
+      "kind": "proof",
+      "seam": "reveal",
+      "material": {
+        "source": "pages/mask-proof.html"
+      },
+      "beats": [
+        {
+          "text": "Здесь под площадью проходит подземная река.",
+          "target": "result",
+          "motion": "still"
+        },
+        {
+          "text": "Фонтан отмечает место, где её русло поворачивает.",
+          "motion": "still"
+        }
+      ]
+    }
+  ]
+}

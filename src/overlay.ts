@@ -1,6 +1,10 @@
 /** Timed annotations shared by rendered pages and imported video clips. */
 import { msg } from "./msg.js";
 import { retiredAs } from "./retired.js";
+export const CAMERA_MIN_MOVE = 0.35;
+export const CAMERA_MIN_HOLD = 0.8;
+export const CAMERA_MIN_DURATION = CAMERA_MIN_MOVE + CAMERA_MIN_HOLD;
+
 export interface OverlayPoint {
   at: number;
   /** Position as a fraction of the final frame, not source-video pixels. */
@@ -25,11 +29,12 @@ export interface OverlayPoint {
  *   close    то же, закрывается
  *   class    у предмета переключается названный класс — любая перемена, которую знает вёрстка
  *   reorder  дети предмета встают в новом порядке `order`
+ *   kinetic  собственный текст предмета собирается названным приёмом
  *
  * Перемена раскладки после действия не прыгает: предметы `glide` (у `reorder` — дети предмета)
  * переезжают со старых мест на новые за 0,6 с — приём FLIP.
  */
-export const ACTION_KINDS = ["toggle", "tab", "open", "close", "class", "reorder"] as const;
+export const ACTION_KINDS = ["toggle", "tab", "open", "close", "class", "reorder", "kinetic"] as const;
 export interface OverlayAction {
   at: number;
   target: string;
@@ -40,6 +45,8 @@ export interface OverlayAction {
   order?: number[];
   /** CSS-селектор предметов, которые переезжают на новые места плавно */
   glide?: string;
+  /** у `kinetic`: способ собрать собственный текст предмета */
+  style?: Kinetic;
 }
 
 /** Прожектор: всё темнеет, светлый круг идёт за указателем накладки. */
@@ -469,7 +476,7 @@ function parseOverlayBody(json: string): SceneOverlay {
         `overlay.camera[${i}]`);
       const at = momentAt(raw.at, `overlay.camera[${i}]`);
       const hold = time(raw.hold, `overlay.camera[${i}]`);
-      if (hold < 0.8) throw new Error(msg("overlay.cameraHold", { where: `overlay.camera[${i}].hold` }));
+      if (hold < CAMERA_MIN_HOLD) throw new Error(msg("overlay.cameraHold", { where: `overlay.camera[${i}].hold` }));
       if (raw.target !== undefined && (typeof raw.target !== "string" || !raw.target.trim()))
         throw new Error(msg("overlay.cssSelector", { where: `overlay.camera[${i}].target` }));
       if (raw.area !== undefined && !Array.isArray(raw.area))
@@ -494,7 +501,7 @@ function parseOverlayBody(json: string): SceneOverlay {
       const style = cameraStyle(raw.style, `overlay.camera[${i}].style`);
       const move = raw.move === undefined ? style?.move ?? 0.9 : time(raw.move, `overlay.camera[${i}].move`);
       const back = raw.return === undefined ? style?.return ?? 0.9 : time(raw.return, `overlay.camera[${i}].return`);
-      if (move < 0.35 || back < 0.35 || move > 4 || back > 4)
+      if (move < CAMERA_MIN_MOVE || back < CAMERA_MIN_MOVE || move > 4 || back > 4)
         throw new Error(msg("overlay.moveReturn", { where: `overlay.camera[${i}]` }));
       if (raw.keep !== undefined && typeof raw.keep !== "boolean")
         throw new Error(msg("overlay.trueFalse", { where: `overlay.camera[${i}].keep` }));
@@ -733,7 +740,7 @@ function parseOverlayBody(json: string): SceneOverlay {
   if (actions) overlay.actions = actions.map((raw: unknown, i: number): OverlayAction => {
     const where = `overlay.actions[${i}]`;
     if (!object(raw)) throw new Error(msg("overlay.object", { where }));
-    keys(raw, ["at", "target", "kind", "class", "order", "glide"], where);
+    keys(raw, ["at", "target", "kind", "class", "order", "glide", ...(raw.kind === "kinetic" ? ["style"] : [])], where);
     if (typeof raw.target !== "string" || !raw.target.trim()) throw new Error(msg("overlay.cssSelector", { where: `${where}.target` }));
     const kind = oneOf(raw, "kind", ACTION_KINDS, where);
     if (!kind) throw new Error(msg("overlay.options", { where: `${where}.kind`, options: ACTION_KINDS.join(" | ") }));
@@ -751,9 +758,11 @@ function parseOverlayBody(json: string): SceneOverlay {
     }
     if (raw.glide !== undefined && (typeof raw.glide !== "string" || !raw.glide.trim()))
       throw new Error(msg("overlay.cssSelector", { where: `${where}.glide` }));
+    const style = oneOf(raw, "style", KINETIC, where);
+    if (kind === "kinetic" && !style) throw new Error(msg("overlay.options", { where: `${where}.style`, options: KINETIC.join(" | ") }));
     return { at: momentAt(raw.at, where), target: raw.target.trim(), kind,
       ...(typeof raw.class === "string" ? { class: raw.class } : {}), ...(order ? { order } : {}),
-      ...(typeof raw.glide === "string" ? { glide: raw.glide.trim() } : {}) };
+      ...(typeof raw.glide === "string" ? { glide: raw.glide.trim() } : {}), ...(style ? { style } : {}) };
   });
   const torch = list("torch");
   if (torch) overlay.torch = ordered(torch.map((raw: unknown, i: number): OverlayTorch => {
@@ -763,7 +772,7 @@ function parseOverlayBody(json: string): SceneOverlay {
     const size = raw.size === undefined ? undefined : Number(raw.size);
     if (size !== undefined && !(size >= 0.08 && size <= 0.6)) throw new Error(msg("overlay.torchSize", { where: `${where}.size` }));
     const hold = raw.hold === undefined ? 3 : time(raw.hold, where);
-    if (hold < 0.8) throw new Error(msg("overlay.cameraHold", { where: `${where}.hold` }));
+    if (hold < CAMERA_MIN_HOLD) throw new Error(msg("overlay.cameraHold", { where: `${where}.hold` }));
     return { at: momentAt(raw.at, where), hold, ...(size !== undefined ? { size } : {}) };
   }), "torch");
   // Прожектор идёт за указателем: без пути указателя свету некуда идти.

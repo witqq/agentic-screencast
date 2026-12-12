@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru" data-sc-page class="folds">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Четыре слоя</title>
+  <link rel="stylesheet" href="starter.css">
+</head>
+<body>
+<main data-at="b2">
+  <div class="layers" style="--n:4" role="img" aria-label="Бумага в 4 слоя">
+    <i style="--i:0"></i>
+    <i style="--i:1"></i>
+    <i style="--i:2" class="extra"></i>
+    <i style="--i:3" class="extra"></i>
+  </div>
+  <section>
+    <small data-cinematic-target="task">Второй сгиб</small>
+    <h1 data-cinematic-target="result">2 × 2 = 4</h1>
+  </section>
+</main>
+<script>
+const stage = document.querySelector("main");
+window.renderAt = t => {
+  const phase = Math.max(0, Math.min(1, (t - Number(stage.dataset.at)) / 0.7));
+  stage.style.setProperty("--p", phase * phase * (3 - 2 * phase));
+};
+</script>
+</body>
+</html>
