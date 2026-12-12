@@ -17,9 +17,18 @@ const ffmpeg = require("ffmpeg-static") as string;
 const ffprobe = require("@ffprobe-installer/ffprobe").path as string;
 const run = promisify(execFile);
 
+function mediaTiming(file: string) {
+  const probe = JSON.parse(execFileSync(ffprobe, ["-v", "error", "-select_streams", "v:0", "-show_entries",
+    "format=duration:stream=avg_frame_rate,r_frame_rate", "-of", "json", file], { encoding: "utf8" }));
+  const stream = probe.streams?.[0];
+  const [n, d] = String(stream?.avg_frame_rate).split("/").map(Number);
+  // У переменной частоты среднее не задаёт сетку кадров. Тогда берём частоту фильма.
+  const fps = n && d && stream.avg_frame_rate === stream.r_frame_rate ? n / d : undefined;
+  return { duration: Number(probe.format.duration), fps };
+}
+
 export function mediaDuration(file: string): number {
-  return Number(execFileSync(ffprobe, ["-v", "error", "-show_entries", "format=duration",
-    "-of", "default=nw=1:nk=1", file], { encoding: "utf8" }).trim());
+  return mediaTiming(file).duration;
 }
 
 function clipKey(settings: object, file: string): string {
@@ -60,13 +69,14 @@ export function prepareClip(file: string, scene: { id: string; trim?: Trim; spee
   if (!speed?.length) return clip;
   let filter: string | null;
   try {
-    filter = speedFilter(speed, mediaDuration(clip), fps);
+    const timing = mediaTiming(clip);
+    filter = speedFilter(speed, timing.duration, fps, timing.fps);
   } catch (e) {
     const hint = trim ? msg("build.speedHint", { from: trim.from }) : "";
     throw new Error(msg("build.sceneError", { id: scene.id, why: `${(e as Error).message}${hint}` }));
   }
   if (!filter) return clip;
-  const key = clipKey({ speed, fps }, clip);
+  const key = clipKey({ filter }, clip);
   return cachedClip(join(cache, `speed-${key}.mp4`),
     ["-i", clip, "-filter_complex", filter, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "18"]);
 }
