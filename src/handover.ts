@@ -153,8 +153,10 @@ export async function handover(storyFile: string, { film, narration, codeStyle, 
   if (required || (!technical && existsSync(checklist))) {
     if (!existsSync(checklist)) check("checklist", [msg("handover.noChecklist", { file: checklist })]);
     else {
-      const open = readFileSync(checklist, "utf8").split("\n").filter((l) => /^\s*- \[ \]/u.test(l)).map((l) => l.trim());
-      check("checklist", open);
+      const content = readFileSync(checklist, "utf8");
+      const open = content.split("\n").filter((l) => /^\s*- \[ \]/u.test(l)).map((l) => l.trim());
+      if (required || /^# Film checklist\s*$/mu.test(content)) check("checklist", open);
+      else if (open.length) advisories.push({ id: "local-checklist", open: open.length, file: checklist });
     }
   }
   return { verdict: checks.every((c) => c.passed) ? "pass" : "fail", ...(filmFile ? { film: filmFile } : {}), ...(outputMd5 ? {outputMd5} : {}), checks, advisories };

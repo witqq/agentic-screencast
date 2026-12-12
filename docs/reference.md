@@ -43,6 +43,7 @@ Start with the [knowledge map](knowledge.md), [directing](directing.md) and [com
 
 ```sh
 agentic-screencast atlas --out ./tool-atlas
+agentic-screencast atlas --find slides.hero
 agentic-screencast atlas --json
 agentic-screencast help directing
 agentic-screencast help combinations
@@ -253,7 +254,7 @@ agentic-screencast web pitch.mp4 --out web
 
 ## How the input is organised
 
-Use `new pitch` for a Markdown starter. Add `--checklist` if you want a checklist. The CLI looks for `story.md` first and falls back to `film.cinematic.json` if present. Name the source explicitly when working with variants. Edit the scenario and its assets. Regenerate derived files.
+For one shot use `new pitch --title "Your title"` with a single line of text. Markdown uses `slides.hero`. With `--cinematic` the command writes JSON and `title.html`. Use a fresh directory. `plan` shows `directionFrom` (scene, film, genre or default), theme and effects per cinematic scene. Omit `--title` for a filled starter. Add `--checklist` if you want a checklist. The CLI looks for `story.md` first and falls back to `film.cinematic.json` if present. Name the source explicitly when working with variants. Edit the scenario and its assets. Regenerate derived files.
 
 ### Cinematic HTML and video
 
@@ -711,7 +712,7 @@ npm test                                      # build, types, lint and unit test
 npm run e2e                                   # browser and video checks
 ```
 
-`handover story.md --film <film>.mp4` checks full-film evidence, current input and export digests, audit findings, warnings and requested stills. The receipt supplies the language and format. It runs `lint` and checks `checklist.md` beside the scenario if present. Open boxes fail the check. `--checklist` requires the file. `--technical` skips standalone lint and the optional checklist. An explicit `--checklist` still applies. The `--narration spoken|silent` and `--code-style` flags require their measured evidence. A `build --only` report fails. The command prints `{verdict, checks, advisories}` and exits 1 on a failed check.
+`handover story.md --film <film>.mp4` checks full-film evidence, current input and export digests, audit findings, warnings and requested stills. The receipt supplies the language and format. It runs `lint` and checks `checklist.md` headed `# Film checklist`. Other lists are advisory. `--checklist` requires the file and blocks open boxes regardless of heading. `--technical` skips standalone lint and the optional checklist. An explicit `--checklist` still applies. The `--narration spoken|silent` and `--code-style` flags require their measured evidence. A `build --only` report fails. The command prints `{verdict, checks, advisories}` and exits 1 on a failed check.
 
 Use `schema` with the scenes returned by `scenes --source story.md` for Markdown. Use `schema cinematic` with the whole film returned by `scenes --source film.cinematic.json`. Both schemas use JSON Schema draft 2020-12. For a field summary use `schema slides.steps`.
 

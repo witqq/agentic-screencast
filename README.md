@@ -41,7 +41,7 @@ agentic-screencast build --source film.cinematic.json --narration silent --out b
 
 The sample words and pages are in Russian. Edit them together. The animatic previews the turn in the story and its joins, with generated sound by default. The last command makes a full MP4 without an audio track. See [Cinematic scenes](docs/cinematic.md) or `agentic-screencast help cinematic` for naming subjects, syncing a recording and controlling effects.
 
-For slides, Report or detailed camera instructions, `agentic-screencast new pitch` creates a Markdown starter. Replace its prompts or save the [example below](#scenario-format) as `story.md`. Add `--checklist` to either starter if you want a checklist.
+For a single shot with your own heading use `agentic-screencast new pitch --title "Your title"`. Add `--cinematic` for JSON and `title.html`. `plan` reports the source of each cinematic direction. For slides, Report or detailed camera instructions, `agentic-screencast new pitch` creates a Markdown starter. Replace its prompts or save the [example below](#scenario-format) as `story.md`. Add `--checklist` to either starter if you want a checklist.
 
 ## Capture real browser actions
 
@@ -181,6 +181,7 @@ Start with the [knowledge map](docs/knowledge.md), [directing](docs/directing.md
 
 ```sh
 agentic-screencast atlas --out ./tool-atlas
+agentic-screencast atlas --find slides.hero
 agentic-screencast atlas --json
 agentic-screencast help directing
 agentic-screencast help combinations
@@ -231,7 +232,7 @@ agentic-screencast frames --source story.md --scene e1 --at @break-even --timing
 
 The build report beside the MP4 includes `audit.expected` and `audit.measured` for decoded video frames, final audio/video durations and WebVTT chapter cues. Review `audit.issues` and `warnings`: a mismatch is named with its measured values. For measurable sound, `audio.encoded.truePeak` comes from the final AAC and must be at most −1 dBTP; `audio.loudness.measured` is the achieved final level. Silence has a null peak, and `audio: false` has no sound measurement. An empty audit confirms the measured properties. Use current captions, authored scenes and beat observations to check meaning and synchronization.
 
-Run `agentic-screencast handover story.md --film video.mp4` for the full technical checks, lint and any existing `checklist.md`. Add `--checklist` to require the file or use `--technical` to skip standalone lint and the optional checklist. See [production routes](docs/workflows.md).
+Run `agentic-screencast handover story.md --film video.mp4` for the full technical checks, lint and `checklist.md` headed `# Film checklist`. Other lists are advisory. Add `--checklist` to require the file or use `--technical` to skip standalone lint and the optional checklist. See [production routes](docs/workflows.md).
 
 Pass the requested `--narration spoken|silent` to both build and handover. Spoken mode checks samples of each beat against the encoded mix. Listen for pronunciation. Silent mode requires the stub and omits the audio stream. Setting `audio: false` on its own can still invoke a paid voice for timing. For a filmed code walkthrough, add `--code-style` to both commands to measure syntax colours and contrast. Use `code-fragment --file source.ts --lines 3-10` in custom HTML.
 

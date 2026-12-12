@@ -1,6 +1,6 @@
 # Frame budgets and cached assembly
 
-This reference explains how rendered scenes, final streams and cached media agree on a film's length, and how to recover an assembly failure without paying for narration again.
+Use this guide if a scene ends early, the streams disagree or assembly fails. Locate the first divergent interval in the build report. Keep reusable recordings and repair the source of the drift before paying for another synthesis.
 
 ## One integer timeline
 

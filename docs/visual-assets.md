@@ -1,12 +1,8 @@
 # Free visual assets: where to get them and how to stay within the licence
 
-Agentic Screencast ships no photos, video clips, illustrations, icons or stickers; it bundles only
-an emoji set and the themes' fonts (see "Emoji as images" and "Fonts"). The agent that builds a film
-fetches the rest itself, records their licence, and places them beside the scenario so the render
-never needs the network. This guide says where to look, what each source allows, and
-how to wire a file into a scene. Music and sound effects have [their own guide](sound.md).
-Bracketed numbers point to the sources at the end. This is not legal
-advice: for a commercial release, show the owner the credits file and any doubtful item.
+Use supplied, permitted material when it already shows the subject. If the film depends on an actual result, avoid substituting stock footage for evidence. For an original story, choose images that belong to its world. Find external assets only for a specific gap. Store each file locally with its source, licence and credit so rendering can run offline. Flag unresolved permissions before release.
+
+The package includes emoji and theme fonts. For audio see [sound](sound.md). Bracketed numbers refer to the sources below.
 
 ## Three questions before any file enters a scene
 

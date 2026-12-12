@@ -1,13 +1,8 @@
 # Scenario playbook: how to write a film for its purpose
 
-This document answers: what story shape, length, hook and close fit the film's genre. It is a
-condensed guide to the story shapes that work for each kind of film, taken from published practice
-rather than invented, and translated into Agentic Screencast scenes. It complements
-[film craft](film-craft.md), which explains directing rules and concrete counterexamples (one text
-layer at a time, the camera vocabulary, stopping time inside the shot, measuring the result);
-those are not repeated here. Vertical films for Reels, Shorts and TikTok have
-[their own guide](vertical-video.md). Bracketed numbers point to the
-sources at the end.
+Decide what the viewer should be able to recognise, choose, do or feel. Find the strongest moment in the actual material. Ask what the viewer needs immediately before that moment and what changes afterwards. Start there when the result answers an urgent question. Delay it when discovery is the point. For a small edit preserve the surrounding argument and follow [the revision route](workflows.md#existing-material-and-revisions).
+
+Use [film craft](film-craft.md) for staging decisions and the [vertical guide](vertical-video.md) for a phone. Bracketed numbers refer to the sources below.
 
 Read the sources with two caveats. Most length and pace numbers are measured on English, and no
 source gave a Russian narration rate; Russian data exists only for subtitle reading speed [37].
@@ -18,8 +13,7 @@ translation of a rule into scenes, not a claim of the source.
 
 The genre shapes below are researched alternatives, not a compulsory sequence. Choose the development from the material and the response you want: a result can precede its explanation, parallel outcomes can carry a comparison, and a recurring action can establish a motif. Combine genres when their purposes fit; preserve what the viewer understands through each change. [Directing](directing.md) develops this choice, and [combinations](combinations.md) coordinates the actions.
 
-Every genre has a skeleton scenario in [`templates/`](../templates/) that builds with the free
-`stub` voice. Copy one next to your material and replace the placeholders.
+For a worked example, use the relevant [template](../templates/) with the free `stub` voice. Borrow its structure if it serves this commission. Replace the sample's material and claims. When an existing recording already carries the story, start with that recording.
 
 ## Write for a listener
 
@@ -136,30 +130,15 @@ rather than one tempo from start to end (`pace` on slides, the length of the sce
 
 ## A branch result or a new feature
 
-**Purpose.** Show colleagues or the owner what a piece of work added to a product: a branch, a
-feature, a release candidate. The evidence is the product itself — its code, its commits, its
-running build — and the film is judged by whether it shows everything the work did
-([film craft](film-craft.md), rules 2, 11, 27, 40).
+**Decide the scope.** If the owner needs to decide whether to adopt a change, show a representative task, the difference it makes and any limitation that would change the decision. For an exhaustive review, reconcile all requested surfaces against the branch and running build ([film craft](film-craft.md), rules 2, 11, 27, 40).
 
-**Shape.** What was missing → what appeared → what it can do → how much it holds under load → how it
-is controlled → where to get it. Each part closes its question; return to the overview when location would otherwise be lost, or preserve a shared object so the next starts
-clean (film craft 3). The capability table decides what must appear, not the order (film craft 41);
-the strongest result gets the strongest shot (40); behaviour under load is shown with the product's
-own numbers (12); control surfaces are part of the film when the owner says so (26).
+**Example.** Follow a setting from a user's action to its visible effect. Keep the affected object in view or re-establish its location where needed (rule 3). If the claim is about capacity, include measured load and units (rule 12). If the question is how to recover, spend that time on the failure and the way back. Group evidence by the question it answers (rule 41). Respect which controls the owner wants shown (rule 26).
 
-**In the tool.** Live takes of the running product (`recordTake`), one take per chapter (film craft
-21, 28); `spotlight` for each part the narration names; a closing `slides.outro` with where to get
-it. Skeleton: [`templates/product-demo.md`](../templates/product-demo.md) adapted to the six parts.
-
-**Motion.** The product moves, the film around it stays quiet: `flow: auto` with a push along one
-axis inside a part and a zoom into each new part; recipe 3 (a setting that changes the product) for
-the control surfaces, recipe 4 (the number that proves it) for behaviour under load. No
-decorative background and no hits: the evidence is the spectacle.
+**In the tool.** Use `recordTake` when the viewer needs actual operation (rules 21, 28). Use `spotlight` when the relevant detail is hard to locate. Keep a familiar frame for repeated comparisons. Choose an ending with the working result, a caveat or a useful next action. See [the demo example](../templates/product-demo.md) for one possible structure.
 
 ## A film without a product
 
-**Purpose.** A parody, a teaser for an idea, a story told with other people's footage — a film whose
-material is found, not captured. The evidence step becomes the material table of the skill's step 2.
+**Choose the moment.** For an original story, find an action that can convey a change before adding explanation. A gesture, an absence or an answering sound can do it. A parody needs a recognisable convention and a meaningful break from it. When using found material, keep each source and permitted use with its scene as described in [production](workflows.md#standalone-production).
 
 **Shape.** The genre's own shape — a trailer's acts, an explainer's four beats — told with found
 material; for the comic trailer, [the action trailer and its parody](#the-action-trailer-and-its-parody).
@@ -589,6 +568,8 @@ first. Leave out living kinds whose labels turn small at phone width (`cloud`, `
 push-in holds them.
 
 ## Summary
+
+Use these ranges as examples from specific publishing contexts. Let the audience, intended venue and actual time to follow the material determine the cut. For a private vertical briefing, ignore feed retention targets.
 
 | Genre | Length (range) | Hook window | Frame | Close |
 |---|---|---|---|---|

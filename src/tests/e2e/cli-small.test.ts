@@ -13,6 +13,24 @@ const require = createRequire(import.meta.url);
 const ffmpeg = require("ffmpeg-static") as string;
 const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
 
+test("an original title keeps the chosen frame and exposes the cinematic direction without the sample story", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-title-"));
+  const run = (...args: string[]) => execFileSync("node", [ENTRY, ...args], {cwd:dir, encoding:"utf8"});
+  run("new", "pitch", "--title", "A < B", "--cinematic", "--format", "vertical");
+  assert.match(readFileSync(join(dir, "title.html"), "utf8"), /A &lt; B/u);
+  const plan = JSON.parse(run("plan"));
+  assert.equal(plan.format, "vertical");
+  assert.equal(plan.scenes.length, 1);
+  assert.equal(plan.scenes[0].directionFrom, "genre");
+  const source = join(dir, "film.cinematic.json");
+  const film = JSON.parse(readFileSync(source, "utf8"));
+  film.direction = "editorial";
+  film.scenes[0].direction = "technical";
+  writeFileSync(source, JSON.stringify(film));
+  const scene = JSON.parse(run("plan")).scenes[0];
+  assert.deepEqual([scene.direction,scene.directionFrom], ["technical","scene"]);
+});
+
 test("new --lang writes the film's language into the skeleton", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-new-lang-"));
   const r = spawnSync("node", [ENTRY, "new", "trailer", "--lang", "ru"], { cwd: dir, encoding: "utf8" });

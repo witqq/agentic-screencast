@@ -44,7 +44,7 @@ export const SOURCE_ROOT = resolve(PRODUCT_ROOT, "src");
 export const CONFIG_FILES = ["tsconfig.json", "tsconfig.browser.json"];
 
 /**
- * Все файлы дерева исходников, путями относительно его корня,
+ * Файлы продукта без корневого каталога tests, путями относительно его корня,
  * в устойчивом порядке. Ничего не отбрасывается по расширению:
  * отбор — это ровно то место, где обход начинает врать.
  */
@@ -52,6 +52,7 @@ export function sourceFiles(root: string = SOURCE_ROOT): string[] {
   const out: string[] = [];
   const walk = (dir: string): void => {
     for (const name of readdirSync(dir).sort()) {
+      if (dir === root && name === "tests") continue;
       const p = join(dir, name);
       if (statSync(p).isDirectory()) walk(p);
       else out.push(relative(root, p));

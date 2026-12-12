@@ -11,11 +11,34 @@ import { PRODUCT_ROOT } from "./self-hash.js";
 import { RULES } from "./rules.js";
 import { msg } from "./msg.js";
 
+const aliases = new Map<string, string>(Object.entries({
+  opening: ["как начать", "как начать ролик", "с чего начать", "начало", "вступление", "вводные", "intro", "how to start", "introduction"],
+  hook: ["хук", "зацепка", "как заинтересовать"],
+  pitch: ["питч", "презентация идеи", "обоснование"],
+  coherence: ["связность", "связность повествования", "связность текста", "логика рассказа", "flow", "cohesion"],
+  language: ["стиль речи", "естественный язык", "формулировки"],
+  story: ["сюжет", "история", "storytelling"],
+  narration: ["диктор", "озвучка", "речь", "voiceover"],
+  "product-demo": ["демонстрация", "показ продукта", "demo", "walkthrough"],
+  explainer: ["объяснение", "урок", "lesson"], technical: ["архитектура", "код", "architecture"],
+  numbers: ["данные", "числа", "график"], coverage: ["полнота", "все функции"], capacity: ["нагрузка", "производительность"],
+  research: ["источники", "исследование"], captions: ["субтитры", "титры", "subtitles"],
+  sound: ["звук", "музыка"], camera: ["камера"], vertical: ["вертикальный", "вертикальный ролик"],
+  transitions: ["переходы"], landing: ["лендинг"], release: ["релиз"], trailer: ["трейлер"],
+}).flatMap(([name, terms]) => terms.map(term => [term, name] as const)));
+
+function topicName(term: string) {
+  const key = term.toLowerCase().replaceAll("ё", "е").replace(/[^\p{L}\p{N}-]+/gu, " ").trim();
+  return aliases.get(key) ?? (Object.hasOwn(TOPICS, key) ? key : term);
+}
+
 /** Search the guides shipped with this CLI. No embedding service or second copy of the knowledge base. */
 export function findCraft(phrase: string) {
   const query = phrase.trim().toLowerCase();
   if (!query) throw new Error("Specify a phrase after --find.");
   const root = resolve(PRODUCT_ROOT, "docs");
+  const topic = topicName(query);
+  const related = Object.hasOwn(TOPICS, topic) ? TOPICS[topic] : [];
   const hits: Array<{ file: string; line: number; heading: string; excerpt: string; rank: number }> = [];
   for (const dir of [root, resolve(root, "research")]) {
     if (!existsSync(dir)) continue;
@@ -28,9 +51,11 @@ export function findCraft(phrase: string) {
         if (title) { heading = title; found = false; }
         if (found) continue;
         const at = raw.toLowerCase().indexOf(query);
-        if (at === -1) continue;
+        const number = name === "film-craft.md" && title ? Number(/^(\d+)\./u.exec(title)?.[1]) : NaN;
+        const priority = related.indexOf(number);
+        if (at === -1 && priority < 0) continue;
         const excerpt = (title ? lines.slice(index + 1, index + 4).join(" ") : raw.slice(Math.max(0, at - 66))).trim().slice(0, 210);
-        hits.push({ file, line: index + 1, heading, excerpt, rank: title ? 0 : name === "atlas.md" ? 2 : 1 });
+        hits.push({ file, line: index + 1, heading, excerpt, rank: priority >= 0 ? priority - 8 : title ? 0 : name === "atlas.md" ? 2 : 1 });
         found = true;
       }
     }
@@ -60,15 +85,17 @@ export const TOPICS: Record<string, number[]> = {
   capture: [19, 21, 22, 29, 42, 55],
   stills: [37, 57, 31, 14],
   theme: [10, 32, 38, 62],
-  numbers: [56, 12, 2],
+  numbers: [56, 33, 2],
+  capacity: [12, 56, 2],
+  coverage: [27, 41, 40],
   // жанры
-  "product-demo": [40, 41, 27, 12, 64, 65],
+  "product-demo": [40, 41, 64, 65],
   explainer: [3, 4, 41, 13, 65],
   pitch: [4, 56, 49, 40, 65, 2],
   brief: [26, 15, 49, 11],
   audience: [49, 26, 3, 57],
-  opening: [3, 40, 49],
-  hook: [3, 40, 65],
+  opening: [64, 3, 40, 49],
+  hook: [64, 3, 40, 65],
   coherence: [3, 4, 41],
   language: [4, 44, 49],
   narration: [4, 16, 44, 56],
@@ -87,18 +114,19 @@ export const TOPICS: Record<string, number[]> = {
   mechanism: [3, 18, 9, 66],
   contrast: [33, 56, 43, 18],
   reel: [64, 58, 35, 65, 66],
-  release: [2, 27, 40, 64, 65],
+  release: [2, 41, 40, 64, 65],
   story: [1, 2, 4, 40, 41, 64, 65],
 };
 
-const routes: Record<string, [string, string, string]> = {
-  opening: ["Who is making a choice, and why now? Name the concrete situation before the first unfamiliar term. For a lookup, open with the answer.", "example/idea-video.md", "help video"],
-  hook: ["Give the viewer something real to anticipate. Six minutes to the street, two flights of stairs, one heavy case. Show how the choice plays out.", "example/idea-video.md", "help slides"],
-  coherence: ["Read just the claim of each scene. If a link is missing, name the event or assumption that makes the next fact relevant. Rain added 20 litres, so the drop of 10 hides a withdrawal of 30.", "example/technical-views/cycle-story.md", "help composition"],
-  language: ["Restore the actor and action. Replace ‘Implementation of a rate adjustment occurs’ with ‘At 20 prints the shop charges three coins per print.’ Keep qualifications and exact terms.", "example/technical-views/policy-story.md", "help voice"],
-  narration: ["Read the actual spoken words without the pictures once a passage feels hard to follow. Replace a vague pronoun, give the missing premise or split the turn before adjusting timing.", "example/technical-views/light/story.md", "help voice"],
-  pitch: ["Separate evidence from a prediction. Give the listener a decision and the cheapest experiment that could change it.", "example/idea-video.md", "help slides"],
-  research: ["Keep the source and uncertainty with the claim. Show which observation would reverse the recommendation.", "example/idea-video.md", "help slides"],
+const routes: Record<string, [string, string?, string?]> = {
+  opening: ["Give the viewer enough context to recognise the change. For a lookup, open with the answer."],
+  hook: ["Set up a question, image or sound that the film can pay off. A direct answer can be enough."],
+  coherence: ["Follow the thought across cuts. Supply the event or assumption that makes the next fact relevant."],
+  language: ["Restore the actor and action. Preserve qualifications, voice and exact terms."],
+  narration: ["Read the passage without pictures. Clarify a pronoun or supply the missing premise before changing timing."],
+  pitch: ["Name the decision and compare alternatives on the same evidence. Distinguish a forecast from an observation. What would change the recommendation?"],
+  research: ["Keep the source and uncertainty with the claim. Show which observation would reverse the recommendation."],
+  "product-demo": ["Show one meaningful outcome. For measured performance use craft capacity. For an explicitly complete inventory use craft coverage."],
   technical: ["Follow one real input through its owner and receiver. Change just that input to expose the branch.", "example/technical-views/decision-story.md", "schema report"],
   hold: ["Keep the cause and outcome in one view. Use @hold then @with for the full spoken interval.", "example/technical-views/policy-story.md", "schema page"],
   landing: ["Give the page a useful poster and one self-contained action or story beat. Export captions beside chapters.", "example/storytelling/story.md", "help web"],
@@ -112,10 +140,11 @@ const routes: Record<string, [string, string, string]> = {
   vertical: ["Check the result at phone width, including any player controls.", "example/motion/vertical-reel.cinematic.json", "help vertical"],
 };
 export function craftRoute(topic: string) {
+  topic = topicName(topic);
   const route = routes[topic] ?? (["assembly", "proof"].includes(topic) ? routes.cinematic : undefined);
   if (!Array.isArray(route)) return undefined;
   const [decision, file, syntax] = route;
-  return { decision, example: resolve(PRODUCT_ROOT, file), syntax: "agentic-screencast " + syntax };
+  return { decision, ...(file && { example: resolve(PRODUCT_ROOT, file) }), ...(syntax && { syntax: "agentic-screencast " + syntax }) };
 }
 
 export interface CraftRule { rule: string; title: string; text: string; counterexample?: string }
@@ -135,6 +164,7 @@ export function craftTopics(): string[] {
 
 /** Правила темы. Неизвестная тема — ошибка с перечнем тем. */
 export function craft(topic: string): CraftRule[] {
+  topic = topicName(topic);
   const file = resolve(PRODUCT_ROOT, "docs", "film-craft.md");
   if (!existsSync(file)) throw new Error(msg("craft.noDoc", { path: file }));
   const doc = readFileSync(file, "utf8");

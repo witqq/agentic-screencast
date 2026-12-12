@@ -1,6 +1,6 @@
 # Direct a scene around a visible change
 
-A film's scene should have an arrangement that explains the subject, an action that happens with the spoken line, and a readable result. Choose those before selecting an effect. A string of nearly identical HTML pages with new captions does not show a mechanism. A camera rectangle alone cannot show ownership, a copied value, a queued event or a branch producing two results.
+When explaining a mechanism, keep the subject recognisable, time the action to the relevant words or visual cue, and leave the result readable. Show who owns a value, what crosses a boundary or which condition selects a result. A camera move can point to evidence. It cannot supply the missing event.
 
 This guide covers interface orientation, Report compositions and their speech clock, worked scene recipes, existing effects, and automatic vertical conversion. Choose staging from [the viewer's understanding](directing.md) and [combination guidance](combinations.md); the worked examples offer alternatives to adapt. These are directing recommendations, not extra validation steps or per-film approval gates.
 

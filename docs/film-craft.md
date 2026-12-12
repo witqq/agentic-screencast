@@ -1,6 +1,6 @@
 # Film craft: directing rules and counterexamples
 
-Use these numbered craft rules to diagnose a specific production or directing decision. Rules include concrete counterexamples that show the mistake and its consequence. Read the relevant rules before writing the scenario and use the examples to understand their scope. What each field and command does, with its numbers, is in `agentic-screencast help <topic>`; story shapes per genre are in [the scenario playbook](scenario-playbook.md); the path from a request to a film is in [the skill](../skills/agentic-screencast/SKILL.md).
+Consult a rule when it helps you decide or repair something. Keep its condition with the advice. A counterexample explains one failure. Borrow a technique only when its purpose fits the viewer and the available evidence. For exact fields use `agentic-screencast help <topic>`. For alternative ways to develop a story see the [scenario playbook](scenario-playbook.md). Start from [the skill](../skills/agentic-screencast/SKILL.md) for a new assignment.
 
 Use the authored scene, current build report and measured observations to apply checks in this guide.
 Opening rendered media for an agent review follows the [media permissions](workflows.md#technical-verification-and-handoff).
@@ -21,13 +21,13 @@ Never pass a mockup off as a real run: a prototype, a drawn interface or an unte
 
 ## 3. Parts follow a meaningful order and preserve context
 
-Parts follow in a meaningful order. Close the current question and make the next relation legible: preserve a shared object, carry a result into the next scene, retain a landmark or return to an overview when location would otherwise be lost. Returning after every part is not mandatory. The order for a film about a branch's result — missing, appeared, can do, holds, controlled, where to get it — is in [the playbook](scenario-playbook.md), section "A branch result or a new feature".
+Carry a recognisable detail across the cut. When one scene raises a question, let the next answer it or show why the answer is uncertain. Use an overview if viewers would lose their bearings. For a feature walkthrough see [the playbook](scenario-playbook.md#a-branch-result-or-a-new-feature).
 
 **Counter-example.** Alternating capability demos, an admin panel and a diagnostic report by recording convenience obscures their relationship. Order them by the viewer's question and preserve a shared object or landmark.
 
-## 4. Narration is one continuous text, cut afterwards
+## 4. Write connected narration before dividing it into beats
 
-Write the whole narration first, in whole sentences that pick each other up by pronoun, conjunction or repeated key word. Only then split it across shots.
+When speech carries the thought, write it as a connected passage. Give each new term a referent. If the next sentence changes the conclusion, say what changed. Split into beats where the meaning or action turns. For existing footage, work from what actually happens. Preserve intentional pauses, dialogue and silence.
 
 **Counter-example.** Isolated labels such as "Trajectory", "Entry" and "Loop closed" do not form an explanation. Write connected narration before assigning its sentences to shots.
 
@@ -81,11 +81,11 @@ For a coverage assignment, account for each required capability, including recov
 
 **Counter-example.** Showing only convenient presets can omit per-selection playback, single-behaviour playback, queue editing or failure reports. Map the complete capability inventory to shots or explicit exclusions.
 
-## 12. Show what it holds under load
+## 12. Support capacity claims with a measured load
 
-A film about a capability must say how much of it the product survives. Use a load document, keep the product's own frame counter visible in that shot, and take the numbers from the recording. Every number on screen names its unit, and a figure that changes names its date — "as of <date>"; a number the recording does not show is not put on screen.
+When a claim depends on capacity, show the workload, the relevant measurement and its conditions. Include units and a date for changing figures. A frame counter helps with rendering performance. If the evidence is missing, narrow the claim to the observed behaviour. To teach a single action with no performance claim, show the action and its result.
 
-**Counter-example.** A capability film without a real load example provides no evidence of its capacity. Show the load and the product's measured frame counter with units and date.
+**Counter-example.** A smooth animation with a handful of objects cannot demonstrate performance at thousands. Show a measured workload or drop that claim.
 
 ## 13. The animation being filmed must itself be worth filming
 
@@ -112,12 +112,9 @@ product itself uses, so that the frame and the line confirm each other.
 
 **Counter-example.** Captions such as "the document does not change", "three tracks in one beat" or "the limit starts here" over unrelated tiles, a roadmap or a load grid have no visible referent. Write each caption from the actual frame.
 
-## 17. Stop time inside the shot, do not cut to a still
+## 17. Hold a moment inside a continuous action
 
-A freeze is a device WITHIN a continuous shot: motion runs, time stops, the camera walks the frozen
-frame with everything else dimmed, time resumes. Cutting the freeze into its own scene produces a
-jump, detaches the card from the moment it explains, and leaves the rest of that scene standing
-still because its material ran out.
+When the viewer must return to the same action, hold the frame long enough to inspect it and resume in place. Use a camera cue only if locating a detail is difficult. Choose a separate still when the viewer needs a reference that can outlast the action.
 
 **Counter-example.** Seven separate freeze scenes detach explanations from the actions they interpret and can leave seconds of exhausted footage standing still. Use speed holds and overlay.camera within the continuous shot.
 
@@ -132,12 +129,7 @@ brackets can add emphasis while related objects and labels stay visible; use
 
 ## 19. Screen recording has its own frame budget — measure it
 
-Playwright's screencast of a canvas application caps at roughly 25 frames per second and collapses
-under load: the same document that runs at 115 fps unrecorded delivered 8 fps while being recorded.
-Measure the unique frames of a take (`mpdecimate`, with the bundled `ffmpeg` that
-`agentic-screencast paths` names) before building: a take with 10 fps of real motion will look like a
-slideshow no matter what the scenario says. Accept a take with at least about 60 unique frames in any
-five seconds of motion (12 a second); below that, find the cause as below.
+For visibly uneven motion in a capture, compare unique frames during actual movement with the source’s own redraw rate. Use `mpdecimate` with the FFmpeg binary listed by `agentic-screencast paths`. In the canvas measurements below, fewer than roughly 60 distinct frames over five seconds of movement signalled a problem. Exclude intentional holds and discrete state changes from this heuristic.
 
 The recorder is rarely the bottleneck; the page is. Measured on an Apple-silicon laptop with 3000
 moving figures, 5 seconds, 1280×720: a headless take held the ceiling of 125 unique frames (25 per
@@ -197,8 +189,7 @@ the highlighted region, never on top of it; one text layer at a time is rule 5.
 
 ## 25. A video scene with speech is cut to the speech, not to the clip
 
-Give a `video` scene an explicit `duration` when the footage is longer than its narration. Without it the
-scene ends when the sentence ends, and the animation the shot exists for is cut in half.
+If the decisive action in a `video` scene outlasts the narration, set a sufficient `duration` so the result remains visible. If the action needs an introduction, hold the first frame until the measured cue. With `autoZoom`, put the pause into the recorded take because it cannot be combined with `speed`.
 
 When a short action finishes before the line explaining it, decide when it
 should appear relative to the line. Typing can run with the words; a pointer move that needs
@@ -212,32 +203,19 @@ use `speed`: put the introductory pause into its recorded take instead.
 
 ## 26. Requirements come from the owner, not from the agent's taste
 
-An agent that writes down "debug panels must be hidden" and then tests its own film against that line has
-invented a requirement and turned it into a defect report. The owner may want the opposite: a control panel
-is a product surface, and a film that hides it hides the very thing the branch built.
-
-Write down only what the owner said, and mark every line with where it came from. Before checking a film
-against a requirement, look at the source: a requirement with no quote behind it is a guess, and guesses do
-not earn a red mark.
+Honour explicit requirements and the purpose of the assignment. Anticipate likely questions and make reversible choices when the evidence supports them. Treat your own assumptions as revisable. If a preference is uncertain, it cannot establish a defect. For a disputed requirement, return to its source.
 
 **Counter-example.** Hiding a control panel without a requirement can remove a main product capability from the film. Follow the owner's actual requirements and keep the panel clear of the evidence.
 
-## 27. Take stock of the products and the showcases before writing a scenario
+## 27. Map the full scope when coverage is requested
 
-Rule 11 counts what the product can do; this one counts where it lives. A branch usually touches more than the surface the agent happened to open. Count them first: how many
-applications, how many prepared documents, how many kinds of the thing the film is about. Put the count in a
-table with a planned shot or explicit exclusion for each row.
+For a complete review across surfaces, account for each required capability and where it appears (rule 11). Reuse an existing inventory. If omissions are hard to see, map each surface to a shot or explain its exclusion. For a focused demo, follow the one task that matters and omit the inventory exercise.
 
 **Counter-example.** Covering eight showcases in one application while omitting the presentation application loses part of the subject. List all affected surfaces and map them to shots.
 
-## 28. One chapter, one document
+## 28. Keep a continuous take in one document
 
-A chapter cannot be a single take if its scenes live in different documents: every scene change becomes a
-page load. Ask the product for one document that holds all of them — a big board with areas, a deck whose
-slides are the showcases — and drive it with camera moves and slide switches.
-
-Building such a document is cheap when the showcases already export their shapes and their recorded scenes:
-the gala document imports them whole, so a fix in a showcase reaches the film by itself.
+If a chapter must look continuous, group related states in one source document. Move between areas or slides in place to avoid visible reloads. If a navigation event is itself the point, show it. When the audience needs separate contexts, cut between them.
 
 **Counter-example.** Three showcase documents in one chapter require three reloads. Put the chapter's material in one document and navigate it in place.
 
@@ -260,13 +238,9 @@ without them, or replace them with something the product would really contain.
 
 **Counter-example.** A fixture's joke photograph carried into a product pitch reads as careless product content. Replace fixture assets with appropriate material before capture.
 
-## 31. After the build, check every caption against its frame
+## 31. Check captions against the actual moment
 
-Rule 16 writes the caption from the frame; this rule checks it after the build. Write the narration from the footage, not from the plan. A sentence about "sectors of a chart turning into
-place" over four rounded rectangles is not a rounding error: the viewer reads one thing and sees another,
-and stops trusting the rest.
-
-After the build, compare each caption with the scene and moment it describes. Read the current source, cue, measured beat timing and target observations together. If those leave a specific visual question open, a human can review the matching control frame or authorize a targeted agent preview.
+When a caption describes an action, compare it with the actual frame at that cue. Use the source, measured beat timing and target observations. If those leave a doubt, inspect the relevant frame within the permitted review scope. If it shows a different state, move the cue or correct the words (rule 16).
 
 **Counter-example.** A caption about an image entering from beyond the slide edge is false if that image is absent from the current document. Check the corresponding observation and caption against the current scene.
 
@@ -335,9 +309,7 @@ hides exactly what the sheet is meant to compare. Put labels where the frame is 
 
 ## 40. The strongest result gets the strongest shot
 
-When there is one pivotal result, give it the film's most prominent, longest and
-best-lit shot. Covering the inventory does not mean equal weight: a headline result that appears for
-two seconds among eighteen clips has buried the film's point.
+Give the pivotal result enough space, contrast and time to be understood. A small change may need a close view. A punchline may need a short, clean reveal. If readers must compare two states, keep the reference visible. The viewer should be able to tell why this moment matters.
 
 **Counter-example.** A headline result shown for two seconds among eighteen equal-length synthetic clips loses its importance. Give that result more prominent framing and reading time.
 
@@ -371,11 +343,9 @@ one repeated template.
 
 **Counter-example.** Identical descriptive cards do not carry a trailer's energy or a mechanism's precision. Use the chosen voice, name visible facts and vary card form where the meaning changes.
 
-## 45. Vary the camera; one repeated move is a tic
+## 45. Choose a camera move for its purpose
 
-The camera vocabulary of rule 7 is a set to choose from, not a routine. Mix devices from shot to shot —
-push-in, pan across, slow motion, a freeze with a walk, a pull-out — and pick each for what the moment
-needs.
+Choose the camera motion from the viewer’s need (rule 7). Keep framing stable when comparing states or revisiting a control. Change the move when the task shifts from locating a subject to reading it, following it or understanding the wider system.
 
 **Counter-example.** Repeating move → hold → return over the same cropped recording makes the camera mechanical. Choose each gesture for the moment rather than repeating one routine.
 
@@ -390,9 +360,9 @@ live recording is unavailable or fails, the push-in stretches the recorded pixel
 
 **Counter-example.** Encoding Playwright WebM to MP4 and then encoding it again in the film compounds loss and makes push-ins muddy. Keep the original take and encode the final film once.
 
-## 47. Every remark stays on a list until the frames show it fixed
+## 47. Track unresolved feedback through the revision
 
-Keep each outstanding remark with its original meaning and an acceptance observation. Check the changed source and evidence before handing over the next cut. If an observation cannot establish the fix, identify the unresolved point and its owner before shooting.
+Keep the original intent of feedback. For a local correction, revisit the affected moment and any join it changes. When requests interact, track what is still unresolved in the existing work record. Tell the owner about any judgment that still requires unavailable material.
 
 **Counter-example.** Dropping earlier remarks from the current checklist lets the same defect survive into another cut. Keep each unresolved remark until its applicable evidence shows the fix.
 

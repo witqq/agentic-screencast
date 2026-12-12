@@ -47,6 +47,19 @@ test("обход спускается в подкаталоги и ничего 
   rmSync(root, { recursive: true, force: true });
 });
 
+test("тесты не меняют ключ видео, вложенный одноимённый каталог продукта меняет", () => {
+  const root = tree();
+  try {
+    const before = selfHash(root);
+    mkdirSync(join(root, "tests"));
+    writeFileSync(join(root, "tests", "clip.ts"), "test");
+    assert.equal(selfHash(root), before);
+    mkdirSync(join(root, "глубже", "tests"));
+    writeFileSync(join(root, "глубже", "tests", "clip.ts"), "product");
+    assert.notEqual(selfHash(root), before);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("удаление файла меняет хеш", () => {
   const root = tree();
   const before = selfHash(root);

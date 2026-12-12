@@ -1,6 +1,6 @@
 {
   "name": "agentic-screencast",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "type": "module",
   "description": "A video-building CLI for AI agents: declarative scenarios, narration, reproducible frames and MP4 output.",
   "author": {
@@ -41,7 +41,7 @@
   "scripts": {
     "build": "node scripts/clean.mjs dist && tsc -p tsconfig.json && node -e \"require('fs').cpSync('assets/palettes','dist/palettes',{recursive:true})\" && tsc -p tsconfig.browser.json && node scripts/embed-theme.mjs && vite build && node -e \"require('fs').cpSync('src/rules','dist/rules',{recursive:true})\" && node -e \"require('fs').chmodSync('dist/agentic-screencast.js', 0o755)\"",
     "prepare": "npm run build",
-    "types": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.browser.json --noEmit",
+    "types": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.browser.json --noEmit && tsc -p tsconfig.record-ui.json",
     "lint": "oxlint src scripts --deny-warnings",
     "unit": "node --import ./dist/tests/locale.js --test --test-timeout=900000 dist/tests/unit/*.test.js",
     "e2e:tests": "node --import ./dist/tests/locale.js --test --test-timeout=900000 dist/tests/e2e/*.test.js",
@@ -86,6 +86,7 @@
     "dist",
     "!dist/tests",
     "src",
+    "!src/tests",
     "assets",
     "templates",
     "docs/knowledge.md",
@@ -126,6 +127,7 @@
     "README.ru.md",
     "docs/reference.md",
     "AGENTS.md",
+    "VISION.md",
     "CLAUDE.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",

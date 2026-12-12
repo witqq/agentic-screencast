@@ -202,7 +202,14 @@ function requireTiming(scene: CinematicScene, timings: SpeechTiming[] | undefine
 }
 
 export function cinematicDirection(film: CinematicFilm, scene: CinematicScene): CinematicDirection {
-  return scene.direction ?? film.direction ?? GENRE_DIRECTIONS[film.genre ?? "product-demo"];
+  return directionChoice(film, scene).direction;
+}
+
+export function directionChoice(film: CinematicFilm, scene: CinematicScene) {
+  if (scene.direction) return { direction: scene.direction, directionFrom: "scene" };
+  if (film.direction) return { direction: film.direction, directionFrom: "film" };
+  const genre = film.genre ?? "product-demo";
+  return { direction: GENRE_DIRECTIONS[genre], directionFrom: film.genre ? "genre" : "default", genre };
 }
 
 function sourceSecond(scene: CinematicScene, reference: string | number, field: string): number {

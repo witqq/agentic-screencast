@@ -1,6 +1,6 @@
 # Combine actions into a readable scene
 
-This guide explains how camera, objects, type, sound and narration can work together. It extends the [motion research](motion-design.md), whose sources and timing ranges remain there. It provides choices for staging, not a new checklist or scoring system.
+Combine actions only if the viewer can follow the same event across them. When two changes compete for attention, separate them in time. Keep a gesture intact if splitting it would hide the cause. See [motion research](motion-design.md) for timing ranges and sources.
 
 ## A focus is a relation, not an animation count
 

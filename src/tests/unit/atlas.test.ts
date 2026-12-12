@@ -1,8 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { atlasCatalog, atlasMarkdown } from "../../atlas.js";
+import { atlasCatalog, atlasMarkdown, findAtlas } from "../../atlas.js";
 import { allKinds, FIELD_FORMATS } from "../../schema.js";
 import { parseOverlay } from "../../overlay.js";
+
+test("focused lookup links to the schema without dumping the catalog", () => {
+ const [item] = findAtlas("slides.hero");
+ assert.ok(item && "help" in item && item.help === "schema slides.hero");
+ assert.ok(!("fields" in item));
+});
 
 test("atlas discovers every registered kind and exact overlay keys; unknown keys remain refused",()=>{
  const c=atlasCatalog();

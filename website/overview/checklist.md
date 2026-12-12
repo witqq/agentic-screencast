@@ -93,7 +93,7 @@ techniques and the film-craft rules — lists to consult, not boxes to fill.
 - 1. The genre: a short film, not a screen recording
 - 2. The subject comes from the source, never from imagination
 - 3. Parts follow a meaningful order, each returning to the overview
-- 4. Narration is one continuous text, cut afterwards
+- 4. Write connected narration before dividing it into beats
 - 5. One text layer at a time
 - 6. A caption must not cover what it describes
 - 7. The camera has a small, constant vocabulary
@@ -101,12 +101,12 @@ techniques and the film-craft rules — lists to consult, not boxes to fill.
 - 9. Nothing in frame stands still
 - 10. The look is a named theme, not a pile of hand-set variables
 - 11. Cover the inventory, not the convenient parts
-- 12. Show what it holds under load
+- 12. Support capacity claims with a measured load
 - 13. The animation being filmed must itself be worth filming
 - 14. Verify by measurement, not impression
 - 15. Ask before building
 - 16. A caption must say what is on screen right now
-- 17. Stop time inside the shot, do not cut to a still
+- 17. Hold a moment inside a continuous action
 - 18. Dimming is the point of a highlight
 - 19. Screen recording has its own frame budget — measure it
 - 21. Film a live application in ONE unbroken take
@@ -115,11 +115,11 @@ techniques and the film-craft rules — lists to consult, not boxes to fill.
 - 24. A card arrives as an object, not as a sticker
 - 25. A video scene with speech is cut to the speech, not to the clip
 - 26. Requirements come from the owner, not from the agent's taste
-- 27. Take stock of the products and the showcases before writing a scenario
-- 28. One chapter, one document
+- 27. Map the full scope when coverage is requested
+- 28. Keep a continuous take in one document
 - 29. Fail the shoot on a page error
 - 30. The tool's demo assets are not product footage
-- 31. After the build, check every caption against its frame
+- 31. Check captions against the actual moment
 - 32. Everything drawn wears the theme — and so does a live take
 - 33. An attention tool shows the whole subject
 - 34. Nothing covers the line of speech
@@ -133,9 +133,9 @@ techniques and the film-craft rules — lists to consult, not boxes to fill.
 - 42. Stage the feature in content that looks like real use
 - 43. The filmed material is designed too
 - 44. Captions and cards speak in a trailer's voice
-- 45. Vary the camera; one repeated move is a tic
+- 45. Choose a camera move for its purpose
 - 46. Keep the picture sharp: record big, encode once
-- 47. Every remark stays on a list until the frames show it fixed
+- 47. Track unresolved feedback through the revision
 - 48. When cuts keep failing, rethink the concept
 - 49. The quality bar depends on the audience
 - 50. Camera moves need time — lint estimates it, the build measures it
