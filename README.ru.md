@@ -134,7 +134,7 @@ playwright законно разведёт ключи всех сцен: усл�
 ## Установка
 
 Пользователю инструмента хватает глобальной установки из npm (`npm install
---global agentic-screencast`, затем `npx playwright@1.63.0 install chromium`) —
+--global agentic-screencast`, затем `npx playwright@1.66.0 install chromium`) —
 так, как описано в [README.md](README.md). Этот раздел — для работы из
 исходников: разработки инструмента или запуска чекаута без установки.
 

@@ -20,10 +20,10 @@ You need Node.js 20 or newer. Install the package and the pinned Chromium browse
 
 ```sh
 npm install --global agentic-screencast
-npx playwright@1.63.0 install chromium
+npx playwright@1.66.0 install chromium
 ```
 
-On Linux, Chromium may also require operating-system packages. Playwright can install them with `npx playwright@1.63.0 install --with-deps chromium` when you have the required system permissions.
+On Linux, Chromium may also require operating-system packages. Playwright can install them with `npx playwright@1.66.0 install --with-deps chromium` when you have the required system permissions.
 
 From a source checkout, `npm install` builds `dist/` and `npm link` puts the `agentic-screencast` command on `PATH`, which the skill expects. Without the link, run the same CLI as `node dist/agentic-screencast.js`.
 

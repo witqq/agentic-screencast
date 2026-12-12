@@ -54,7 +54,7 @@ npm run history:check
 git status --short
 ```
 
-`ci:verify` runs the browser-free unit gate, checks the package candidate and verifies the static landing and clip reference frames. The scheduled nightly workflow owns browser and video E2E tests, the product suite and the full browser site check. `pack:check` writes the accepted tarball and `candidate-evidence.json` under `agent_temp_files_local/package-candidate/`. It rejects generated state, stale build files, local paths and secret-bearing file classes, installs the exact tarball into an isolated consumer, and runs the public CLI with the free `stub` voice.
+`ci:verify` runs the browser-free unit gate, checks the package candidate and verifies the static landing and clip reference frames. The nightly workflow runs the browser and video tests in six parallel groups. The product suite and the site checks each get their own runner. A failure in one group leaves the others running. Start the workflow manually in Actions to check a branch, or run `npm run nightly:verify` locally in sequence. Changes to the nightly workflow itself also run on pull requests. `pack:check` writes the accepted tarball and `candidate-evidence.json` under `agent_temp_files_local/package-candidate/`. It rejects generated state, stale build files, local paths and secret-bearing file classes, installs the exact tarball into an isolated consumer, and runs the public CLI with the free `stub` voice.
 
 Do not rebuild a candidate after it passes unless repository bytes change. Commit, review, merge and tag the exact accepted tree. Commit and push remain maintainer actions.
 

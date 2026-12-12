@@ -138,7 +138,7 @@ is possible only on a deliberate playwright update.
 ## Installation
 
 A user of the tool needs only the global installation from npm (`npm install
---global agentic-screencast`, then `npx playwright@1.63.0 install chromium`) —
+--global agentic-screencast`, then `npx playwright@1.66.0 install chromium`) —
 as described in [README.md](../README.md). This section is for working from
 source: developing the tool or running a checkout without installation.
 
