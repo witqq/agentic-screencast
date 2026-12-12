@@ -2,9 +2,8 @@
 //
 // Свидетельство — кадры, а не разметка: «кадр живой» проверяется разностью
 // кадров в разные моменты сцены против порога, снятого на заведомо
-// неподвижной странице (шум растеризации). Моменты берутся и ПОСЛЕ того, как
-// все элементы появились: слайд, у которого движение кончается вместе с
-// появлением, дальше стоит картинкой — ровно то, что здесь запрещено.
+// неподвижной странице (шум растеризации). Дрейф и непрерывные фоны меряются
+// после появления элементов. У лампы есть отдельный интервал включения.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -13,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderScene, type RenderScene } from "../../render.js";
+import { mountScenePage, seekScenePage } from "../../scene-browser.js";
 import { generateFrom } from "../../generate.js";
 import { KINETIC } from "../../overlay.js";
 import { BACKGROUNDS } from "../../provider/slides/index.js";
@@ -51,12 +51,13 @@ async function frameAt(s: RenderScene, t: number): Promise<Buffer> {
 
 // Кадр сценария совпадает с кадром рендера: страница слайда свёрстана под кадр ролика.
 const HEAD = `# Motion\nvoice: {"engine":"stub","name":"silent"}\nlang: en\nframe: {"width":960,"height":540}\n\n`;
-const KINDS = `
+const HERO = `
 ## hero · slides.hero
 title: Films that explain themselves
 body: One scenario.
 duration: 6
-
+`;
+const KINDS = HERO + `
 ## steps · slides.steps
 title: Steps
 items: One :: first | Two :: second
@@ -109,7 +110,7 @@ const PIC = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000">
 <rect width="1600" height="1000" fill="url(#g)"/><circle cx="1000" cy="420" r="220" fill="#f4d35e"/>
 <rect x="120" y="640" width="900" height="80" fill="#fff"/></svg>`;
 
-test("every new kind and every live background keeps moving after everything has appeared", async () => {
+test("camera drift and continuous backgrounds keep moving while the lamp lights up and holds", async () => {
   // Порог — шум растеризации неподвижной страницы, снятой в те же моменты.
   const still = scenes(`${HEAD}## s · page\npage: still.html\nduration: 6\n`, {
     "still.html": "<!doctype html><html><body style=\"margin:0;background:#123;color:#fff;font:48px sans-serif\"><h1>Still</h1></body></html>" });
@@ -117,7 +118,10 @@ test("every new kind and every live background keeps moving after everything has
   const noise = Math.max(diff(await frameAt(s0, 5.0), await frameAt(s0, 5.9)), diff(await frameAt(s0, 5.9), await frameAt(s0, 6.8)));
   const floor = noise * 3 + 0.05;
 
-  const { list } = scenes(HEAD + KINDS, { "pic.svg": PIC });
+  // Без команды движения обычный заголовок после входа остаётся на месте.
+  const hero = scenes(HEAD + HERO).list[0]!;
+  assert.ok(diff(await frameAt(hero, 5), await frameAt(hero, 6.8)) <= floor, "the default hero holds still");
+  const { list } = scenes(HEAD + KINDS.replace(/^(## .+)$/gm, "$1\nmove: drift"), { "pic.svg": PIC });
   const bgs = BACKGROUNDS.filter((b) => b !== "none");
   const { list: backs } = scenes(HEAD + bgs.map((b) => `## bg-${b} · slides.hero\ntitle: ${b}\nbackground: ${b}\ntext: rise\nduration: 6\n`).join("\n"));
   for (const s of [...list, ...backs]) {
@@ -127,18 +131,32 @@ test("every new kind and every live background keeps moving after everything has
     // (затемнения в конце сцены) запас.
     const f = [await frameAt(s, 5.0), await frameAt(s, 5.9), await frameAt(s, 6.8)];
     const d = [diff(f[0]!, f[1]!), diff(f[1]!, f[2]!), diff(f[0]!, f[2]!)];
-    assert.ok(d.every((x) => x > floor), `${String(s.id)}: settled frames move (${d.map((x) => x.toFixed(3)).join(", ")} > ${floor.toFixed(3)})`);
+    if (s.id === "bg-lamp") {
+      assert.ok(d.every((x) => x <= floor), "the lit lamp holds still");
+    } else {
+      assert.ok(d.every((x) => x > floor), `${String(s.id)}: settled frames move (${d.map((x) => x.toFixed(3)).join(", ")} > ${floor.toFixed(3)})`);
+    }
   }
   // WebGL у шейдерных фонов действительно работает, а не откатился к сетке.
   const { chromium } = await import("playwright");
   const browser = await chromium.launch();
   try {
-    for (const b of ["aurora", "rays", "waves"]) {
+    for (const b of ["aurora", "rays", "waves", "lamp", "flicker", "beams", "warp", "vortex"]) {
       const s = backs.find((x) => x.id === `bg-${b}`)!;
-      const page = await browser.newPage();
-      await page.goto(`file://${join(String(s.__src), String(s.page))}`);
+      const { context, page } = await mountScenePage(browser, s, { ...OPTS, scale: 1 });
+      await seekScenePage(page, 5);
       assert.equal(await page.evaluate(() => document.body.dataset.bgRenderer), "webgl", `${b} draws with WebGL`);
-      await page.close();
+      if (b === "lamp") {
+        // В первые 1,6 с появляется и заголовок. Снимаем только холст фона.
+        const lampAt = async (time: number) => {
+          await seekScenePage(page, time);
+          const png = await page.evaluate(() => document.querySelector<HTMLCanvasElement>(".amb-cv")!.toDataURL());
+          return raw(Buffer.from(png.split(",")[1]!, "base64"));
+        };
+        const start = await lampAt(0), mid = await lampAt(0.8), lit = await lampAt(1.6);
+        assert.ok(diff(start, mid) > floor && diff(mid, lit) > floor, "the lamp opens its cone over 1.6 s");
+      }
+      await context.close();
     }
   } finally { await browser.close(); }
 });

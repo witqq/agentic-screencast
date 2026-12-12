@@ -115,13 +115,12 @@ test("on a slide and on a page the focus dims the rest, keeps the subject bright
       // Исходный кадр — когда слайд уже проявился, а камера ещё не тронулась.
       await seek(p, 0.95);
       const before = await pick();
-      const base = await lightness(p, before);
       await seek(p, 4);
       const held = await pick();
       // Карточка — намеренная надпись поверх кадра, а не его фон: её не меряем.
       const card = await rect(p, ".__card");
       const now = await lightness(p, held, [card]);
-      // Затемнение меряется на ТОМ ЖЕ кадре с тем же наездом: пятно снято — пятно
+      // Яркость внутри и снаружи меряется на том же кадре с тем же наездом: пятно снято — пятно
       // на месте. Сравнение с общим планом смешало бы затемнение с тем, что
       // наезд показывает другую часть кадра.
       await p.evaluate(() => { (document.querySelector("#__spot") as HTMLElement).style.visibility = "hidden"; });
@@ -134,7 +133,7 @@ test("on a slide and on a page the focus dims the rest, keeps the subject bright
       assert.ok(Math.abs(held.w / before.w - k) < 0.04, `${target}: the subject is zoomed in ×${k.toFixed(2)} (${before.w.toFixed(0)} → ${held.w.toFixed(0)})`);
       assert.ok(held.x >= 0 && held.y >= 0 && held.x + held.w <= vw && held.y + held.h <= vh, `${target}: the zoomed subject stays whole in the frame`);
       assert.ok(now.outside < undimmed.outside * 0.8, `${target}: the rest dims (${undimmed.outside.toFixed(1)} → ${now.outside.toFixed(1)})`);
-      assert.ok(now.inside >= base.inside - 3, `${target}: the subject stays bright (${base.inside.toFixed(1)} → ${now.inside.toFixed(1)})`);
+      assert.ok(now.inside >= undimmed.inside - 3, `${target}: the subject stays bright (${undimmed.inside.toFixed(1)} → ${now.inside.toFixed(1)})`);
       const overlap = !(card.x + card.w <= held.x || held.x + held.w <= card.x || card.y + card.h <= held.y || held.y + held.h <= card.y);
       assert.ok(!overlap, `${target}: the card stays off the subject`);
     });

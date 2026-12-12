@@ -96,7 +96,7 @@ export const check = async (name: string, fn: () => true | string | Promise<true
 // Команды берутся из обеих публичных README, а не пишутся здесь заново. Иначе набор гоняет
 // свои команды, документированные остаются непроверенными, и расхождение
 // документа с кодом снова становится невидимым — уже проходили.
-// Запускаются они в каталоге примера: README обещает читателю ровно это.
+// Для команд над готовым фильмом проверка передаёт каталог сценария из README.
 export const README = readFileSync(resolve(HERE, "README.md"), "utf8");
 export const README_RU = readFileSync(resolve(HERE, "README.ru.md"), "utf8");
 export const REFERENCE = readFileSync(resolve(HERE, "docs", "reference.md"), "utf8");
@@ -120,7 +120,7 @@ export const docCmd = (sub: string): string | undefined => DOC_CMDS.find((c) => 
 // оставлял бы вторую и последующие строки `check` или `verify` в README
 // не запущенными никем — первые две проверки берут только первое вхождение.
 export const RAN = new Set<string>();
-export const runDoc = (line: string, extra: string[] = []): SpawnSyncReturns<string> => {
+export const runDoc = (line: string, extra: string[] = [], cwd = EXAMPLE): SpawnSyncReturns<string> => {
   RAN.add(line);
-  return run("node", [ENTRY, ...tokenize(line), ...extra], { cwd: EXAMPLE });
+  return run("node", [ENTRY, ...tokenize(line), ...extra], { cwd });
 };

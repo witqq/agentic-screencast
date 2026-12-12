@@ -1092,10 +1092,12 @@ async function main() {
         try {
           const frames = (dir: string): string[] => ["-framerate", String(opts.fps), "-i", `${dir}/%05d.png`];
           const shutter = opts.motionBlur ? Math.max(2, Math.min(sub, Math.round(sub * opts.motionBlur.shutter))) : 1;
+          // После overlay в FFmpeg 6 конец потока помечен временем последнего кадра.
+          // Задаём метки по номеру кадра, чтобы fps дал и ему полный набор подкадров.
           const zoom = camera
-            ? (sub > 1 ? `,fps=${opts.fps * sub}` : "")
+            ? (sub > 1 ? `,settb=1/${opts.fps},setpts=N,fps=${opts.fps * sub}` : "")
               + `,${camera}`
-              + (sub > 1 ? `,tmix=frames=${shutter},select='eq(mod(n,${sub}),${sub - 1})',setpts=N/(${opts.fps}*TB),fps=${opts.fps}` : "")
+              + (sub > 1 ? `,tmix=frames=${shutter},select='eq(mod(n,${sub}),${sub - 1})',setpts=N*${sub},fps=${opts.fps}` : "")
             : "";
           const dynamicWindow = cut && windowNeedsZoom(windowCues, windowShare);
           const windowZoom = dynamicWindow ? windowZoomFilter(windowCues, cursorPath, windowShare) : "1";

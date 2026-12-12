@@ -45,11 +45,18 @@ test("a blurred push-in over a clip with a card keeps the film's frame rate, so 
   // Подкадры размытия идут в шесть раз чаще кадра; прежде кодер писал их все, если над клипом был
   // слой (карточка), и склейка на частоте ролика растягивала сцену вшестеро: картинка отставала от речи.
   const dir = mkdtempSync(join(tmpdir(), "sc-vmb-rate-"));
-  execFileSync(ffmpeg, ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=6", join(dir, "clip.mp4")]);
-  writeFileSync(join(dir, "story.md"), `# M\nvoice: {"engine":"stub","name":"silent","cps":15}\nmotionBlur: true\n\n## v · video\nfile: clip.mp4\nduration: 5\noverlay: {"camera":[{"at":0.5,"hold":2,"area":[0.2,0.2,0.4,0.4],"scale":1.6}],"cards":[{"at":0.5,"title":"A card"}]}\n`);
+  // В конце пятой секунды на один выходной кадр приходится красная метка.
+  // Повтор предыдущего кадра дал бы правильное число кадров и потерял бы метку.
+  execFileSync(ffmpeg, ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=6",
+    "-vf", "drawbox=color=red:t=fill:enable='eq(n,149)'", join(dir, "clip.mp4")]);
+  writeFileSync(join(dir, "story.md"), `# M\nvoice: {"engine":"stub","name":"silent","cps":15}\nmotionBlur: true\n\n## v · video\nfile: clip.mp4\nduration: 5\nfade: none\noverlay: {"camera":[{"at":0.5,"hold":2,"area":[0.2,0.2,0.4,0.4],"scale":1.6}],"cards":[{"at":0.5,"title":"A card"}]}\n`);
   const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-400));
   const probe = createRequire(import.meta.url)("@ffprobe-installer/ffprobe").path as string;
   const frames = Number(execFileSync(probe, ["-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", join(dir, "f.mp4")], { encoding: "utf8" }).trim());
-  assert.ok(Math.abs(frames - 5 * 25) <= 2, `a 5 s scene at 25 fps has ${frames} frames, not ${5 * 25}`);
+  assert.equal(frames, 5 * 25);
+  const tail = execFileSync(ffmpeg, ["-loglevel", "error", "-ss", "4.92", "-i", join(dir, "f.mp4"),
+    "-vf", "scale=1:1:flags=area,format=rgb24", "-f", "rawvideo", "-"]);
+  assert.equal(tail.length, 6);
+  assert.ok(tail[1]! > 60 && tail[3]! > 220 && tail[4]! < 30 && tail[5]! < 30, `only the last frame turns red: ${[...tail]}`);
 });

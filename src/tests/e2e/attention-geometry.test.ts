@@ -196,12 +196,14 @@ test("a vertical build of a landscape scenario draws the loupe over its subject 
   const dir = mkdtempSync(join(tmpdir(), "sc-geo-vertical-"));
   writeFileSync(join(dir, "page.html"), `<!doctype html><html><body style="margin:0;background:#303a48">
 <div id="sub" style="position:absolute;left:520px;top:200px;width:60px;height:30px;background:#20c040"></div></body></html>`);
+  // В четырёхсекундной сцене окно переходит от общего плана к цели до 1,6 с.
+  // Линза фиксируется при включении, поэтому ставим её на удержании камеры.
   const { report, out } = build(dir, `${HEAD(1920, 1080)}
 ## p · page
 page: page.html
 duration: 4
 spotlight: {"target":"#sub","at":0.2,"scale":1.2}
-overlay: {"loupe":[{"at":1.3,"target":"#sub","scale":2,"size":0.3,"hold":0.9}]}
+overlay: {"loupe":[{"at":1.7,"target":"#sub","scale":2,"size":0.3,"hold":0.9}]}
 `, ["--format", "vertical"]);
   const p = report.scenes.find((s) => s.id === "p")!;
   assert.equal(p.reframe, true);
