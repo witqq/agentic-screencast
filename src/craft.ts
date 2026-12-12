@@ -118,14 +118,14 @@ export const TOPICS: Record<string, number[]> = {
   story: [1, 2, 4, 40, 41, 64, 65],
 };
 
-const routes: Record<string, [string, string?, string?]> = {
-  opening: ["Give the viewer enough context to recognise the change. For a lookup, open with the answer."],
-  hook: ["Set up a question, image or sound that the film can pay off. A direct answer can be enough."],
-  coherence: ["Follow the thought across cuts. Supply the event or assumption that makes the next fact relevant."],
-  language: ["Restore the actor and action. Preserve qualifications, voice and exact terms."],
-  narration: ["Read the passage without pictures. Clarify a pronoun or supply the missing premise before changing timing."],
-  pitch: ["Name the decision and compare alternatives on the same evidence. Distinguish a forecast from an observation. What would change the recommendation?"],
-  research: ["Keep the source and uncertainty with the claim. Show which observation would reverse the recommendation."],
+const routes: Record<string, [decision: string, file?: string, syntax?: string, fullOnly?: boolean]> = {
+  opening: ["Give the viewer enough context to recognise the change. For a lookup, open with the answer.", "example/idea-video.md", "help video", true],
+  hook: ["Set up a question, image or sound that the film can pay off. A direct answer can be enough.", "example/idea-video.md", "help slides", true],
+  coherence: ["Follow the thought across cuts. Supply the event or assumption that makes the next fact relevant.", "example/technical-views/cycle-story.md", "help composition", true],
+  language: ["Restore the actor and action. Preserve qualifications, voice and exact terms.", "example/technical-views/policy-story.md", "help voice", true],
+  narration: ["Read the passage without pictures. Clarify a pronoun or supply the missing premise before changing timing.", "example/technical-views/light/story.md", "help voice", true],
+  pitch: ["Name the decision and compare alternatives on the same evidence. Distinguish a forecast from an observation. What would change the recommendation?", "example/idea-video.md", "help slides", true],
+  research: ["Keep the source and uncertainty with the claim. Show which observation would reverse the recommendation.", "example/idea-video.md", "help slides", true],
   "product-demo": ["Show one meaningful outcome. For measured performance use craft capacity. For an explicitly complete inventory use craft coverage."],
   technical: ["Follow one real input through its owner and receiver. Change just that input to expose the branch.", "example/technical-views/decision-story.md", "schema report"],
   hold: ["Keep the cause and outcome in one view. Use @hold then @with for the full spoken interval.", "example/technical-views/policy-story.md", "schema page"],
@@ -139,11 +139,12 @@ const routes: Record<string, [string, string?, string?]> = {
   mechanism: ["Move only what the operation changes. Keep the owner visible.", "example/motion/mechanism-data.cinematic.json", "schema cinematic"],
   vertical: ["Check the result at phone width, including any player controls.", "example/motion/vertical-reel.cinematic.json", "help vertical"],
 };
-export function craftRoute(topic: string) {
+export function craftRoute(topic: string, full = true): { decision: string; example?: string; syntax?: string } | undefined {
   topic = topicName(topic);
   const route = routes[topic] ?? (["assembly", "proof"].includes(topic) ? routes.cinematic : undefined);
   if (!Array.isArray(route)) return undefined;
-  const [decision, file, syntax] = route;
+  const [decision, file, syntax, fullOnly] = route;
+  if (fullOnly && !full) return { decision };
   return { decision, ...(file && { example: resolve(PRODUCT_ROOT, file) }), ...(syntax && { syntax: "agentic-screencast " + syntax }) };
 }
 

@@ -154,7 +154,7 @@ export async function handover(storyFile: string, { film, narration, codeStyle, 
     if (!existsSync(checklist)) check("checklist", [msg("handover.noChecklist", { file: checklist })]);
     else {
       const content = readFileSync(checklist, "utf8");
-      const open = content.split("\n").filter((l) => /^\s*- \[ \]/u.test(l)).map((l) => l.trim());
+      const open = content.split("\n").filter((l) => /^\s*(?:[-*+]|\d+[.)])\s+\[ \]/u.test(l)).map((l) => l.trim());
       if (required || /^# Film checklist\s*$/mu.test(content)) check("checklist", open);
       else if (open.length) advisories.push({ id: "local-checklist", open: open.length, file: checklist });
     }

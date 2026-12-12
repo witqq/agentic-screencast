@@ -16,7 +16,9 @@ test("search reaches the shipped measurement notes and returns an openable passa
 test("editorial topics lead to the relevant passage without borrowing a slide example", () => {
   assert.deepEqual(craft("Как начать ролик?"), craft("opening"));
   assert.equal(findCraft("вступление")[0]?.heading, "64. " + craft("FC-64")[0].title);
-  assert.equal(craftRoute("питч")?.example, undefined);
+  assert.deepEqual(craftRoute("питч", false), {decision: craftRoute("pitch")?.decision});
+  assert.match(craftRoute("pitch")?.example ?? "", /idea-video\.md$/u);
+  assert.equal(craftRoute("pitch")?.syntax, "agentic-screencast help slides");
   assert.ok(craft("product-demo").every(item => !["FC-12","FC-27"].includes(item.rule)));
 });
 

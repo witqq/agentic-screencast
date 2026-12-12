@@ -56,6 +56,7 @@ test("handover passes a clean film and fails an open checklist box or a scenario
 
   writeFileSync(join(dir, "checklist.md"), "- [x] brief\n- [ ] story\n");
   assert.deepEqual(gate().failed, [], "unrelated project notes do not block a film");
+  writeFileSync(join(dir, "checklist.md"), "* [ ] captions\n1. [ ] speech\n");
   assert.deepEqual(gate("--checklist").failed, ["checklist"]);
   writeFileSync(join(dir, "checklist.md"), "# Film checklist\n\n- [ ] story\n");
   assert.deepEqual(gate().failed, ["checklist"]);

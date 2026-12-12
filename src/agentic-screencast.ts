@@ -143,7 +143,7 @@ handover is the gate before the film goes to the owner: lint of the scenario,
 a non-empty MP4 and its full-film report (built after the scenario's last
 edit, no audit issue, no blocking warning), its stills on disk and no open boxes in a
 checklist.md headed "# Film checklist". Other local lists are advisory.
-Use --checklist to require the file and enforce any format of task list. A build --only report cannot pass. It prints
+Use --checklist to require the file. Open Markdown items such as - [ ] block delivery. A build --only report cannot pass. It prints
 {verdict: "pass"|"fail", checks: [{name, passed, findings}], advisories: [...]} and exits 1 on
 fail; --film names the film, otherwise the newest report beside the scenario.
 Use --technical for verification alone or when a caller owns editorial approval.
@@ -157,7 +157,7 @@ genre (product-demo, explainer, pitch, reel, release) or a finding's id
 (still-scene): each with its FC number, title and statement from
 docs/film-craft.md. For writing, try craft opening, hook, coherence,
 language or narration. Use capacity for load claims and coverage for a complete inventory.
-Russian topic phrases work too. craft alone lists the topics. craft --find "known"
+Russian topic phrases work too. Use --json to include optional example and syntax links. craft alone lists the topics. craft --find "known"
 locates passages in installed guides and research notes.
 
 Guides: agentic-screencast help video | help capture | help overlay
@@ -984,12 +984,12 @@ Shipped themes:
                Oswald titles in capitals, Rubik text, JetBrains Mono code
   blueprint    drafting blue, cyan and signal yellow, a quiet drafting grid
                Tektur titles, Fira Sans text, Martian Mono code
-  synthwave    genre: games and music only — violet night, neon magenta and
+  synthwave    for example, games and music — violet night, neon magenta and
                cyan, capital kickers; Unbounded titles, Exo 2 text, JetBrains Mono
   terminal     a developer console: graphite, one green prompt, amber labels
                and marks, sharp corners; Martian Mono titles, JetBrains Mono
                text and code, Onest subtitles
-  blockbuster  genre: a parody action trailer only — black, chrome titles in
+  blockbuster  for example, an action parody — black, chrome titles in
                Roman capitals, gold and fire, sparks; Forum titles (in the
                spirit of Trajan, the poster font), Oswald text, Fira Sans
                subtitles, JetBrains Mono code
@@ -1878,7 +1878,7 @@ switch (cmd) {
     if (!topic) { console.log(msg("craft.topics", { topics: Object.keys(TOPICS).join(", ") })); break; }
     try {
       const rules = craft(topic);
-      const route = craftRoute(topic);
+      const route = craftRoute(topic, rest.includes("--json"));
       if (rest.includes("--json")) console.log(JSON.stringify({ topic, route, rules }, null, 1));
       else {
         if (route) console.log([route.decision, route.example && "Optional example · " + route.example, route.syntax].filter(Boolean).join("\n") + "\n");

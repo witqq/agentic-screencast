@@ -89,7 +89,7 @@ When a claim depends on capacity, show the workload, the relevant measurement an
 
 ## 13. The animation being filmed must itself be worth filming
 
-Movement is broad: displacements in hundreds of points, scale from a fraction to one, rotations in tens of degrees. Two frames half a second apart must differ visibly. Nothing overlaps, in rest or in motion or while breathing. Text does not turn upside down. Every declared behaviour is verified to actually play before the take.
+Check motion during the interval that carries the action. Two frames half a second apart can reveal a stalled animation. Judge amplitude at viewing size, keep text upright and avoid obscuring important details. Hold steady for orientation, reading or a deliberate pause. Verify playback before recording.
 
 **Counter-example.** A spring that settles in 0.5 s without visible overshoot can look inert; a slide whose show is never started does not animate. Endless 1.5° rotations read as jitter, a 180° turn makes text upside down, and a weak orbit makes small loops unreadable. Overlapping springs, chart columns crossing a title and intersecting orbit items obscure their subjects. Confirm playback, separation and useful amplitude at the actual viewing size.
 
