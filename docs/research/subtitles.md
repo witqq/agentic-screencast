@@ -1,5 +1,7 @@
 # Burned-in subtitles: what reads best and what looks current
 
+First decide whether the player already supplies selectable captions. Avoid displaying two copies. When burning text into the picture, check the most difficult background and the smallest intended screen. Use the evidence labels below to weigh conflicting guidance.
+
 Scope: burned-in (open) subtitles for explanatory product videos (16:9) and social shorts (9:16). The
 tool keeps an outline as the default for existing scenarios; `captions.look: plate` explicitly puts a
 bold sans line on a rounded semi-opaque backing (dark with white text in dark themes, light with dark

@@ -1,11 +1,8 @@
 # Theme tokens shared with agentic-report
 
-This document answers how Agentic Screencast's theme tokens correspond to agentic-report's, so that a
-film and a report page made for the same product can wear one look. Both tools keep every visual value
-in a theme as named CSS variables and ship themes under the same names; this table maps the variables
-that mean the same thing. Our full contract is `THEME_KEYS` in `src/theme.ts` (`help themes`);
-agentic-report's is `THEME_TOKENS` in its `src/authoring/theme-tokens.ts` (`schema --scope theme`).
-The table maps the roles defined by these two source contracts.
+When a film belongs inside a Report page, start from their shared theme. Match the roles a viewer will recognise, especially status colours and code. Change a caption treatment if the movie background needs different contrast. Preserve the appearance of captured material. For a standalone film use `help themes` directly.
+
+This table maps `THEME_KEYS` in Screencast’s `src/theme.ts` to `THEME_TOKENS` in Report’s `src/authoring/theme-tokens.ts` (`schema --scope theme`).
 
 ## Themes
 

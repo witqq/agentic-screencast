@@ -63,7 +63,7 @@ At the spoken action, change the displayed fields, deliver the payload, reveal t
 
 Keep a recognizable identity across changes. One scene may hold the topology while a detail changes; another may expand the code to full width, follow a value along a pipeline or compare stored and returned forms. A right-hand detail pane is one arrangement, not the required layout of an architecture film. Change the staging when the viewer's question changes, while preserving names and meaningful visual landmarks.
 
-Start engineering/code films with `midnight` and an explicit dark scheme unless the product, brand or requested look calls for another choice. Apply the same palette to the Report material and the Screencast layer. Keep syntax and labels readable in the settled shot; do not dim the operation the viewer must read. A real light UI keeps its truthful captured appearance inside the surrounding dark film.
+Keep the palette of the product or series. When starting from scratch, `midnight` with an explicit dark scheme is one option for code. Use the same theme across the Report material and Screencast layer when it preserves the identity of the subject. Retain the actual appearance of captured interfaces. Keep syntax and labels readable in the settled shot.
 
 ## Make technical narration listenable
 

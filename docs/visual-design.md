@@ -1,11 +1,8 @@
 # Visual design: a film that does not look generated
 
-This document answers: how a film should look so that the viewer does not read it as "made by a
-machine, seen before" — which visual clichés to avoid and what to do instead, the numeric norms of
-type and colour, and what distinguishes a considered frame from an average one. How to set a theme,
-its fonts and a film look is in `agentic-screencast help themes`; where free pictures and fonts come
-from is in [the visual-assets guide](visual-assets.md). The guidance covers film composition and applicable page-design principles; bracketed numbers point to the sources at the end. Where a norm was measured on web
-pages and not yet on films, it says so.
+Look at the frame at viewing size. What does the eye meet first? If the answer is a badge, decoration or caption rather than the intended subject, change the hierarchy. If the scene already reads well, keep its design. Repeat a stable frame when viewers need to compare two states.
+
+Use `agentic-screencast help themes` for controls and [visual assets](visual-assets.md) for material. The references distinguish web measurements from film guidance.
 
 ## Why a film looks generated
 
@@ -25,10 +22,7 @@ signatures of generated work [1][3].
 neon, shaders, bento grids) and "editorial" (cream paper, a serif, terracotta, mascots) [1]. The shader
 mesh gradient is the heir of the indigo gradient; dithering and ASCII art are the next synonyms [1].
 
-**The tool's own defaults.** Whatever a film gets without a decision — its theme, its live background,
-its transition, its film look — is what every film made with the tool shares. A default that follows
-a fashion makes every film average at once. The shipped defaults are therefore quiet, and every loud
-choice is the author's decision for a reason.
+**Defaults.** Reuse the series’ look when consistency helps. A cinematic direction can select strong treatments, including karaoke and animated accents. If that treatment competes with the subject, change the relevant setting, not the entire film. A striking choice can be right when it carries the point.
 
 **Bans do not create quality.** A page or film can pass every prohibition and the "cover the logo" test while still lacking a clear hierarchy or convincing material [3]. A list of clichés only cuts away the
 template; quality needs a positive standard — material, depth, composition and considered motion.

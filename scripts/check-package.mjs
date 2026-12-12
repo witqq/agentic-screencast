@@ -74,7 +74,7 @@ for (const path of required) {
 }
 
 const forbidden = paths.filter((path) =>
-  /(?:^|\/)(?:\.agentic-screencast|agent_temp_files_local|moira-ws)(?:\/|$)|^example\/(?:slides\/|\.generated-)|^dist\/tests\/|^dist\/slidecast\.js$|\.(?:mp4|wav)$|(?:^|\/)\.env(?:\.|$)/u.test(path),
+  /(?:^|\/)(?:\.agentic-screencast|agent_temp_files_local|moira-ws)(?:\/|$)|^example\/(?:slides\/|\.generated-)|^(?:dist|src)\/tests\/|^dist\/slidecast\.js$|\.(?:mp4|wav)$|(?:^|\/)\.env(?:\.|$)/u.test(path),
 );
 if (forbidden.length > 0) throw new Error(`package candidate contains forbidden paths: ${forbidden.join(", ")}`);
 

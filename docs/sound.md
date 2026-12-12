@@ -1,11 +1,6 @@
 # Sound: music, accents and narration together
 
-Agentic Screencast ships no music and no sound effects. A film names the files it wants; the tool
-only mixes them with the narration — it ducks the music under every beat of speech, keeps accents
-from covering words, and normalises the result. This guide says where to find free music and
-sounds, how to choose them for a genre and a pace, how to check the licence, and how to wire them
-into a scenario. Bracketed numbers point to the sources at the end. This
-is not legal advice: for a commercial release, show the owner the credits file.
+Decide what the listener should notice. Use silence when the picture carries the story. If speech matters, make it intelligible before adding a bed. Choose accents for changes the audience needs to hear. Supply licensed files for `music` and `sfx`. The mixer ducks music under narration and normalises the result. Check the licence for the intended distribution and give the owner the credits for commercial use. Bracketed numbers refer to the sources below.
 
 ## How the tool mixes
 

@@ -46,6 +46,8 @@ import { KINDS as TRANSITIONS } from "./transition.js";
 import { KINETIC } from "./overlay.js";
 import { brandTheme, dominantColors, parseHex } from "./brand.js";
 import { cinematicJsonSchema, parseCinematicFilm } from "./cinematic-schema.js";
+import { directionChoice } from "./cinematic.js";
+import { DIRECTION_PROFILES } from "./cinematic-compiler.js";
 import { cinematicStarter } from "./genre-starters.js";
 import { CINEMATIC_GENRES } from "./genre.js";
 import { isCinematicSource } from "./cinematic-source.js";
@@ -111,7 +113,7 @@ Usage:
   agentic-screencast snapshot <config.json> [output-directory]
   agentic-screencast verify [--scene scene.json]
   agentic-screencast lint [--source story.md]
-  agentic-screencast new <genre> [--lang ru] [--format vertical|square] [--out story.md] [--cinematic] [--checklist]
+  agentic-screencast new <genre> [--title "Your title"] [--lang ru] [--format vertical|square] [--out story.md] [--cinematic] [--checklist]
   agentic-screencast frames [--source story.md] [--at 0.8|80%|2.4s|b2+0.5|@name|intro|action|result|outro] [--scene id | --except id] [--out sheet.png] [--timing-from film.mp4]
   agentic-screencast sheet <clip> [--count 12 | --every 2] [--from s --to s] [--out sheet.png]
   agentic-screencast theme --from logo.png [--base neutral] | --colors "#a,#b"
@@ -122,11 +124,14 @@ Usage:
   agentic-screencast check-code-page --file page.html
   agentic-screencast code-fragment --file source.ts [--lines 4-9]
   agentic-screencast handover [--checklist] [--technical] [--code-style] [story.md] [--film draft.mp4] [--narration spoken|silent]
-  agentic-screencast atlas [--json | --markdown | --out directory [--transitions]]
+  agentic-screencast atlas [--find "name" | --json | --markdown | --out directory [--transitions]]
   agentic-screencast craft [<topic>|FC-4|--find "search phrase"] [--json]
   agentic-screencast paths
   agentic-screencast version
 A command that reads a scenario also takes its path first: lint story.md.
+new --title starts with your heading alone. Omit it for a worked starter.
+atlas --find returns up to twelve names and entry points. Use --json for the full catalog.
+For cinematic scenes plan shows direction, its source, theme and effects.
 plan prints the effective voice, selected scenes and audio mode without rendering
 or calling a provider. Use script --visual for the scene-local timeline and
 --audience for speech and caption channels. --timing-from verifies an
@@ -136,8 +141,9 @@ contract is checked before generated files or speech are produced.
 
 handover is the gate before the film goes to the owner: lint of the scenario,
 a non-empty MP4 and its full-film report (built after the scenario's last
-edit, no audit issue, no blocking warning), its stills on disk and any existing checklist.md
-without an open box. Use --checklist to require that file. A build --only report cannot pass. It prints
+edit, no audit issue, no blocking warning), its stills on disk and no open boxes in a
+checklist.md headed "# Film checklist". Other local lists are advisory.
+Use --checklist to require the file. Open Markdown items such as - [ ] block delivery. A build --only report cannot pass. It prints
 {verdict: "pass"|"fail", checks: [{name, passed, findings}], advisories: [...]} and exits 1 on
 fail; --film names the film, otherwise the newest report beside the scenario.
 Use --technical for verification alone or when a caller owns editorial approval.
@@ -150,7 +156,8 @@ captions, transitions, sound, vertical, capture, stills, theme, numbers…), a
 genre (product-demo, explainer, pitch, reel, release) or a finding's id
 (still-scene): each with its FC number, title and statement from
 docs/film-craft.md. For writing, try craft opening, hook, coherence,
-language or narration. craft alone lists the topics. craft --find "known"
+language or narration. Use capacity for load claims and coverage for a complete inventory.
+Russian topic phrases work too. Use --json to include optional example and syntax links. craft alone lists the topics. craft --find "known"
 locates passages in installed guides and research notes.
 
 Guides: agentic-screencast help video | help capture | help overlay
@@ -977,12 +984,12 @@ Shipped themes:
                Oswald titles in capitals, Rubik text, JetBrains Mono code
   blueprint    drafting blue, cyan and signal yellow, a quiet drafting grid
                Tektur titles, Fira Sans text, Martian Mono code
-  synthwave    genre: games and music only — violet night, neon magenta and
+  synthwave    for example, games and music — violet night, neon magenta and
                cyan, capital kickers; Unbounded titles, Exo 2 text, JetBrains Mono
   terminal     a developer console: graphite, one green prompt, amber labels
                and marks, sharp corners; Martian Mono titles, JetBrains Mono
                text and code, Onest subtitles
-  blockbuster  genre: a parody action trailer only — black, chrome titles in
+  blockbuster  for example, an action parody — black, chrome titles in
                Roman capitals, gold and fire, sparks; Forum titles (in the
                spirit of Trajan, the poster font), Oswald text, Fira Sans
                subtitles, JetBrains Mono code
@@ -1871,10 +1878,10 @@ switch (cmd) {
     if (!topic) { console.log(msg("craft.topics", { topics: Object.keys(TOPICS).join(", ") })); break; }
     try {
       const rules = craft(topic);
-      const route = craftRoute(topic);
+      const route = craftRoute(topic, rest.includes("--json"));
       if (rest.includes("--json")) console.log(JSON.stringify({ topic, route, rules }, null, 1));
       else {
-        if (route) console.log(route.decision + "\n" + route.example + "\n" + route.syntax + "\n");
+        if (route) console.log([route.decision, route.example && "Optional example · " + route.example, route.syntax].filter(Boolean).join("\n") + "\n");
         console.log(rules.map(r => [r.rule + " · " + r.title, r.text,
           rules.length === 1 && r.counterexample ? "Example to repair · " + r.counterexample : ""].filter(Boolean).join("\n")).join("\n\n"));
       }
@@ -1969,13 +1976,19 @@ switch (cmd) {
         const scenes = selectBuildScenes(prepared.scenes, only, narration);
         if (readingPlan) {
           const directed = prepared.cinematicFilm ? toPitch({ ...prepared, scenes: [...scenes] }) : undefined;
+          const film = directed?.cinematicFilm;
+          const directions = film?.scenes.map(scene => {
+            const choice = directionChoice(film, scene);
+            return { ...choice, theme: DIRECTION_PROFILES[choice.direction].theme,
+              effects: scene.effects ?? film.effects ?? true };
+          });
           console.log(JSON.stringify({
             ...operation, source: resolve(source), lang: prepared.lang ?? null, ...describeBuildFrame(prepared.frame),
             narration: narration ?? null, audio: buildAudioEnabled(narration, prepared.audio), voice: describeBuildVoice(voice),
             captions: plannedCaptions(prepared.captions, directed?.scenes),
             scenes: scenes.map(({id, provider, kind, beats}, i) => ({id, provider,
               kind: directed?.cinematicFilm?.scenes[i]?.kind ?? kind, beats: beats.length,
-              ...(directed ? { captions: directed.scenes[i]!.captions } : {})})),
+              ...(directed ? { ...directions?.[i], captions: directed.scenes[i]!.captions } : {})})),
           }, null, 2));
           break;
         }
@@ -2161,6 +2174,35 @@ switch (cmd) {
       }
       return checklist;
     };
+    // A project with its own heading needs neither sample claims nor the template's assets.
+    if (rest.includes("--title")) {
+      const title = arg("title");
+      if (!title?.trim() || title.startsWith("--") || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(title)) {
+        console.error("--title requires a single nonblank line"); process.exit(2);
+      }
+      const heading = title.trim();
+      const format = parseFormat(arg("format") ?? "landscape");
+      const voice = {engine:"stub", name:"silent", cps:format === "landscape" ? 15 : 13};
+      mkdirSync(dirname(out), {recursive:true});
+      if (cinematic) {
+        const source = "title.html";
+        const text = heading.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+        const html = `<!doctype html><meta charset="utf-8"><title>${text}</title>
+<style>body{display:grid;place-items:center;margin:0;height:100vh;background:var(--bg);color:var(--ink)}h1{font-family:var(--display);font-size:7vmin;line-height:1.1;max-width:76vw;text-align:center;overflow-wrap:anywhere}</style>
+<h1>${text}</h1>\n`;
+        const material = resolve(dirname(out), source);
+        if (existsSync(material)) { console.error(msg("cli.exists", {path:material})); process.exit(2); }
+        writeFileSync(material, html, {flag:"wx"});
+        const scenes = [{id:"opening", kind:"reveal", material:{source}, beats:[], duration:4}];
+        writeFileSync(out, JSON.stringify({genre, lang:lang ?? "en", frame:frameOf(format, {fps:30}), zone:"plain", voice, scenes}, null, 2) + "\n", {flag:"wx"});
+      } else {
+        const lines = ["# " + heading, "lang: " + (lang ?? "en"), "format: " + format, "zone: plain",
+          "voice: " + JSON.stringify(voice), "", "## opening · slides.hero", "title: " + heading, "duration: 4", ""];
+        writeFileSync(out, lines.join("\n"), {flag:"wx"});
+      }
+      console.log(JSON.stringify({scenario:out, checklist:writeChecklist(), next:"agentic-screencast plan --source " + JSON.stringify(out)}));
+      break;
+    }
     if (cinematic) {
       const kind = CINEMATIC_GENRES.find(name => name === genre);
       if (!kind) throw new Error("No cinematic starter for " + genre);

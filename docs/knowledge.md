@@ -1,11 +1,23 @@
 # Find the knowledge for the creative question
 
-This is the reading map for making a film. Start from the material, the audience and the change in understanding or feeling the film should create. Read the branch needed for that decision; the source documents remain the detailed knowledge, with their research, examples and limitations. This map adds no approval, worksheet or validation round.
+For a new film, choose by viewer purpose before selecting a genre, shape or effect. Read the indicated passage. Use `craft <topic>` for a focused decision. For revisions jump to the affected question below.
+
+| Viewer needs to | Read before drafting | Apply to this material |
+| --- | --- | --- |
+| Decide or back an idea | [Pitch](scenario-playbook.md#business-presentation-and-pitch), [experiment](scenario-playbook.md#pitch-an-experiment), `craft pitch` | Compare options on the same basis. Distinguish observed results from forecasts and name what would change the decision. |
+| Learn an operation or see a change | [Walkthrough](scenario-playbook.md#product-demo-walkthrough-saas-explainer), `craft product-demo` | Connect the starting state, action and observable result. Use `craft capacity` for measured load claims and `craft coverage` for a requested inventory. |
+| Understand a cause or idea | [Explainer](scenario-playbook.md#explaining-an-idea-or-a-concept), `craft explainer` | Follow one example through the change. Reveal the step a newcomer cannot infer. For code use [architecture films](architecture-films.md). |
+| Feel, anticipate or remember | [Story](scenario-playbook.md#a-film-without-a-product), `craft story` or `craft trailer` | Find a turning point in the material. Choose what to withhold, when to reveal it and what the viewer needs time to notice. |
+| Use a page with a film | [Page handoff](workflows.md#video-for-a-page), `craft landing` | Identify what time, performance or atmosphere contributes to the page. Make the first frame meaningful even before playback. |
+
+When purposes overlap, let the main one guide the opening and ending. Format constrains staging. For other tasks use the closest creative question below.
+
+## During production
 
 | Creative question | Read | What you get |
 | --- | --- | --- |
 | Am I planning a film, producing for a caller, revising a source or checking an export? | [Production routes](workflows.md) | Applicable steps, media and voice permissions, build and handoff |
-| What should I say first, and why should anyone care? | [Write for a listener](scenario-playbook.md#write-for-a-listener), `craft opening`, `craft hook` | Give the immediate situation, open a real question and pay it off. |
+| What should I say first, and why should anyone care? | [Write for a listener](scenario-playbook.md#write-for-a-listener), `craft opening`, `craft hook` | Choose an answer, action, question or moment of suspense. An opening earns attention by setting up what the film delivers. |
 | The prose sounds synthetic or the reasoning jumps | [Repair the thought](scenario-playbook.md#repair-the-thought), `craft language`, `craft coherence` | Reconnect a fact to its consequence. Preserve the author's voice and limits on the claim. |
 | Should the page introduce a story or show a process? | [Page handoff](workflows.md#video-for-a-page), [silent short](../example/storytelling/story.md) | Choose a film by what the viewer needs from it. Supply a portable result. |
 | How can I direct a sequence without hand-timing each move? | [Cinematic](cinematic.md), [transformation](../example/motion/transformation-continuity.cinematic.json) | Name the subject, beats and action. Preview and override a staging choice. |
@@ -25,13 +37,13 @@ This is the reading map for making a film. Start from the material, the audience
 
 For a code tour, trace the caller, the owner's responsibility, the selected implementation and the result's consumer. Match each mechanism to its own example. Use the architecture films guide for the narrative and the [frame observation contract](reference.md#code-tour-frames-and-narration) to connect the spoken operation with a named target. Read the compact build and delivery results; failed evidence identifies the beat and reason.
 
-Scenario, staging and tool choice are different decisions. A genre is not a layout. A layout is not a story. A technique demonstration is not a recommendation to use every technique in one film. Use the relevant evidence and recommendations to reason about your material, rather than choosing one recipe and filling its boxes.
+Examples illustrate a choice under particular conditions. Reuse the relevant technique, supply your own material and drop any unrelated effect.
 
 Sources, conditions of measurement, conflicting findings and evidence limitations belong beside the facts they qualify. Timing guidance borrowed from interfaces describes an interaction context; a film may need a different reading hold. A measured parameter can inform staging without proving that staging is artistically effective.
 
 ## Craft rules to consult first
 
-Select the rules that apply to the scene and audience. `craft FC-4` opens a specific rule with its counterexample. `craft --find "Cyrillic coverage"` searches installed guides and research notes by phrase. `craft <topic>` lists the rules behind a technique or a report finding. [Film craft](film-craft.md) gives their rationale and counterexamples.
+Use `atlas --find <name>` to locate a tool or example. For a known topic use `craft` with its name or a Russian or English phrase such as `"как начать ролик"` or `"how to start"`. `craft FC-4` opens a specific rule with its counterexample. `craft --find "Cyrillic coverage"` searches installed guides and research notes by phrase. `craft <topic>` lists the rules behind a technique or a report finding. [Film craft](film-craft.md) gives their rationale and counterexamples.
 
 - **FC-2** Ground the subject in source evidence.
 - **FC-41** Group capabilities into a meaningful explanation for the viewer.

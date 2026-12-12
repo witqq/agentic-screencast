@@ -40,7 +40,7 @@ interface SkippedScene { id: string; kind: string; file: string }
 const secsIn = (lang: string, w: PageWords) => (n: number): string =>
   `${new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n)} ${w.sec}`;
 
-function App(): JSX.Element {
+function App() {
   const [scenes, setScenes] = useState<SceneCard[]>([]);
   const [skipped, setSkipped] = useState<SkippedScene[]>([]);
   const [store, setStore] = useState("");

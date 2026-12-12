@@ -4,13 +4,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { craft, TOPICS, craftTopics, findCraft } from "../../craft.js";
+import { craft, craftRoute, TOPICS, craftTopics, findCraft } from "../../craft.js";
 import { RULES } from "../../rules.js";
 
 test("search reaches the shipped measurement notes and returns an openable passage", () => {
   const hit = findCraft("Cyrillic coverage").find(item => item.file.endsWith("fonts.md"));
   assert.ok(hit);
   assert.match(readFileSync(hit.file,"utf8").split("\n")[hit.line-1]!, /Cyrillic coverage/iu);
+});
+
+test("editorial topics lead to the relevant passage without borrowing a slide example", () => {
+  assert.deepEqual(craft("Как начать ролик?"), craft("opening"));
+  assert.equal(findCraft("вступление")[0]?.heading, "64. " + craft("FC-64")[0].title);
+  assert.deepEqual(craftRoute("питч", false), {decision: craftRoute("pitch")?.decision});
+  assert.match(craftRoute("pitch")?.example ?? "", /idea-video\.md$/u);
+  assert.equal(craftRoute("pitch")?.syntax, "agentic-screencast help slides");
+  assert.ok(craft("product-demo").every(item => !["FC-12","FC-27"].includes(item.rule)));
 });
 
 test("each published directing rule has a decision or a finding, and an individual lookup", () => {

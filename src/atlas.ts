@@ -55,6 +55,20 @@ export function atlasCatalog() {
     fields:FIELD_FORMATS,film:FILM_FORMATS,schema:sceneSchema(),examples:examples(join(PRODUCT_ROOT,'example')),templates:examples(join(PRODUCT_ROOT,'templates')),
   };
 }
+/** Names and entry points only. Full fields remain available through schema. */
+export function findAtlas(phrase: string) {
+  const query = phrase.trim().toLowerCase();
+  if (!query || query.startsWith("--")) throw new Error("atlas --find requires a phrase");
+  const { kinds, schema: _schema, ...groups } = atlasCatalog();
+  const entries = kinds.map(({name,about,help}) => ({ group: "scene", name, about, help }));
+  const names = Object.entries(groups).flatMap(([group, values]) =>
+    (Array.isArray(values) ? values : Object.keys(values)).map(name => ({group, name: String(name)})));
+  return [...entries, ...names]
+    .filter(item => [item.group, item.name, "about" in item ? item.about : ""].join(" ").toLowerCase().includes(query))
+    .sort((a,b) => Number(b.name.toLowerCase() === query) - Number(a.name.toLowerCase() === query))
+    .slice(0, 12);
+}
+
 export function atlasMarkdown(): string {
   const c=atlasCatalog();
   const code=(s:string)=>'`'+s.replaceAll('|','\\|')+'`';
@@ -148,6 +162,8 @@ export function renderAtlasTransitions(out:string): void {
 }
 
 if(process.argv[1]&&realpathSync(resolve(process.argv[1]))===fileURLToPath(import.meta.url)){
- if(process.argv.includes('--markdown'))process.stdout.write(atlasMarkdown());
+ const find = process.argv.indexOf('--find');
+ if (find >= 0) console.log(JSON.stringify(findAtlas(process.argv[find + 1] ?? "")));
+ else if(process.argv.includes('--markdown'))process.stdout.write(atlasMarkdown());
  else {const at=process.argv.indexOf('--out');if(at>=0){const out=process.argv[at+1];if(!out||out.startsWith('--'))throw new Error('--out requires a directory');const result=buildAtlas(out);if(process.argv.includes("--transitions"))renderAtlasTransitions(out);console.log(JSON.stringify(result,null,2));}else console.log(JSON.stringify(atlasCatalog(),null,2));}
 }

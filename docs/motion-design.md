@@ -1,11 +1,6 @@
 # Motion design: how a film's frame moves so it is not dull
 
-This guide answers one question: how should things move in a film so that the viewer feels a living
-product and not a slideshow? Its first half gives the principles that separate a lively frame from a
-dull one — order, timing, curves, springs, transitions, rhythm — with the numbers practitioners use.
-Its second half is a vocabulary of named effects (a logo marquee, a toast stack, an orbit of icons,
-a chat that types) and how to get each one in Agentic Screencast today, followed by recipes that
-combine them for a genre or a kind of scene. Its sources are design-system documentation, practitioners' articles and component libraries; bracketed numbers point to the sources at the end.
+Choose the change the viewer should follow. Animate when movement reveals a cause, a path or a feeling. Hold the frame when the viewer needs to read, anticipate or compare. Keep the point of reference stable across a change of scale. Use the recipes below as examples of how to achieve a chosen effect. Timing figures come from design systems, practitioners and component libraries, with sources at the end.
 
 Most timing numbers below come from interface guidelines, where a person clicks and waits. A viewer
 of a film clicks nothing, so durations may run longer — marketing and explainer animation "can be

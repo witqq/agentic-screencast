@@ -1,6 +1,6 @@
 # Film checklist
 
-This optional review aid is created by `new <genre> --checklist`. Keep the items that matter for this commission. Remove unrelated items. A checklist in the source directory is checked by ordinary handover. The technique and rule lists below are references.
+This optional review aid is created by `new <genre> --checklist`. Keep the items that matter for this commission. Remove unrelated items. Keep the Film checklist heading for automatic checks. Use `handover --checklist` to require a custom checklist. The technique and rule lists below are references.
 
 ## 1. Brief
 

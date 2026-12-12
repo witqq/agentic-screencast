@@ -1,11 +1,8 @@
 # Vertical short video: Reels, Shorts, TikTok, VK Clips
 
-This document answers: what a phone and the short-form platforms require of a film — safe zones,
-sizes, pace, legibility — with sources. How the tool builds a vertical film (fields, the reframing of
-a landscape scenario, the checks) is in `agentic-screencast help vertical`. A condensed, sourced guide
-for building 9:16 films with Agentic Screencast. Every rule carries a
-reference to the numbered sources at the end; where a platform publishes no official number, the
-spread of third-party measurements is given instead of a single invented value.
+Start from where the film will play. For a messenger, private pitch or embedded portrait story, use `zone: plain` and give the material time to register. For a feed, reserve space for its controls with `zone: platform`. A 9:16 request alone sets neither the pace nor the duration. Use `agentic-screencast help vertical` for framing controls.
+
+The platform figures below describe the cited sources. Check the destination’s current requirements when publishing. Treat third-party measurements as estimates.
 
 ## One master for every platform
 
@@ -84,6 +81,8 @@ the frame carries the subject is film craft rule 53.
 
 ## Story shape of a short
 
+Use this section for short-form feeds. A scrolling viewer needs a reason to stop. A viewer who asked for a walkthrough may need a map, a definition or the decision first. Select a hook only when the rest of the film can deliver its promise.
+
 **Hook in the first 1–3 seconds.** In TikTok's own study more than 63% of the highest-CTR videos
 show the key message or product in the first three seconds [13]. That figure measures clicks, not
 retention, and blogs often misquote it [13]. On-screen text in the first seven seconds of game ads
@@ -132,14 +131,12 @@ rather than one shot [14].
 
 ## Text and captions
 
-- Captions are mandatory: 69% of people watch without sound in public places, 25% in private
+- When speech carries meaning, make it available without sound. Use a caption track or burned-in text according to the player. A wordless story can rely on visual action. In a survey, 69% of people watched without sound in public places, 25% in private
   (Verizon Media & Publicis, 2019); 80% are more likely to finish a video with captions, and 50%
   call captions important because they watch without sound [16]. A retelling of the same study
   reports 92% muted viewing on mobile [17]. The often-quoted "85% muted" has no traceable
   source [16].
-- Sound is mandatory too: 88% of TikTok users call sound important and 73% say they would stop on
-  an ad with sound (TikTok × Kantar, 2021) [18], and TikTok asks for sound in every creative [4].
-  A short must work in both modes.
+- Use sound where it contributes to the intended experience. For TikTok ads, 88% of surveyed users called sound important and 73% said they would stop on an ad with sound (TikTok × Kantar, 2021) [18]. TikTok recommends sound for its creative [4]. These findings do not require a soundtrack for a silent loop or private briefing.
 - Captions pay off: TikTok e-commerce ads with captions or on-screen text gave +80% conversion
   [14], and captions gave mobile viewers +8% ad recall [16].
 - Size on 1080×1920: minimum readable 36 px, body 48–72 px, secondary 32–40 px [20]; Legibility.info

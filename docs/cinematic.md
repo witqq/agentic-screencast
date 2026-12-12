@@ -1,10 +1,14 @@
 # Cinematic scenes
 
-A bakery has six loaves left. Selling two at full price brings in 240 rubles. What would it take to earn the same amount at half price? Let the viewer see the new price before revealing the four loaves needed to match the original revenue.
+Decide what the viewer should follow. Name the subject in the source and attach the change to a word or action. For a continuing series, inherit its framing and style. Choose a different treatment only where the material needs it.
 
 Use a file ending in `.cinematic.json` to direct HTML or recorded video by naming what changes on each beat. For slides, Report, hand-drawn overlays or an explicit camera path, use the [Markdown grammar](reference.md#how-the-input-is-organised). Both inputs use the same build, preview, recording and verification commands.
 
+For your own material, `new pitch --cinematic --title "Your title"` creates one four-second scene and a local `title.html` in a fresh directory. Replace the opening with your material as needed. Run `plan` to see each scene’s direction, `directionFrom` (scene, film, genre or default), theme, captions and effects. Set `direction` on just one scene for a local change. Sound is separate from effects.
+
 ## Try the bakery example
+
+Example. A bakery has six loaves left. Selling two at full price brings in 240 rubles. Let viewers predict how many loaves must sell at half price before showing the answer. Use this sequence when a prediction helps explain a threshold. In a briefing where the answer is urgent, lead with the number instead.
 
 Run in an empty directory with Chromium installed. The starter includes local HTML, styles and Russian text. No Report or speech service is needed.
 
