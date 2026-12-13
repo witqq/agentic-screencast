@@ -33,8 +33,11 @@ async function pictureChanges(stream: AsyncIterable<Buffer>, scenes: Span[]) {
           y += Math.floor(p / 96) + 0.5;
         }
         const fraction = count / size;
-        if (fraction > (changes[index]?.fraction ?? 0.005))
-          changes[index] = { at, fraction, x: x / count / 96, y: y / count / 54 };
+        // A dissolve contributes the same decoded pair to every shot containing both samples.
+        for (let i = index; i < scenes.length && scenes[i].start <= at - 1 / rate; i++) {
+          if (fraction > (changes[i]?.fraction ?? 0.005))
+            changes[i] = { at, fraction, x: x / count / 96, y: y / count / 54 };
+        }
       }
       previous = current;
     }

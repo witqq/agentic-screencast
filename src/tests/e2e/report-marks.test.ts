@@ -49,6 +49,10 @@ The take slows down, then the focus lands on the finished state.
   // Начало сцены в ролике — начало её первого такта (у видеосцены речь идёт с нуля сцены).
   const sceneStart = report.beats.find((b) => b.scene === "v")!.start;
   assert.equal(done.clip, 3);
+  const review = (...flags: string[]) => execFileSync(process.execPath, [ENTRY, "review", "--film", "out.mp4", ...flags], { cwd: dir, encoding: "utf8" });
+  const result = JSON.parse(review("--json"));
+  assert.equal(result.entries.find((e: { text: string }) => e.text === "@done")?.at, done.film);
+  assert.doesNotMatch(review("--audience"), /@done/);
   assert.equal(report.scenes.find(s => s.id === "v")?.spotlights?.[0]?.at, 4,
     "the spotlight must start with the retimed event, not at recording second three");
   assert.ok(Math.abs(done.film - (sceneStart + filmTimeOf(speed, 3))) < 0.01, `@done is at ${done.film}s of the film (scene from ${sceneStart}s, +${filmTimeOf(speed, 3)}s)`);

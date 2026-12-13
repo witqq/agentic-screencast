@@ -10,18 +10,65 @@ import type { EncodedAudioLevel } from "./encoded-audio.js";
 import type { FilmAudit } from "./film-audit.js";
 import { specOf, toPitch } from "./source.js";
 import { transitionWindow } from "./assemble.js";
+import { cinematicMeasuredTiming, planCinematicFilm } from "./cinematic.js";
+import { naturalClipDuration, timedOverlay } from "./scene-timing.js";
+import { durationOf } from "./voice/audio.js";
+import type { PitchScene } from "./source.js";
+import { anchorSeconds } from "./spotlight.js";
 
 type Sample = FrameObservation & { filmTime: number };
-type Scene = Span & { id: string; frames: number; frameObservations?: Sample[]; observationStage?: string };
-type Beat = { scene: string; index: number; start: number; spoken: number; text: string; speech?: string;
+type Scene = Span & { id: string; frames: number; frameObservations?: Sample[]; observationStage?: string;
+  camera?: {at: number; area?: number[]}[] };
+type Beat = { scene: string; index: number; start: number; localStart: number; measuredDuration: number;
+  spoken: number; text: string; speech?: string;
   narration?: ReturnType<typeof measureNarration> };
 interface Report {
   audit: FilmAudit; scenes: Scene[]; beats: Beat[]; narration?: string;
+  marks?: { scene: string; mark: string; film: number }[];
+  hits?: Partial<Record<"flash" | "shake" | "rgb", number[]>>;
   audio?: MixReport & { encoded?: EncodedAudioLevel };
 }
 type Entry = { at: number; until?: number; channel: string; text: string };
 const seconds = (n: number) => Number(n.toFixed(3));
 const clean = (s: string) => s.replace(/[\p{Cc}\s]+/gu, " ").trim();
+
+/** Resolve the same speech and clip anchors as the renderer, without opening the scene. */
+function plannedMoves(dir: string, scene: PitchScene, beats: Beat[], shot: Scene) {
+  const starts = beats.map(b => b.localStart);
+  const ends = beats.map(b => b.localStart + b.measuredDuration);
+  const duration = scene.overlayRaw || scene.spotlight?.length
+    ? naturalClipDuration(scene, () => durationOf(resolve(dir, scene.page))) : 0;
+  const { overlay } = timedOverlay(scene, { starts, ends, spoken: ends.at(-1) ?? 0 }, duration);
+  const moves: Entry[] = [];
+  const cue = (at: number, text: string) => {
+    if (at >= 0 && shot.start + at < shot.end)
+      moves.push({ at: shot.start + at, channel: "planned", text });
+  };
+  if (scene.target && scene.target !== "body") cue(0, "target " + scene.target);
+  const spot = scene.effects.spot as { hidden?: boolean; from?: string | number } | undefined;
+  if (spot?.hidden) cue(0, "spot off");
+  else if (spot?.from !== undefined && !overlay?.camera?.length && !shot.camera?.length)
+    cue(anchorSeconds(String(spot.from), starts, shot.end - shot.start, ends), "spot on");
+  for (const focus of scene.focus ?? []) {
+    cue(anchorSeconds(focus.at, starts, shot.end - shot.start, ends), "focus " + focus.sel);
+  }
+  for (const c of shot.camera ?? overlay?.camera ?? []) {
+    const target = ("target" in c && c.target) || c.area?.join(",") || "frame";
+    cue(c.at, "camera " + target);
+  }
+  for (const a of overlay?.actions ?? []) cue(a.at, [a.kind, a.target, a.class].filter(Boolean).join(" "));
+  for (const p of overlay?.pointer ?? []) {
+    if (p.click || p.drag) cue(p.at, p.drag ? "drag " + p.drag : "click " + p.x + "," + p.y);
+  }
+  for (const group of ["titles", "cards", "lower", "callouts", "marks", "glints", "loupe", "pings", "stickers", "bursts", "toasts", "boops", "torch", "thinking"] as const) {
+    for (const item of overlay?.[group] ?? []) {
+      const label = "title" in item ? item.title : "text" in item ? item.text : undefined;
+      const where = "target" in item ? item.target : "area" in item ? item.area : "point" in item ? item.point : undefined;
+      cue(item.at, [group, "kind" in item && item.kind, where, label?.slice(0, 100)].filter(Boolean).join(" "));
+    }
+  }
+  return moves;
+}
 
 export async function reviewFilm(args: string[], defaultSource: string) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
@@ -48,7 +95,8 @@ export async function reviewFilm(args: string[], defaultSource: string) {
   const audience = values.audience === true;
   const entries: Entry[] = [];
   function add(at: number, channel: string, text: string, until?: number) {
-    if (at >= to || (until === undefined ? at < from : until <= from)) return;
+    // A take owns its closing mark. Other events at the right edge belong to the next window.
+    if (at > to || (at === to && channel !== "take mark") || (until === undefined ? at < from : until <= from)) return;
     entries.push({ at: seconds(Math.max(at, from)), channel, text: clean(text),
       ...(until !== undefined ? { until: seconds(Math.min(until, to)) } : {}) });
   }
@@ -59,12 +107,44 @@ export async function reviewFilm(args: string[], defaultSource: string) {
     byScene.get(beat.scene)!.push(beat);
   }
   const pitch = toPitch(source);
+  const direction = !audience && pitch.cinematicFilm
+    ? planCinematicFilm(pitch.cinematicFilm, cinematicMeasuredTiming(beats)) : undefined;
   for (let i = first; i <= last; i++) {
     const scene = scenes[i], raw = source.scenes[i];
     const { start, end, id } = scene;
     const transition = pitch.scenes[i].transition;
     if (!audience) {
       const part = raw.fields.part;
+      const directed = direction?.scenes[i];
+      if (directed) {
+        const cues = new Set<string>();
+        for (const event of directed.events) {
+          if (event.name === "outro") continue;
+          const text = (event.motion ?? event.name) + " " + event.target;
+          const key = event.at + "/" + text;
+          if (!cues.has(key)) add(start + event.at, "planned", text);
+          cues.add(key);
+        }
+      } else {
+        for (const move of plannedMoves(source.dir, pitch.scenes[i], byScene.get(id) ?? [], scene))
+          add(move.at, move.channel, move.text);
+      }
+      const pageCues = scene.frameObservations?.[0]?.pageCues;
+      if (raw.provider === "slides" && raw.fields.at && !pageCues?.length)
+        add(start, "gap", "No resolved slide cues recorded for " + raw.fields.at);
+      for (const c of pageCues ?? []) {
+        if (c.at >= 0 && start + c.at < end) add(start + c.at, "planned", "cue " + c.target);
+      }
+      if (raw.provider === "report") {
+        const cues = scene.frameObservations?.[0]?.reportCues;
+        if (!cues) add(start, "gap", "No Report action bindings recorded.");
+        for (const c of cues ?? []) {
+          if (c.at >= 0 && start + c.at < end) add(start + c.at, "planned", [c.composition, c.action, c.target].join(" "));
+        }
+      }
+      for (const mark of report.marks ?? []) {
+        if (mark.scene === id) add(mark.film, "take mark", mark.mark);
+      }
       add(start, "scene", [id, raw.kind || raw.provider, part].filter(Boolean).join(" · "), end);
       if (i && transition && transition.duration > 0) {
         const window = transitionWindow(transition, fps, start);
@@ -116,9 +196,14 @@ export async function reviewFilm(args: string[], defaultSource: string) {
         if (!audience) add(b.narration!.at, "voice match", b.narration!.levelDb.toFixed(1) + " dB", b.narration!.at + b.narration!.seconds);
       } else if (!audience) add(b.start, "script only", b.speech ?? b.text, until);
       else if (hasAudio) add(b.start, "gap", "No confirmed words.", until);
-      const focus = raw.beats[b.index]?.focus;
+      const { moment, focus } = raw.beats[b.index];
+      if (!audience && moment) add(b.start, "planned moment", moment, until);
       if (!audience && focus) add(b.start, "focus", [focus.target, focus.expression, ...focus.alsoVisible ?? []].filter(Boolean).join(" / "), until);
     }
+  }
+  if (!audience) {
+    for (const kind of ["flash", "shake", "rgb"] as const)
+      for (const at of report.hits?.[kind] ?? []) add(at, "planned", kind);
   }
   if (!audience && hasAudio) {
     const music = audio?.music;
@@ -139,7 +224,7 @@ export async function reviewFilm(args: string[], defaultSource: string) {
     "Picture changes and stills are measured on reduced frames.",
     hasAudio ? "Voice script follows a recording with a matching audio sample. No transcription or pronunciation check. Quiet refers to the whole mix."
       : "No audio stream.",
-    "Source and script only describe intent. Edits and cues come from the build. Measurements do not judge meaning.",
+    "Source, planned and script only describe intent. Edits and cues come from the build. Measurements do not judge meaning.",
   ].join(" ");
   const encoded = audio?.encoded;
   const summary = { from, to, scope, ...(!audience ? { outputMd5: receipt.outputMd5,
