@@ -240,10 +240,7 @@ bottom along the tall axis; a colour code needs a shape or a label beside it, li
 3:1 contrast and text 4.5:1 [57][58], and a 1–2 px line of a desktop diagram vanishes at phone
 scale — draw arrows 6–8 px wide in the frame.
 
-**Pace and shape.** State the point in the first three seconds [47]; name the components, then
-3–6 built segments of 15–30 s, each ending on a pause over the finished part, then the whole flow
-once — one to three minutes; engagement with instructional video peaks at about six minutes
-whatever its length, and fast speech is followed when the picture carries the same content [45].
+**Pace and shape.** Introduce the task and any starting state the viewer needs. Follow one change at a time, pausing where the viewer needs to inspect the result. Revisit the whole flow if it helps connect the parts. The three-second figure concerns advertising [47]. Use the instructional viewing data [45] as context when setting a pace for this audience.
 
 **In the tool.** The rules above map onto: the build's `legibility` report, which names every focus
 whose text is under 48 px, and its `small` report, which names every line of a built-in slide under

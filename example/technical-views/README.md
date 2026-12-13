@@ -1,6 +1,6 @@
 # Film a decision and a lifecycle
 
-For all paired examples, put this directory in a project with `agentic-report@0.24.1` and `agentic-screencast@2.5.0` installed. Run `node prepare.mjs` here to copy the additional Report sources for dispatch, the interface boundary, the print shop and the water log. Existing sources are kept. For decision and lifecycle use the original sources as described below.
+For all paired examples, put this directory in a project with `agentic-report@0.24.1` and `agentic-screencast@2.5.1` installed. Run `node prepare.mjs` here to copy the additional Report sources for dispatch, the interface boundary, the print shop and the water log. Existing sources are kept. For decision and lifecycle use the original sources as described below.
 
 ```sh
 agentic-report inspect policy.md --composition boundary --at b2+1
