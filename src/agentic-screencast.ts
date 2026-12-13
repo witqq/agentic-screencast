@@ -19,24 +19,21 @@
 //   agentic-screencast snapshot screens.json out-dir  — снимки интерфейса в подложки
 //   agentic-screencast paths                          — куда смотрит при этом окружении
 //
-// Флаги --pitch и --deck принимают готовые данные в обход сценария. Они для
-// чужих наборов данных; для своего ролика источник один, иначе описание
-// разъедется на две редакции — ради устранения чего вход и сведён к одной.
-//
 // Пути к тяжёлому (окружение синтеза, модель голоса, кэш, вывод) задаются
 // переменными окружения, поэтому инструмент запускается в изоляции:
 //   AGENTIC_SCREENCAST_HOME — каталог кэша и вывода (по умолчанию ./.agentic-screencast)
 //
 // Голос порождает движок — обычная программа, названная данными голоса.
 // Свои переменные окружения объявляет он сам; инструмент о них не знает.
+import { preparedScenes } from "./preparation.js";
 import { visualScript } from "./visual-script.js";
 import { createHash } from "node:crypto";
 import { sceneSourceInputs, verifyDelivery } from "./delivery.js";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { parseSource, toPitch, toScript, SLIDES_DIR } from "./source.js";
+import { parseSource, toPitch, toScript } from "./source.js";
 import { generate as generateSlides } from "./generate.js";
-import type { Captions, Pitch, Source, SourceReadOptions } from "./source.js";
+import type { Captions, Source, SourceReadOptions } from "./source.js";
 import { engineFor } from "./voice/index.js";
 import { builtinPaths } from "./voice/builtin.js";
 import { dirname, resolve } from "node:path";
@@ -57,7 +54,7 @@ import { craft, craftRoute, findCraft, TOPICS } from "./craft.js";
 import { handover } from "./handover.js";
 import { audienceParagraphs, speechPlan } from "./speech-plan.js";
 import {
-  buildAudioEnabled, buildLanguage, describeBuildFrame, describeBuildVoice, legacyVoice, readBuildFlag, readVoiceOverride,
+  buildAudioEnabled, describeBuildFrame, describeBuildVoice, readBuildFlag, readVoiceOverride, unsupportedVoiceOption,
   prepareBuildSpeech, resolveBuildVoice, selectBuildScenes,
 } from "./build-options.js";
 import { narrationMode } from "./narration.js";
@@ -103,8 +100,11 @@ Usage:
   agentic-screencast new <genre> --cinematic [--format vertical|square]
   agentic-screencast schema cinematic
   agentic-screencast animatic --source film.cinematic.json [--scene id]
-  agentic-screencast plan [--source story.md] [--only scene] [--narration spoken|silent]
-  agentic-screencast build [--source story.md] [--code-style] [--summary] [--narration spoken|silent] [--out video.mp4] [--only scene] [--keys-only] [--lang ru] [--format vertical]
+  agentic-screencast slides [--source story.md] [--json [--narration spoken|silent] [--voice-json '{...}']]
+     Prepare materials without speech synthesis. JSON reports prepared-scenes/1,
+     scene files, marks and input digests. Capture observations require a build.
+  agentic-screencast plan [--source story.md] [--only scene] [--narration spoken|silent] [--voice-json '{...}']
+  agentic-screencast build [--source story.md] [--code-style] [--summary] [--narration spoken|silent] [--voice-json '{...}'] [--out video.mp4] [--only scene] [--keys-only] [--lang ru] [--format vertical]
   agentic-screencast delivery --source story.md --out video.mp4
   agentic-screencast record [--source story.md]
   agentic-screencast check|order|script|scenes [--source story.md]
@@ -118,7 +118,7 @@ Usage:
   agentic-screencast sheet <clip> [--count 12 | --every 2] [--from s --to s] [--out sheet.png]
   agentic-screencast theme --from logo.png [--base neutral] | --colors "#a,#b"
   agentic-screencast web <film.mp4> [--out web] [--formats av1,vp9,h264] [--width 1280] [--quality high|balanced|small] [--mute] [--captions film.srt|film.vtt] [--thumbs 2] [--gif 2-8]
-  agentic-screencast voices [--voice-json '{...}']
+  agentic-screencast voices [--engine <name> | --voice-json '{...}']
   agentic-screencast voice-check [command]
   agentic-screencast provider-check <command>
   agentic-screencast check-code-page --file page.html
@@ -188,9 +188,11 @@ agentic-screencast schema <kind> prints a kind's fields.
 
   report  report: page.md — a report, presentation or landing written for
           agentic-report, rebuilt from its source for every scene, so the
-          film shows the latest edit. Directed recipes and composition review with
-          script --visual need Report >=0.22.0. Ordinary pages need >=0.20.0 in the
-          project (npm i -D agentic-report) and the Node version it requires. The
+          film shows the latest edit. All report scenes need agentic-report
+          >=0.22.0 and the Node version it requires. Use 0.24.1 for the packaged
+          composition examples. For contractVersion: 2 or isolated model
+          timing via sample, install the local Report build in the film project
+          or use its single-file HTML as a page. See help composition. The
           camera frames its blocks by id (#section-id) or
           [data-review-target=…]; target, mustRead, zoom, spotFrom and focus
           work as on a page. The page keeps its own motion: its data-type
@@ -199,10 +201,10 @@ agentic-screencast schema <kind> prints a kind's fields.
           (topbar, review, schemeToggle, themeSwitcher: false) unless the
           report's metadata names those keys itself. The compiler reads the
           original source without modifying it, preserving its block targets
-          across identical scene builds. With a local Report build exposing
-          composition/object/cue, bN actions bind to this scene's measured
-          speech: reveal, focus, connect, trace, copy, transfer, replace, compare,
-          camera and annotate; groups and slots preserve stable context.
+          across identical scene builds. In a composition, bN anchors bind
+          reveal, focus, connect, trace, copy, transfer, replace, compare,
+          camera and annotate to measured narration. Groups and slots
+          preserve stable context.
           Frame a specific [data-composition-id="..."] with zoom: 1
           and spotFrom: none so object actions carry the explanation.
           Put @hold formula :: count >= 20 and @with test large for 1.5s
@@ -425,15 +427,16 @@ folder) with the scene's camera, anchored to the take's marks, and uses
 unchanged camera never re-records, and a failed re-run falls back to the
 video push-in with a live-camera warning. So keep the take script runnable
 from its folder, and let it record its takes without side effects on each
-run. AGENTIC_SCREENCAST_NO_LIVE_CAMERA=1 turns this off. A take recorded
-before actions were stored pushes in at each click. In a vertical cut of a
+run. AGENTIC_SCREENCAST_NO_LIVE_CAMERA=1 turns this off. In a vertical cut of a
 landscape take, the crop also scales a small subject and follows that path;
 check target and crop measurements in the delivery data.
 from: @opened and to: @saved (or seconds) on a video scene play only that
 piece of the take, so one take serves several scenes; inside the scene
 marks, speed and still anchors use seconds from the start of the piece.
-Marks and clicks outside it drop out. freezeAt selects a frame after
-applying the trim and any timing changes from speed or spotlight.slow.
+Marks and clicks outside it drop out. A numeric freezeAt counts seconds
+in the trimmed clip after speed or spotlight.slow changes its timing.
+freezeAt: @saved+0.25 selects the moment a quarter second after the mark
+in the original take and follows that moment through trimming and retiming.
 The blank frames a recording starts with are trimmed (trimStart: false to
 keep them), and a page error during the take fails it with the message
 instead of recording a frozen screen.
@@ -532,7 +535,7 @@ file: captures/real-run.mp4
 freezeAt: 5
 overlay: {"camera":[{"at":0.8,"move":1.1,"hold":3,"return":1.1,"area":[0.3,0.2,0.35,0.3],"scale":1.7}],"cards":[{"at":1.5,"title":"The result is here","body":"This changed because of the action.","position":"near-focus","reveal":"type"}]}
 
-camera.area is [left, top, width, height] in 0–1 frame fractions. For a
+camera.area is [left, top, width, height] in 0–1 fractions. For a
 saved page scene, camera.target can name a CSS selector instead. Camera
 moves are time-derived, deterministic under seek, and must not overlap:
 hold is at least 0.8 s, move and return 0.35–4 s, and 0.35 s lies between
@@ -542,9 +545,10 @@ On a video scene the camera also moves over running footage without
 freezeAt: the highlight and its dimming ride under the zoom, while cards
 and the caption stay screen-sized above it, and the bottom caption plate
 (captions style bar) fades while the camera leads; subtitles stay, and give
-way only to a card laid over them. In a freezeAt scene with a device, areas
-are fractions of the clip. Otherwise they are fractions of the fitted
-scene. Low-contrast rejection requires a brightness measurement from FFmpeg.
+way only to a card laid over them. For a running or frozen device shot, camera
+areas are clip fractions. Otherwise they are fitted frame fractions.
+Numeric overlay marks stay in frame fractions. Named areas use the
+recorded placement. Fully cropped named targets are unavailable. Low-contrast rejection requires a brightness measurement from FFmpeg.
 
 Slow motion is a separate field of a video scene, because it retimes the
 clip itself rather than drawing over it:
@@ -1443,9 +1447,10 @@ Helpers that save a full build:
       the preview applies from/to, speed and spotlight.slow. Speech-based
       timing is still an estimate. Use --timing-from for the exported frame.
       For freezeAt, build and frames use the same rules to prepare the
-      clip and camera window. Speech anchors in spotlight.slow can move a
-      stop when estimated timing differs from the measured build. This can
-      change the selected frame. When speed or spotlight.slow changes the
+      clip and camera window. A named freeze follows a moment in the take.
+      A numeric freeze selects a second in the prepared clip. With speech
+      anchors in spotlight.slow, estimated and measured timing can therefore
+      select different frames for a numeric freeze. When speed or spotlight.slow changes the
       clip, source is a second in the prepared clip and sourceTimebase is
       "retimed-clip". Fractional trim marks and --at seconds work in both formats.
       With --timing-from, keep the full build report next to the MP4.
@@ -1457,7 +1462,7 @@ Helpers that save a full build:
       a contact sheet of a raw clip with the second of every frame, to pick
       the pieces (from/to) of downloaded or recorded material before writing
       the scenario; the JSON lists the frames and their seconds. On the
-      finished film, sheets are optional human previews. Agents check source and delivery JSON.
+      finished film, sheets can help inspect the exported frames alongside the delivery report.
   stills: b2+0.3 :: the card is readable | 80% | @done   (a scene field)
       control frames of the finished film: a moment named like the rest of
       the scenario — a beat (b2, b2+0.3, b2.end-0.5), a share of the scene
@@ -1596,6 +1601,9 @@ const VOICE_HELP = `Narration modes: synthesis, a recorded human, or silence
 
 voice: {"engine":"speechkit","name":"kuznetsov","speed":1.2}
 
+Use voices --engine speechkit to list names. For a single run, pass a full
+voice object with --voice-json. It replaces the scenario's voice.
+
 SpeechKit transport settings are read from the environment or .env:
   SPEECHKIT_REQUEST_INTERVAL_MS  0 by default, integer 0–60000; a minimum
       pause after a response body finishes before the next request starts
@@ -1727,6 +1735,19 @@ function plannedCaptions(film?: Captions, scenes?: readonly {captions?:Captions}
   return { style: active?.style ?? "bar", everywhere: active?.everywhere === true, srt: film?.srt === true };
 }
 
+function productionSource(source:string, narration:ReturnType<typeof narrationMode>,
+  override: ReturnType<typeof readVoiceOverride>, only?:string, readingPlan=false) {
+  const prepared = readSource(source, {
+    builtinProvidersOnly: readingPlan, onlyScene: isCinematicSource(source) ? only : undefined,
+    beforeSceneValidation: (header, scenes) => {
+      const voice = resolveBuildVoice(override ?? header.voice, narration, header.audio);
+      const selected = selectBuildScenes(scenes, only, narration);
+      prepareBuildSpeech(selected, voice, header.pronounce, header.dir, narration);
+    },
+  });
+  return {prepared,voice:resolveBuildVoice(override ?? prepared.voice, narration, prepared.audio)};
+}
+
 function readSource(path: string, options?: SourceReadOptions): Source {
   try { return parseSource(path, options); }
   catch (e) {
@@ -1739,18 +1760,6 @@ function readSource(path: string, options?: SourceReadOptions): Source {
     }
     throw e;
   }
-}
-
-/** Готовые данные в обход сценария: внятная ошибка вместо стека. */
-function requireFile(path: string, what: "Slides" | "Scenes" | "Scene"): string {
-  if (existsSync(path)) return path;
-  // Подсказка называет источник только там, где подкоманда его принимает:
-  // у `verify` входом служит сцена, и совет «--source» увёл бы читателя.
-  const hint = ["build", "check", "plan", "script", "slides"].includes(cmd)
-    ? msg("cli.hintSource", { cmd: String(cmd) })
-    : msg("cli.hintScene", { cmd: String(cmd) });
-  console.error(`${msg("cli.fileMissing", { what: msg(`cli.file${what}`), path })}\n${hint}`);
-  process.exit(2);
 }
 
 /**
@@ -1799,6 +1808,13 @@ function commandHelp(name: string): string | null {
 if (cmd && !cmd.startsWith("-") && cmd !== "help" && (rest.includes("--help") || rest.includes("-h"))) {
   const text = commandHelp(cmd);
   if (text) { console.log(text); process.exit(0); }
+}
+
+// Reject obsolete inputs before a default scenario can create files or invoke a provider.
+if (cmd && ["plan", "build", "slides", "check", "order", "script", "animatic", "voices"].includes(cmd)) {
+  const flag = rest.find(arg => /^--(?:pitch|deck)(?:=|$)/.test(arg));
+  const error = flag ? msg("cli.sourceOption", { flag: flag.split("=")[0]! }) : unsupportedVoiceOption(rest, cmd === "voices");
+  if (error) { console.error(error); process.exit(2); }
 }
 
 switch (cmd) {
@@ -1976,9 +1992,7 @@ switch (cmd) {
       const override = readVoiceOverride(readBuildFlag(rest, "voice-json"));
       const only = readBuildFlag(rest, "only");
       const out = readBuildFlag(rest, "out") ?? resolve(HOME, "pitch.mp4");
-      const deck = readBuildFlag(rest, "deck");
-      const pitchArg = readBuildFlag(rest, "pitch");
-      const source = readBuildFlag(rest, "source") ?? (pitchArg || deck ? undefined : sourceArg());
+      const source = readBuildFlag(rest, "source") ?? sourceArg();
       const keysOnly = rest.includes("--keys-only");
       const codeStyle = rest.includes("--code-style");
       const operation = { action: keysOnly ? "keys-only" : "export", out: keysOnly ? null : resolve(out), codeStyle };
@@ -1990,76 +2004,35 @@ switch (cmd) {
         ...(keysOnly ? ["--keys-only"] : []),
       ];
 
-      if (source) {
-        const storyDigest = readingPlan || !existsSync(source) ? undefined
-          : createHash("sha256").update(readFileSync(source)).digest("hex");
-        const prepared = readSource(source, {
-          builtinProvidersOnly: readingPlan, onlyScene: isCinematicSource(source) ? only : undefined,
-          beforeSceneValidation: (header, scenes) => {
-            const voice = resolveBuildVoice(override ?? header.voice, narration, header.audio);
-            const selected = selectBuildScenes(scenes, only, narration);
-            prepareBuildSpeech(selected, voice, header.pronounce, header.dir, narration);
-          },
-        });
-        const voice = resolveBuildVoice(override ?? prepared.voice, narration, prepared.audio);
-        const scenes = selectBuildScenes(prepared.scenes, only, narration);
-        if (readingPlan) {
-          const directed = prepared.cinematicFilm ? toPitch({ ...prepared, scenes: [...scenes] }) : undefined;
-          const film = directed?.cinematicFilm;
-          const directions = film?.scenes.map(scene => {
-            const choice = directionChoice(film, scene);
-            return { ...choice, theme: DIRECTION_PROFILES[choice.direction].theme,
-              effects: scene.effects ?? film.effects ?? true };
-          });
-          console.log(JSON.stringify({
-            ...operation, source: resolve(source), lang: prepared.lang ?? null, ...describeBuildFrame(prepared.frame),
-            narration: narration ?? null, audio: buildAudioEnabled(narration, prepared.audio), voice: describeBuildVoice(voice),
-            captions: plannedCaptions(prepared.captions, directed?.scenes),
-            ...(buildAudioEnabled(narration, prepared.audio) && scenes.some(s => s.beats.length)
-              ? { storyReview: msg("plan.storyReview") } : {}),
-            scenes: scenes.map(({id, provider, kind, beats}, i) => ({id, provider,
-              kind: directed?.cinematicFilm?.scenes[i]?.kind ?? kind, beats: beats.length,
-              ...(directed ? { ...directions?.[i], captions: directed.scenes[i]!.captions } : {})})),
-          }, null, 2));
-          break;
-        }
-        const { pitchFile, sourceFiles } = generateSlides(prepared, prepared.cinematicFilm ? { onlyScene: only } : {});
-        const sourceInputs = only || keysOnly
-          ? [] : await sceneSourceInputs(prepared, sourceFiles, voice);
-        run("build.js", ["--pitch", pitchFile, ...flags, "--story-sha256", storyDigest!,
-          "--source-path", resolve(source), "--source-inputs", JSON.stringify(sourceInputs),
-          "--out", out, "--voice-json", JSON.stringify(voice)]);
-        break;
-      }
-
-      const pitchFile = requireFile(pitchArg ?? "", "Scenes");
-      const pitch = JSON.parse(readFileSync(pitchFile, "utf8")) as Pitch;
-      const lang = buildLanguage(pitch.lang);
-      if (lang) useLang(lang);
-      const voice = resolveBuildVoice(override ?? legacyVoice(readBuildFlag(rest, "engine"), readBuildFlag(rest, "voice")),
-        narration, pitch.audio);
-      const scenes = selectBuildScenes(pitch.scenes, only, narration);
-      prepareBuildSpeech(scenes, voice, pitch.pronounce,
-        pitch.dir ?? dirname(resolve(pitchFile)), narration);
-      if (deck) requireFile(deck, "Slides");
+      const storyDigest = readingPlan || !existsSync(source) ? undefined
+        : createHash("sha256").update(readFileSync(source)).digest("hex");
+      const {prepared,voice} = productionSource(source,narration,override,only,readingPlan);
+      const scenes = selectBuildScenes(prepared.scenes, only, narration);
       if (readingPlan) {
+        const directed = prepared.cinematicFilm ? toPitch({ ...prepared, scenes: [...scenes] }) : undefined;
+        const film = directed?.cinematicFilm;
+        const directions = film?.scenes.map(scene => {
+          const choice = directionChoice(film, scene);
+          return { ...choice, theme: DIRECTION_PROFILES[choice.direction].theme,
+            effects: scene.effects ?? film.effects ?? true };
+        });
         console.log(JSON.stringify({
-          ...operation, pitch: resolve(pitchFile), deck: deck ? resolve(deck) : null, lang: lang ?? null, ...describeBuildFrame(pitch.frame),
-          narration: narration ?? null, audio: buildAudioEnabled(narration, pitch.audio), voice: describeBuildVoice(voice),
-          captions: plannedCaptions(pitch.captions, scenes),
-          scenes: scenes.map(({id, beats, captions, cinematic}) => ({id, beats: beats.length,
-            ...(cinematic === undefined ? {} : {kind:pitch.cinematicFilm?.scenes[cinematic]?.kind}),
-            ...(captions ? {captions} : {})})),
+          ...operation, source: resolve(source), lang: prepared.lang ?? null, ...describeBuildFrame(prepared.frame),
+          narration: narration ?? null, audio: buildAudioEnabled(narration, prepared.audio), voice: describeBuildVoice(voice),
+          captions: plannedCaptions(prepared.captions, directed?.scenes),
+          ...(buildAudioEnabled(narration, prepared.audio) && scenes.some(s => s.beats.length)
+            ? { storyReview: msg("plan.storyReview") } : {}),
+          scenes: scenes.map(({id, provider, kind, beats}, i) => ({id, provider,
+            kind: directed?.cinematicFilm?.scenes[i]?.kind ?? kind, beats: beats.length,
+            ...(directed ? { ...directions?.[i], captions: directed.scenes[i]!.captions } : {})})),
         }, null, 2));
         break;
       }
-      if (deck) {
-        const r = spawnSync(process.execPath, [resolve(HERE, "provider/slides/page.js"), deck,
-          resolve(dirname(deck), SLIDES_DIR)], { stdio: ["ignore", "ignore", "inherit"] });
-        if (r.error) throw r.error;
-        if (r.status !== 0) process.exit(r.status ?? 1);
-      }
-      run("build.js", ["--pitch", pitchFile, ...flags,
+      const { pitchFile, sourceFiles } = generateSlides(prepared, prepared.cinematicFilm ? { onlyScene: only } : {});
+      const sourceInputs = only || keysOnly
+        ? [] : await sceneSourceInputs(prepared, sourceFiles, voice);
+      run("build.js", ["--pitch", pitchFile, ...flags, "--story-sha256", storyDigest!,
+        "--source-path", resolve(source), "--source-inputs", JSON.stringify(sourceInputs),
         "--out", out, "--voice-json", JSON.stringify(voice)]);
     } catch (error) {
       console.error(msg("build.preflight", { why: (error as Error).message }));
@@ -2068,27 +2041,30 @@ switch (cmd) {
     break;
   }
   case "slides": {
-    // Третий потребитель тоже ходит от источника: без этого слайды остались бы
-    // единственным, что нельзя пересобрать из сценария одной командой.
-    const source = arg("deck") ? undefined : sourceArg();
-    if (source) { const { slidesDir } = generate(source); console.log(slidesDir); break; }
-    const deck = requireFile(arg("deck") ?? "", "Slides");
-    run("provider/slides/page.js", [deck, arg("out", resolve(dirname(deck), SLIDES_DIR))]);
+    const source = sourceArg();
+    if (rest.includes("--json")) {
+      try {
+        const {prepared:src,voice}=productionSource(source,narrationMode(readBuildFlag(rest,"narration")),
+          readVoiceOverride(readBuildFlag(rest,"voice-json")));
+        console.log(JSON.stringify(await preparedScenes(generateSlides(src), source, voice)));
+      } catch (error) {
+        console.error((error as Error).message);
+        process.exitCode = 2;
+      }
+      break;
+    }
+    console.log(generate(source).slidesDir);
     break;
   }
   case "order": {
     // Порядок сборки кадра: признак кадра меряет устоявшееся состояние
     // и к этому дефекту слеп по устройству.
-    const source = arg("pitch") ? undefined : sourceArg();
-    const pitchFile = source ? generate(source).pitchFile
-      : requireFile(arg("pitch") ?? "", "Scenes");
+    const { pitchFile } = generate(sourceArg());
     run("order-check.js", [pitchFile]);
     break;
   }
   case "check": {
-    const source = arg("pitch") ? undefined : sourceArg();
-    const pitchFile = source ? generate(source).pitchFile
-      : requireFile(arg("pitch") ?? "", "Scenes");
+    const { pitchFile } = generate(sourceArg());
     run("slide-check.js", [pitchFile, arg("at", "0.95"), ...(rest.includes("--code-style") ? ["--code-style"] : [])]);
     break;
   }
@@ -2097,7 +2073,11 @@ switch (cmd) {
     // потом флаги. Иначе флаг занимает позицию списка моментов и роняет разбор.
     // Образец сцены и каталог примера лежат в КОРНЕ продукта, а не рядом
     // с собранным кодом: они входят в поставку как данные, а не как модули.
-    const scene = requireFile(arg("scene", resolve(HERE, "..", "scene.example.json")), "Scene");
+    const scene = arg("scene", resolve(HERE, "..", "scene.example.json"));
+    if (!existsSync(scene)) {
+      console.error(msg("cli.fileMissing", { what: msg("cli.fileScene"), path: scene }) + "\n" + msg("cli.hintScene", { cmd }));
+      process.exit(2);
+    }
     // Подложка сцены-образца порождаема, и в свежем клоне её ещё нет:
     // проверка ядра рендера падала сразу после клонирования, а в рабочем
     // дереве проходила на слайдах, оставшихся от прошлых запусков.

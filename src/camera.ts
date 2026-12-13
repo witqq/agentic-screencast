@@ -234,6 +234,15 @@ export function windowNeedsZoom(cues: readonly OverlayCamera[], share: number): 
 /** Числовое положение окна: тот же путь используется для лупы и проверки итогового кадра. */
 export function windowPose(cues: readonly OverlayCamera[], t: number, path: CursorPath = [], share = 1): { x: number; y: number; z: number } {
   const { start, legs } = windowLegs(cues, path, share);
+  return poseAt(legs,start,t);
+}
+
+export function perspectivePose(cues: readonly OverlayCamera[], t:number, path: CursorPath=[]) {
+  const pose=poseAt(cameraLegs(cues,path),{x:.5,y:.5,z:1},t);
+  return {...pose,z:Math.min(6,pose.z)};
+}
+
+function poseAt(legs: Leg[], start:{x:number;y:number;z:number}, t:number) {
   const phase = (l: Leg): number => {
     const q = Math.min(1, Math.max(0, (t - l.t0) / Math.max(1e-3, l.t1 - l.t0)));
     return l.linear ? q : q * q * q * (q * (q * 6 - 15) + 10);

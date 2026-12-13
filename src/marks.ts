@@ -13,10 +13,11 @@ import { pushScale } from "./camera.js";
 import { msg } from "./msg.js";
 
 export interface TakeMarks {
+  size?: {width:number;height:number};
   trimmed: number;
   marks: Record<string, number>;
   clicks: Array<{ t: number; x: number; y: number }>;
-  /** путь курсора (дубли, снятые до его записи, его не имеют) */
+  /** путь курсора при записи с отслеживанием движения */
   path?: Array<{ t: number; x: number; y: number }>;
   /** действия с их элементами: вид, начало, конец, прямоугольник в долях кадра */
   actions?: Array<{ kind: string; t: number; end: number; rect?: [number, number, number, number] }>;

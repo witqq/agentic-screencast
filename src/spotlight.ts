@@ -14,7 +14,7 @@
 // общему плану.
 import { cameraStyle, cardHold, parseOverlay, type OverlayCamera, type OverlayCard, type SceneOverlay } from "./overlay.js";
 import { msg } from "./msg.js";
-import type { SpeedStep } from "./speed.js";
+import { filmTimeOf, type SpeedStep } from "./speed.js";
 
 /** Один фокус так, как его пишут в сценарии. */
 export interface Spotlight {
@@ -24,6 +24,9 @@ export interface Spotlight {
   area?: [number, number, number, number];
   /** момент начала наезда: якорь такта (`b2`, `b2+0.3`), доля сцены или секунды */
   at: string;
+  /** Resolved take seconds for named cues following speech-dependent edits. */
+  clipAt?: number;
+  clipUntil?: number;
   /** момент возврата; без него фокус держится до конца такта или до следующего фокуса */
   until?: string;
   scale?: number;
@@ -53,7 +56,7 @@ export const SPOTLIGHT_KEYS = ["target", "area", "at", "until", "scale", "move",
  * Разбор поля `spotlight`: строка `цель @ якорь [.. якорь-возврата]` через `|`
  * или JSON — объект либо список объектов.
  */
-export function parseSpotlight(raw: string): Spotlight[] {
+export function spotlightItems(raw: string): unknown[] {
   const text = raw.trim();
   let list: unknown[];
   if (text.startsWith("[")) {
@@ -73,7 +76,11 @@ export function parseSpotlight(raw: string): Spotlight[] {
     });
   }
   if (!list.length) throw new Error(msg("spotlight.empty"));
-  return list.map((v, i) => {
+  return list;
+}
+
+export function parseSpotlight(raw: string): Spotlight[] {
+  return spotlightItems(raw).map((v, i) => {
     const where = `spotlight[${i}]`;
     if (!v || typeof v !== "object") throw new Error(msg("overlay.object", { where }));
     const r = v as Record<string, unknown>;
@@ -174,15 +181,24 @@ export function compileSpotlights(list: Spotlight[], o: {
     const style = cameraStyle(f.style, `spotlight[${i}].style`);
     const move = f.move ?? style?.move ?? 0.8;
     const back = style?.return ?? 0.8;
-    const at = Math.max(0, anchorSeconds(f.at, o.starts, o.duration, o.ends));
+    const anchor = (text:string, clip?:number) => clip === undefined
+      ? anchorSeconds(text, o.starts, o.duration, o.ends) : filmTimeOf(speed, clip);
+    const at = Math.max(0, anchor(f.at, f.clipAt));
     const next = list[i + 1];
-    const nextAt = next ? anchorSeconds(next.at, o.starts, o.duration, o.ends) : undefined;
+    let nextAt = next ? anchor(next.at, next.clipAt) : undefined;
     // Следующий фокус начинается раньше, чем этот успел бы вернуться, — камера
     // остаётся в приближении и едет к нему напрямую.
     // `keep` у последнего фокуса держит приближение до конца сцены.
     const keep = (nextAt !== undefined && f.until === undefined) || f.keep === true;
-    let hold = f.until !== undefined ? anchorSeconds(f.until, o.starts, o.duration, o.ends) - at - move
+    let hold = f.until !== undefined ? anchor(f.until, f.clipUntil) - at - move
       : keep ? (nextAt ?? o.duration) - at - move : beatEndAround(at, o.starts, o.ends) - at - move;
+    if (f.slow !== undefined && (f.until !== undefined ? f.clipUntil : next?.clipAt) !== undefined && hold > 0) {
+      // A stopped take cannot advance to a future event until playback resumes.
+      if (f.slow === "stop") {
+        if (f.until !== undefined) throw new Error("A stopped spotlight needs a speech or playback end before the next recording event.");
+        hold = beatEndAround(at, o.starts, o.ends) - at - move;
+      } else hold /= f.slow;
+    }
     // Названный конец раньше, чем камера доедет, — противоречие сценария, а не повод
     // молча держать 0,8 с: автор ждал другого, и кадр его обманул бы.
     if (f.until !== undefined && hold < 0) {
@@ -193,6 +209,12 @@ export function compileSpotlights(list: Spotlight[], o: {
     // Карточка живёт внутри окна фокуса: удержание не короче, чем нужно её прочесть.
     if (card) hold = Math.max(hold, cardHold(card) - move * 0.4 + 0.15);
     hold = Math.max(0.8, hold);
+    if (f.slow !== undefined && o.video) {
+      const source = at + move - extra;
+      if (f.slow === "stop") { speed.push({ at: source, hold }); extra += hold; }
+      else { speed.push({ from: source, to: source + hold * f.slow, rate: f.slow }); extra += hold * (1 - f.slow); }
+      if (next?.clipAt !== undefined) nextAt = filmTimeOf(speed, next.clipAt);
+    }
     // Названный конец и следующий фокус: камера возвращается 0,8 с и ждёт ещё 0,35 с, прежде
     // чем ехать дальше. Не успевает — называются оба фокуса, их моменты и нужный зазор.
     if (!keep && nextAt !== undefined && at + move + hold + back + 0.35 > nextAt + 1e-6) {
@@ -210,13 +232,6 @@ export function compileSpotlights(list: Spotlight[], o: {
       ...(f.ring === false ? { ring: false } : {}), ...(f.dim !== undefined ? { dim: f.dim } : {}), ...(f.pan ? { pan: true } : {}) });
     // Карточка уходит чуть раньше, чем камера трогается дальше.
     if (card) cards.push({ ...card, hold: hold + move * 0.4 - 0.1 });
-    if (f.slow !== undefined && o.video) {
-      // Клип идёт своим ходом, пока камера едет; замедление или остановка
-      // начинаются, когда она пришла, и занимают всё удержание.
-      const source = at + move - extra;
-      if (f.slow === "stop") { speed.push({ at: source, hold }); extra += hold; }
-      else { speed.push({ from: source, to: source + hold * f.slow, rate: f.slow }); extra += hold * (1 - f.slow); }
-    }
     resolved.push({ at: Number(at.toFixed(3)), hold: Number(hold.toFixed(3)) });
   });
   return { camera, cards, speed, resolved };
@@ -226,10 +241,11 @@ export function compileSpotlights(list: Spotlight[], o: {
  * Фокусы сцены, сложенные с её накладкой: то же, что делает сборка, — и то же, что `lint` делает
  * заранее по оценке тактов. Ошибка — словами сценария: что с чем столкнулось и в какие секунды.
  */
-export function spotlightOverlay(list: Spotlight[], overlay: SceneOverlay | undefined, o: {
+export function spotlightOverlay(list: Spotlight[], resolveOverlay: (speed:SpeedStep[]) => SceneOverlay | undefined, o: {
   starts: number[]; ends: number[]; duration: number; video: boolean;
 }): { compiled: Compiled; overlay: SceneOverlay } {
   const compiled = compileSpotlights(list, o);
+  const overlay = resolveOverlay(compiled.speed);
   try {
     return { compiled, overlay: parseOverlay(JSON.stringify({ ...overlay,
       camera: [...(overlay?.camera ?? []), ...compiled.camera].sort((a, b) => a.at - b.at),

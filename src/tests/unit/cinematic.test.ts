@@ -14,8 +14,13 @@ const film = (): CinematicFilm => ({
       material: {
         source: "execution.webm",
         marks: { "full-execution": 0, "validated-answer": 2.5, "next-step": 6, settle: 8 },
+        targets: {
+          "full-execution": { area: [0, 0, 1, 1] },
+          "next-step": { area: [0.2, 0.3, 0.1, 0.1] },
+        },
       },
-      beats: [{ text: "Первый ответ.", target: "full-execution" }, { text: "Следующий шаг.", target: "next-step" }],
+      beats: [{ text: "Первый ответ.", target: "full-execution", mark: "@full-execution" },
+        { text: "Следующий шаг.", target: "next-step", mark: "@next-step" }],
     },
     {
       id: "s2",
@@ -126,6 +131,7 @@ test("replacing a take preserves semantic event targets and other scene keys", (
   const current = film();
   const before = planCinematicFilm(current);
   current.scenes[0]!.material = {
+    ...current.scenes[0]!.material,
     source: "new-execution.webm",
     marks: { "full-execution": 1, "validated-answer": 4, "next-step": 7, settle: 9 },
   };

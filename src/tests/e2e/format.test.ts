@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { parseSource } from "../../source.js";
 import { clicheSigns, lint } from "../../lint.js";
 import { useLang } from "../../msg.js";
-import { THEMES, themeFingerprint, wholeThemeFingerprint } from "../../theme.js";
+import { THEMES, themeFingerprint } from "../../theme.js";
 
 function story(text: string): string {
   const dir = mkdtempSync(join(tmpdir(), "sc-fmt-"));
@@ -386,14 +386,14 @@ test("a Russian lint run reports findings and visual cliches in Russian", () => 
   for (const sign of signs) assert.match(sign.message, /[а-яё]/iu, `${sign.id}: ${sign.message}`);
 });
 
-test("lint names a live take recorded in another theme than the scene that shows it, or without one", () => {
+test("lint names a live take recorded in another theme than the scene that shows it", () => {
   const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
   const file = story(`${HEAD}theme: midnight\n\n## v · video\nfile: take.mp4\ntheme: noir\nduration: 3\n`);
   const dir = dirname(file), marks = join(dir, "take.mp4.marks.json");
   execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=320x180:r=10:d=3", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(dir, "take.mp4")]);
   const takeTheme = (): string[] => lint(file).filter((f) => f.id === "take-theme").map((f) => f.message);
   writeFileSync(marks, JSON.stringify({ marks: {}, clicks: [] }));
-  assert.match(takeTheme().join("\n"), /was recorded before takes stored their theme, .* noir; .* theme: "noir"/);
+  assert.deepEqual(takeTheme(), [], "time marks alone supply no evidence of a theme mismatch");
   // Дубль снят в теме ролика, а сцена носит свою: называется и та, и другая.
   writeFileSync(marks, JSON.stringify({ marks: {}, clicks: [], theme: themeFingerprint(THEMES.midnight!) }));
   assert.match(takeTheme().join("\n"), /recorded in midnight, the scene wears noir; record it again with theme: "noir"/);
@@ -414,11 +414,6 @@ test("lint compares only the tokens a take bakes in: subtitle tokens leave it al
   };
   assert.deepEqual(at('{"preset":"midnight","--sc-sub-ink":"#00000000","--sc-sub-bg":"#00000000"}'), []);
   assert.equal(at('{"preset":"midnight","--sc-cursor-fill":"#ff0000"}').length, 1);
-  // Дубль, снятый до отпечатка по впекаемой части, сверяется по имени темы.
-  const file = story(`${HEAD}theme: {"preset":"midnight","--sc-sub-ink":"#00000000"}\n\n## v · video\nfile: take.mp4\nduration: 3\n`);
-  execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=320x180:r=10:d=3", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(dirname(file), "take.mp4")]);
-  writeFileSync(join(dirname(file), "take.mp4.marks.json"), JSON.stringify({ marks: {}, clicks: [], theme: { id: wholeThemeFingerprint(THEMES.midnight!), name: "midnight" } }));
-  assert.deepEqual(lint(file).filter((f) => f.id === "take-theme"), []);
 });
 
 test("the tokens a take bakes in are exactly those its capture layers draw with", async () => {

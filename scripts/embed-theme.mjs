@@ -9,11 +9,13 @@ import { resolve } from "node:path";
 const dist = resolve(process.argv[2] ?? "dist");
 const { resolveTheme } = await import(resolve(dist, "theme.js"));
 const { intersectsVisibleRect } = await import(resolve(dist, "dom-visibility.js"));
+const { createPageTimeline, frameSubjects, projectRect } = await import(resolve(dist, "page.js"));
 const file = resolve(dist, "browser/stage.js");
 const body = readFileSync(file, "utf8").replace(/^window\.__scThemeDefault = .*\n/u, "");
 // Keep stage.js standalone for both the renderer and the atlas player.
 const start = "window.__stage = (() => {\n";
-const geometry = `    const intersectsVisibleRect = ${intersectsVisibleRect};\n`;
+const geometry = [intersectsVisibleRect, frameSubjects, projectRect, createPageTimeline]
+  .map(fn => `    const ${fn.name} = ${fn};\n`).join("");
 if (!body.includes(start)) throw new Error("Cannot locate the browser stage initializer.");
 const stage = body.includes(start + geometry) ? body : body.replace(start, () => start + geometry);
 writeFileSync(file, `window.__scThemeDefault = ${JSON.stringify(resolveTheme(undefined))};\n${stage}`);

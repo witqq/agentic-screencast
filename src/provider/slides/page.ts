@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Генератор слайдов: из данных сцены собирает самодостаточную HTML-страницу.
 // Виды и их поля перечислены у поставщика (`slides/index.ts`).
 //
@@ -7,15 +6,13 @@
 // поэтому упаковщик ей не нужен. Появление элементов — чистая функция
 // времени: страница объявляет `window.renderAt(t)`, ядро рендера подаёт
 // время кадра.
-import { fileURLToPath } from "node:url";
-import { writeFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { writeFileSync, mkdirSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CSS, RUNTIME } from "./styles.js";
 import { SlideBody, type Grid } from "./Slide.js";
 import { DEVICE_CSS } from "../../device.js";
-import type { Deck, Film, Slide } from "../../source.js";
+import type { Film, Slide } from "../../source.js";
 import { partLabelHeight } from "../../part-label.js";
-import { msg } from "../../msg.js";
 
 const esc = (s: string): string =>
   String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -142,22 +139,4 @@ export function buildSlide(scene: Slide, outDir: string, film?: Film): string {
   const file = `${outDir}/${scene.id}.html`;
   writeFileSync(file, html);
   return file;
-}
-
-// Сравниваются РАЗРЕШЁННЫЕ ПУТИ, а не URL со строкой пути: файловый URL
-// процентно кодирован (путь с пробелом не совпадёт никогда), а URL модуля
-// уже разрешён по ссылкам, тогда как argv[1] — нет. В обоих случаях блок
-// молча не исполняется: команда печатает пустоту с кодом 0.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  // Оба аргумента обязательны: умолчание писало слайды внутрь каталога
-  // продукта, то есть чужой запуск мусорил в установленном пакете.
-  // Точка входа — `agentic-screencast slides --source story.md`.
-  if (!process.argv[2] || !process.argv[3]) {
-    console.error(msg("slides.usage"));
-    process.exit(2);
-  }
-  const deck = JSON.parse(readFileSync(process.argv[2], "utf8")) as Deck;
-  const out = process.argv[3];
-  const files = deck.slides.map((s) => buildSlide(s, out));
-  console.log(JSON.stringify({ built: files.length, dir: out }, null, 1));
 }

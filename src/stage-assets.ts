@@ -94,16 +94,28 @@ const warned = new Set<string>();
  * стикеров. `hash` — отпечаток всех подставленных файлов: он входит в ключ
  * сегмента, иначе замена картинки под тем же именем не пересобрала бы сцену.
  */
+function stageTexts(opts:{overlay?:SceneOverlay; texts:string[]; pageFile?:string}) {
+  const texts = [...opts.texts, ...overlayTexts(opts.overlay)];
+  if (opts.pageFile && opts.pageFile.endsWith(".html") && existsSync(opts.pageFile)) {
+    texts.push(readFileSync(opts.pageFile, "utf8").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, " "));
+  }
+  return texts;
+}
+
+export function sceneTexts(scene:AssetScene, srcDir:string) {
+  const beats = Array.isArray(scene.beats) ? (scene.beats as Array<{ text?: string }>).map((b) => b.text ?? "") : [];
+  return {overlay:scene.overlay, texts:[scene.caption ?? "", ...beats], pageFile:scene.video ? undefined : resolve(srcDir,String(scene.page))};
+}
+
+export function emojiTexts(scene:AssetScene,srcDir:string) {
+  return stageTexts(sceneTexts(scene,srcDir));
+}
+
 export function stageAssets(opts: {
   overlay?: SceneOverlay; texts: string[]; pageFile?: string; srcDir: string; cache: string; emojiDirs: string[];
   purpose?: "inspect" | "render";
 }): { emoji: Record<string, string>; stickers: StickerMedia[]; hash: string } {
-  const texts = [...opts.texts, ...overlayTexts(opts.overlay)];
-  // Текст порождённого слайда тоже может нести эмодзи: страница читается как есть.
-  if (opts.pageFile && opts.pageFile.endsWith(".html") && existsSync(opts.pageFile)) {
-    texts.push(readFileSync(opts.pageFile, "utf8").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, " "));
-  }
-  // Эмодзи вне набора — кружок-заместитель и одно предупреждение на эмодзи за сборку.
+  const texts = stageTexts(opts);
   const emoji = emojiMap(texts, opts.emojiDirs, (g, hint) => {
     if (warned.has(g)) return;
     warned.add(g);
@@ -130,10 +142,8 @@ type AssetFilm = { emoji?: { dir: string }; dir?: string };
 export function assetsForScene(s: AssetScene, srcDir: string, pitch: AssetFilm, cache: string,
   purpose: "inspect" | "render" = "render",
 ) {
-  const beats = Array.isArray(s.beats) ? (s.beats as Array<{ text?: string }>).map((b) => b.text ?? "") : [];
   return stageAssets({
-    overlay: s.overlay, texts: [s.caption ?? "", ...beats],
-    pageFile: s.video ? undefined : resolve(srcDir, String(s.page)), srcDir, cache, purpose,
+    ...sceneTexts(s,srcDir), srcDir, cache, purpose,
     emojiDirs: pitch.emoji ? [resolve(pitch.dir ?? srcDir, pitch.emoji.dir)] : [],
   });
 }

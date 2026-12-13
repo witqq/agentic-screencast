@@ -24,10 +24,10 @@ export function readVoiceOverride(value: string | undefined): VoiceData | undefi
   return voice as VoiceData;
 }
 
-export function legacyVoice(engine: string | undefined, name: string | undefined): VoiceData | undefined {
-  if (engine === undefined && name === undefined) return undefined;
-  if (!engine) throw new Error(msg("build.voiceEngine"));
-  return { engine, name: name ?? "kuznetsov" };
+/** Ignoring an unsupported override could run a paid engine from the scenario. */
+export function unsupportedVoiceOption(args: readonly string[], listing = false): string | undefined {
+  const flag = args.find(arg => /^--voice(?:=|$)/.test(arg) || (!listing && /^--engine(?:=|$)/.test(arg)));
+  return flag && msg("cli.voiceOption", { flag: flag.split("=")[0]! });
 }
 
 /** Resolve before generating pages, asking a provider or calling a voice engine. */

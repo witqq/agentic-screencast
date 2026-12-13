@@ -1,5 +1,4 @@
 ---
-contractVersion: 1
 title: Agentic Screencast — your agent makes the product film
 description: One scenario lets your agent film a real product, direct the viewer's attention and check the finished MP4 against documented rules.
 language: en

@@ -60,13 +60,14 @@ function compilerEntry(filmDir: string): string {
     for (let dir = start; ; dir = dirname(dir)) {
       const manifest = join(dir, "node_modules", "agentic-report", "package.json");
       if (existsSync(manifest)) {
-        const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { version?: string; exports?: Record<string, { import?: string } | string>; main?: string };
+        const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { version?: string; exports?: Record<string, { import?: string } | string> };
         const version = /^(\d+)\.(\d+)\.\d+(?:\+[0-9A-Za-z.-]+)?$/u.exec(pkg.version ?? "");
-        if (!version || !(Number(version[1]) > 0 || Number(version[2]) >= 20)) {
+        if (!version || (Number(version[1]) === 0 && Number(version[2]) < 22)) {
           throw new SourceError(msg("report.compilerVersion", { version: pkg.version ?? "?" }));
         }
         const dot = pkg.exports?.["."];
-        const rel = typeof dot === "string" ? dot : dot?.import ?? pkg.main ?? "index.js";
+        const rel = typeof dot === "string" ? dot : dot?.import;
+        if (!rel) throw new SourceError(msg("report.noCompiler"));
         return join(dirname(manifest), rel);
       }
       if (dirname(dir) === dir) break;
@@ -86,10 +87,7 @@ export interface ReviewedComposition {id:string; cues:Array<Record<string,string
 export async function reviewCompositions(dir: string, fields: Record<string,string|undefined>): Promise<ReviewedComposition[]> {
   const compiler = await import(pathToFileURL(compilerEntry(dir)).href);
   const input = resolve(dir, fields.report!);
-  const {structure, observed} = await compiler.inspectReport({input, format: "single-file"});
-  if (!structure.compositions && observed.directives.includes("composition")) {
-    throw new SourceError("Visual script review of Report compositions needs agentic-report >=0.22.0.");
-  }
+  const { structure } = await compiler.inspectReport({ input, format: "single-file" });
   const all: ReviewedComposition[] = structure.compositions ?? [];
   if (!all.length || !fields.target) return all;
   // A direct ID selects the compiled stage without opening a browser. Other CSS
@@ -130,14 +128,8 @@ export const reportProvider: Provider = {
     const output = join(outDir, `${scene.id}.html`);
     const script = "const [entry, input, output, defaults] = process.argv.slice(1);"
       + "import(require('node:url').pathToFileURL(entry).href)"
-      + ".then(async m => {"
-      + " const result = await m.buildReport({ input, output, format: 'single-file', manifestDefaults: JSON.parse(defaults) });"
-      + " if (result.sourceFiles !== undefined) return result.sourceFiles;"
-      // Report 0.20 and 0.21 expose their input inventory through inspect, relative to projectPath.
-      + " const inspected = await m.inspectReport({ input, format: 'single-file' });"
-      + " return inspected.sourceFiles.map(file => require('node:path').resolve(inspected.projectPath, file));"
-      + "})"
-      + ".then(files => process.stdout.write(JSON.stringify(files)))"
+      + ".then(m => m.buildReport({ input, output, format: 'single-file', manifestDefaults: JSON.parse(defaults) }))"
+      + ".then(result => process.stdout.write(JSON.stringify(result.sourceFiles ?? null)))"
       + ".catch((e) => { console.error(e && e.message ? e.message : String(e)); process.exit(1); });";
     const r = spawnSync(process.execPath, ["-e", script, entry, input, output, JSON.stringify(SCENE_DEFAULTS)], { encoding: "utf8" });
     if (r.status !== 0 || !existsSync(output)) {

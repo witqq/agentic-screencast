@@ -41,13 +41,13 @@ test("new --lang writes the film's language into the skeleton", () => {
 
 test("a CLI file error follows the requested run language", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-cli-language-"));
-  const run = (args: string[]) => spawnSync("node", [ENTRY, "build", "--pitch", "missing.json", ...args],
+  const run = (args: string[]) => spawnSync("node", [ENTRY, "build", "--source", "missing.md", ...args],
     { cwd: dir, encoding: "utf8", env: { ...process.env, LANG: "en_US.UTF-8", AGENTIC_SCREENCAST_LANG: "en" } });
   const en = run([]), ru = run(["--lang", "ru"]);
   assert.equal(en.status, 2);
   assert.equal(ru.status, 2);
-  assert.match(en.stderr, /scene file not found: missing\.json\nThe tool input is a scenario file/);
-  assert.match(ru.stderr, /файл сцен не найден: missing\.json\nВход инструмента — файл сценария/);
+  assert.match(en.stderr, /source missing\.md: file not found/);
+  assert.match(ru.stderr, /источник missing\.md: файл не найден/);
 });
 
 test("build validates voice settings in the scenario's language", () => {

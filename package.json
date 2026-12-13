@@ -33,6 +33,10 @@
       "types": "./dist/capture.d.ts",
       "import": "./dist/capture.js"
     },
+    "./page": {
+      "types": "./dist/page.d.ts",
+      "import": "./dist/page.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -147,7 +151,7 @@
     "vite": "8.4.2"
   },
   "peerDependencies": {
-    "agentic-report": ">=0.20.0"
+    "agentic-report": ">=0.22.0"
   },
   "peerDependenciesMeta": {
     "agentic-report": {

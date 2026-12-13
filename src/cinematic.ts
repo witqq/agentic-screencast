@@ -262,8 +262,6 @@ function planScene(
     ? false : { ...film.sound, ...scene.sound };
   const captions = { ...film.captions, ...scene.captions };
   const freezeAt = scene.freezeAt === undefined ? undefined : sourceSecond(scene, scene.freezeAt, "freezeAt");
-  // An explicit mark switches the whole take to independently named time and subject.
-  const explicit = scene.beats.some(beat => beat.mark !== undefined);
   const clip = isCinematicClip(scene.material.source);
   let previousSecond: number | null = null;
   const events: CinematicEventPlan[] = [];
@@ -273,17 +271,14 @@ function planScene(
     const where = `scene ${scene.id}: beat ${index}`;
     currentTarget = beat.target ?? currentTarget;
     const area = currentTarget && scene.material.targets?.[currentTarget]?.area;
-    const legacy = currentTarget && Object.hasOwn(scene.material.marks ?? {}, currentTarget)
-      ? scene.material.marks![currentTarget] : undefined;
-    if (clip && beat.target && !area && (explicit || (legacy === undefined && (scene.material.marks || scene.material.targets)))) {
+    if (clip && beat.target && !area && (scene.material.marks || scene.material.targets)) {
       throw new Error(`${where}: unknown clip target "${beat.target}"`);
     }
     if ((beat.motion === "inspect" || beat.motion === "highlight" || beat.motion === "kinetic")
       && (!currentTarget || (clip && !area))) {
       throw new Error(`${where}: ${beat.motion} requires a visible target${clip ? " with an area" : ""}`);
     }
-    const clipAt = beat.mark !== undefined ? sourceSecond(scene, beat.mark, `beat ${index} mark`)
-      : clip && !explicit && freezeAt === undefined ? legacy ?? null : null;
+    const clipAt = beat.mark === undefined ? null : sourceSecond(scene, beat.mark, `beat ${index} mark`);
     if (clipAt !== null) {
       if (previousSecond !== null && clipAt < previousSecond) throw new Error(`${where}: take marks must follow recording order`);
       previousSecond = clipAt;

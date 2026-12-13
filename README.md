@@ -133,6 +133,10 @@ Selling a fifth loaf brings in two extra coins. Only one loaf goes unsold.
 
 Use `@moment break-even` to name a beat. On an authored page, `@hold price` followed by `@with quantity for 1.5s` in the same paragraph asks the build to verify that both objects stay visible together. [The reference](docs/reference.md#code-tour-frames-and-narration) explains how to address them.
 
+On `<html data-sc-page>`, use `window.renderAt(t, timeline)` for a seekable drawing. The optional [page helpers](docs/directed-scenes.md#javascript-on-the-scene-clock) compute progress and a shared crop. TypeScript authors can import `AuthoredPageTimeline` from `agentic-screencast/page`.
+
+To integrate a workflow, use `agentic-screencast slides --source story.md --json` for [prepared scene files](docs/reference.md#prepared-scenes). It prepares the material without synthesizing narration. Use `plan` for a settings check that writes nothing.
+
 Speech normally sets the length of a scene. A silent page or chapter uses `duration` in seconds. Use these guides to choose the material and timing.
 
 | To learn about | Read |
@@ -196,7 +200,9 @@ Open `tool-atlas/index.html` to play native slide and overlay previews. Add `--t
 
 ## Compose explanations and interface scenes
 
-[Directed scenes](docs/directed-scenes.md), also available as `agentic-screencast help composition`, maps a viewer's question to Report compositions, including predicate branches and event-driven lifecycles, stable groups/slots and ten timed actions. A report scene binds those actions to measured narration: values copy, move, change and reach their consumer beside the relevant code. The [three complete examples](example/directed-compositions/README.md) combine them with existing perspective, dolly, 3D entrances and transitions. These compositions require Agentic Report 0.22.0 or newer; the guide gives the installation command.
+Use `agentic-screencast craft page` to design an original model or `craft story` for a silent image. Compare short measurements at a shared scale. Follow the [production routes](docs/workflows.md) for local review and delivery.
+
+[Directed scenes](docs/directed-scenes.md), also available as `agentic-screencast help composition`, maps a viewer's question to Report compositions, including predicate branches and event-driven lifecycles, stable groups/slots and ten timed actions. A report scene binds those actions to measured narration: values copy, move, change and reach their consumer beside the relevant code. The [three complete examples](example/directed-compositions/README.md) combine them with existing perspective, dolly, 3D entrances and transitions. All `report` scenes require Agentic Report 0.22.0 or newer. The [installation guide](docs/directed-scenes.md#choose-the-report-compiler) distinguishes the example package from the local build needed for source contract 2 and precise timing of isolated models.
 
 Use a whole application view when the viewer needs to locate a control or result, then move toward the named detail. Automatic portrait conversion of pages and capture takes now fits the whole opening screen and smoothly enters the detail path without removing initial actions. Captions stay at output size. The [interface overview example](example/interface-overview/README.md) shows the full screen, travel and close-up. Native portrait pages can establish their own overview. Unmarked supplied clips keep their existing crop path.
 
@@ -224,7 +230,7 @@ agentic-screencast provider-check 'python3 /path/provider.py'
 
 Use `check` for layout, readability and focus bindings on drawn pages. It reports supplied video separately. `order` checks reveal timing, skips MHTML and video and exits with code 2 when nothing applies. `verify` checks deterministic rendering, animation, frozen time and seeking in Chromium.
 
-Source checks use estimated beat times. To inspect the final cut, keep the full build report beside the MP4 and use the same source. The commands below verify the inputs and export before using measured times. Check the actual image, sound and pacing for yourself.
+Source checks use estimated beat times. To inspect the final cut, keep the full build report beside the MP4 and use the same source. The commands below verify the inputs and export before using measured times. Review the local picture, sound and pacing within any explicit limits set by the user or commissioning workflow.
 
 ```sh
 agentic-screencast delivery --source story.md --out video.mp4

@@ -14,12 +14,13 @@ import { parseSource, SourceError, specOf, toPitch, type PitchScene, type Source
 import { providerFor } from "./provider/index.js";
 import { SHOWN_COMMON } from "./visible.js";
 import { cameraEnd, cardHold } from "./overlay.js";
-import { THEMES, themeFingerprint, themeLabel, wholeThemeFingerprint, type Scheme, type ThemeVars } from "./theme.js";
+import { THEMES, themeFingerprint, themeLabel, type Scheme, type ThemeVars } from "./theme.js";
 import { fitScale } from "./camera.js";
 import { loupeLayout } from "./loupe.js";
 import { FORMATS } from "./format.js";
 import { SUB_MAX, subtitleMax } from "./film.js";
-import { estimateBeats, spotlightOverlay } from "./spotlight.js";
+import { estimateBeats } from "./spotlight.js";
+import { timedOverlay } from "./scene-timing.js";
 import { stepEnd } from "./speed.js";
 import { marksOf } from "./marks.js";
 import { msg } from "./msg.js";
@@ -341,7 +342,7 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
       const all = marksOf(resolve(src.dir, String(s.page)))?.marks ?? {};
       // Отметка в подписи или заметке не превращает следующий план во внутренний момент.
       // Только момент контрольного кадра описывает состояние, которое сцена намеренно проходит.
-      const checked = new Set(src.scenes[i]?.stillMarkNames);
+      const checked = new Set(src.takes?.get(s.id)?.stillMarkNames);
       const end = s.trim.to ?? Infinity;
       const crossed = Object.entries(all)
         .filter(([name, t]) => t > s.trim!.from + 0.05 && t < end - 0.05
@@ -394,13 +395,7 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
       const vars = s.theme ?? pitch.theme ?? {};
       const want = themeFingerprint(vars);
       const wanted = want.name ? themeLabel(want.name, want.scheme) : undefined;
-      // Дубль, снятый до отпечатка по впекаемой части, помнит отпечаток всей темы.
-      const same = recorded && (recorded.of === "baked" ? recorded.id === want.id
-        : recorded.id === wholeThemeFingerprint(vars) || (recorded.name !== undefined && recorded.name === want.name));
-      if (!recorded) {
-        add("take-theme", msg("lint.takeThemeOld", { file: String(s.page), wanted: wanted?.label ?? msg("lint.themeUnnamed"),
-          hint: wanted?.input ?? msg("lint.themeUnnamed") }));
-      } else if (!same) {
+      if (recorded?.of === "baked" && recorded.id !== want.id) {
         add("take-theme", msg("lint.takeThemeMismatch", { file: String(s.page),
           recorded: recorded.name ? themeLabel(recorded.name, recorded.scheme).label : msg("lint.themeOther"),
           wanted: wanted?.label ?? msg("lint.themeOther"), hint: wanted?.input ?? msg("lint.themeUnnamed") }));
@@ -465,10 +460,10 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
     if (s.spotlight?.length) {
       const { starts, ends } = estimateBeats(s.beats, s.speechAt ?? 0, cps);
       try {
-        const { compiled } = spotlightOverlay(s.spotlight, s.overlay, { starts: starts.length ? starts : [0], ends: ends.length ? ends : [duration],
-          duration, video: Boolean(s.video) });
+        const { compiled } = timedOverlay(s, { starts: starts.length ? starts : [0], ends: ends.length ? ends : [duration],
+          spoken: ends.at(-1) ?? 0 }, duration);
         const clip = s.video ? resolve(src.dir, String(s.page)) : "";
-        if (clip && existsSync(clip) && !s.speed?.length) {
+        if (compiled && clip && existsSync(clip) && !s.speed?.length) {
           compiled.resolved.forEach((r, k) => {
             const f = s.spotlight![k]!;
             if (f.slow !== undefined || r.hold <= 2) return;

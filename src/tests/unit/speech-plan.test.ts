@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -65,8 +65,7 @@ test("CLI speech preview needs no engine and writes no paid cache", () => {
     assert.equal(overridden.status, 0, overridden.stderr);
     assert.equal((JSON.parse(overridden.stdout) as ReturnType<typeof speechPlan>).scenes[0]!.beats[0]!.speech,
       "CanvasStage вызывает продвинуть.");
-    assert.equal(existsSync(join(dir, ".agentic-screencast")), false);
-    assert.equal(existsSync(join(dir, ".generated-pitch.json")), false);
+    assert.deepEqual(readdirSync(dir), ["story.md"]);
     writeFileSync(file, story(voice, JSON.stringify(rules)) + "\n## next · slides.chapter\ntitle: Hidden title\nbody: Hidden body\n\nТеперь ясно.\n");
     const audience = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/agentic-screencast.js"),
       "script", file, "--speech", "--audience"], { cwd: dir, encoding: "utf8" });

@@ -145,7 +145,7 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 | `focus` | CSS selector @ anchor \| … |
 | `zoom` | scale, e.g. 1.2 |
 | `spotFrom` | when the spot starts, or none for an unobstructed view |
-| `freezeAt` | seconds or @mark |
+| `freezeAt` | playback seconds after edits, or @mark with an optional offset in recording seconds |
 | `speed` | [{"from":1,"to":2.5,"rate":0.5,"ramp":0.3,"interpolate":true},{"at":4,"hold":2}] — clip seconds or @marks  (help overlay); on slides.marquee, points a second, 20–600 |
 | `autoZoom` | true \| {"scale":1.8,"hold":1.2,"size":0.36,"follow":"cursor"}; portrait conversion establishes the full capture before entering the focus path |
 | `from` | clip second or @mark where the piece starts |

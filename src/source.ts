@@ -47,20 +47,20 @@ import { validSceneId } from "./scene-id.js";
 import { cinematicSource, cinematicPitch, isCinematicSource } from "./cinematic-source.js";
 import type { CinematicFilm } from "./cinematic.js";
 import { parseHits, type Hit } from "./effects.js";
-import { clipToFrame, parseFit, type Fit } from "./fit.js";
+import { namedClipArea, parseFit, type Fit } from "./fit.js";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isBuiltin as isBuiltinProvider, providerFor, type KindSpec } from "./provider/index.js";
 import { parseOverlay, type SceneOverlay } from "./overlay.js";
 import { resolveTheme, SCHEMES, type Scheme, type ThemeInput } from "./theme.js";
-import { parseSpeed, type SpeedStep } from "./speed.js";
+import { filmTimeOf, parseSpeed, type SpeedStep } from "./speed.js";
 import { msg, useLang } from "./msg.js";
 import { CUT, parseTransition, ZOOM, type Transition } from "./transition.js";
-import { anchorSeconds, estimateBeats, parseSpotlight, type Spotlight } from "./spotlight.js";
+import { anchorSeconds, estimateBeats, parseSpotlight, spotlightItems, type Spotlight } from "./spotlight.js";
 import { parseStills, type Still } from "./stills.js";
 import { isMarkReference, marksOf, resolveMark, resolveMarks, trimMarks, type AutoZoom, type Trim } from "./marks.js";
 import type { Music } from "./mix.js";
-import { parseDevice, type Device } from "./device.js";
+import { deviceProjection, parseDevice, type Device } from "./device.js";
 import { parseLook, type Look } from "./look.js";
 import { frameOf, parseFormat, parseZone, safeOf, type Safe, type Zone } from "./format.js";
 import { existsSync } from "node:fs";
@@ -114,8 +114,6 @@ export interface RawScene {
   beats: Beat[];
   /** вся речь сцены одной строкой — для подсказки в кадре и отчётов */
   caption: string;
-  /** Names of the take marks resolved from stills against this scene's trim. */
-  stillMarkNames?: string[];
   __line?: number;
   /** The recording UI may omit a scene whose take is still being made. */
   recordUnavailable?: Pick<UnavailableMaterial, "kind" | "file">;
@@ -207,7 +205,17 @@ export interface Film {
   progressAt?: "top" | "bottom";
 }
 
+interface TakeMetadata {
+  viewport?: {width:number;height:number};
+  path:string;
+  marks: Record<string,number>;
+  authored?:Record<string,string>;
+  stillMarkNames?:string[];
+  overlayTiming?: { json:string; marks:Record<string,number> };
+}
 export interface Source {
+  /** Internal take references are never part of a public scene or a provider payload. */
+  takes?: Map<string,TakeMetadata>;
   cinematicFilm?: CinematicFilm;
   /** Snapshots of optional inputs at the point where authoring references are resolved. */
   resolvedInputs?: Array<{path: string; digest: string | null}>;
@@ -357,8 +365,6 @@ export interface Slide {
   pace?: "calm" | "brisk" | "snap";
 }
 
-export interface Deck { slides: Slide[] }
-
 /** Подвижный фокус: «селектор @ якорь момента». */
 export interface Focus { sel: string; at: string }
 
@@ -388,6 +394,8 @@ export interface PitchScene {
   duration?: number;
   /** Freeze this second of a source clip for a camera-guided explanation. */
   freezeAt?: number;
+  /** Named stops address the trimmed recording before speed changes. */
+  freezeMark?: string;
   /** как клип другой пропорции ложится в кадр: целиком с полями или на весь кадр со срезом */
   fit?: Fit;
   /** кусок дубля, который показывает видеосцена: секунды исходного клипа */
@@ -397,7 +405,7 @@ export interface PitchScene {
   effects: Record<string, unknown>;
   overlay?: SceneOverlay;
   /** накладка как написана, когда её моменты названы якорями тактов: сборка переводит их по речи */
-  overlayRaw?: string;
+  overlayRaw?: string | TakeMetadata["overlayTiming"];
   /** название главы, которая начинается этой сценой */
   chapter?: string;
   /** переход ИЗ предыдущей сцены В эту */
@@ -930,7 +938,15 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     // Отметки живого дубля: `@имя` в полях видеосцены становится секундами
     // из файла отметок рядом с роликом, до всех остальных проверок.
     if (!missingMaterial && spec(s).video && s.fields.file) {
-      const full = marksOf(resolve(out.dir, s.fields.file), (path, digest) => { (out.resolvedInputs ??= []).push({path, digest}); });
+      let sidecar = "";
+      const full = marksOf(resolve(out.dir, s.fields.file), (path, digest) => {
+        (out.resolvedInputs ??= []).push({path, digest});
+        sidecar=path;
+      });
+      const take:TakeMetadata={path:sidecar,marks:full?.marks ?? {},authored:Object.fromEntries(
+        Object.entries(s.fields).filter(([field])=>["from","to","freezeAt","speed","spotlight","overlay"].includes(field))
+      )};
+      (out.takes ??= new Map()).set(s.id,take);
       // Кусок дубля: `from`/`to` — секунды или отметки исходного клипа. Дальше все секунды клипа
       // в сцене — отметки, `speed`, `freezeAt`, `stills` — считаются от начала куска.
       let trim: Trim | undefined;
@@ -949,37 +965,67 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
       const marks = trimMarks(full, trim);
       // Элемент, записанный в дубле у отметки (`take.mark(name, locator)`), — цель по имени:
       // `"area":"@name"` в накладке и фокусе становится его прямоугольником в долях кадра, как
-      // клип ложится в кадр (fit). В рамке устройства области и так в долях клипа.
+      // клип ложится в кадр (fit). Камеру устройства преобразует слой съёмки.
       for (const k of ["overlay", "spotlight"]) {
         if (!s.fields[k]?.includes('"@')) continue;
-        s.fields[k] = s.fields[k]!.replace(/"area"\s*:\s*"@([A-Za-z][\w-]*)"/g, (_, name: string) => {
+        const project = (name:string, camera:boolean) => {
           const rect = full?.rects?.[name];
-          if (!rect) {
-            err(s.__line ?? 0, msg("source.markArea", { id: s.id, field: k, name })
+          if (!rect) throw new Error(msg("source.markArea", { id: s.id, field: k, name })
               + (full?.rects ? msg("source.markRecorded", { names: Object.keys(full.rects).join(", ") || msg("source.none") }) : ""));
-            return '"area":[0,0,1,1]';
+          const frame = frameOf(out.format, out.frame);
+          const size = {width:Number(frame?.width ?? 1920),height:Number(frame?.height ?? 1080)};
+          const clip = full?.size;
+          take.viewport=clip;
+          const ref = `scene ${s.id} ${k} @${name}`;
+          if (!s.fields.device) return namedClipArea(ref,rect,clip,size,s.fields.fit ? parseFit(s.fields.fit) : undefined);
+          const visible=namedClipArea(ref,rect,clip,clip ?? size,undefined);
+          if (camera) return visible;
+          const target=want && want!==(out.format ?? "landscape") ? frameOf(want,undefined) : size;
+          return deviceProjection(parseDevice(s.fields.device),clip!.width/clip!.height,
+            Number(target?.width),Number(target?.height)).map(visible);
+        };
+        try {
+          if (k==="overlay") {
+            const overlay=JSON.parse(s.fields[k]!);
+            // Only named anchors need mapping. Numeric areas are already in the space of their role.
+            const visit=(node:unknown,camera:boolean):void=>{
+              if (!node || typeof node!=="object") return;
+              const item=node as Record<string,unknown>;
+              const name=typeof item.area==="string" && /^@([A-Za-z][\w-]*)$/.exec(item.area);
+              if(name)item.area=project(name[1]!,camera);
+              for(const child of Object.values(item))visit(child,camera);
+            };
+            for(const [role,items] of Object.entries(overlay))visit(items,role==="camera");
+            s.fields[k]=JSON.stringify(overlay);
+          } else {
+            s.fields[k] = s.fields[k]!.replace(/"area"\s*:\s*"@([A-Za-z][\w-]*)"/g,
+              (_, name:string) => '"area":'+JSON.stringify(project(name,true)));
           }
-          const frame = frameOf(out.format, out.frame) ?? { width: 1920, height: 1080 };
-          let fit: Fit | undefined;
-          try { fit = s.fields.fit ? parseFit(s.fields.fit) : undefined; } catch { fit = undefined; }
-          const clip = (full as { size?: { width: number; height: number } }).size ?? { width: Number(frame.width), height: Number(frame.height) };
-          const area = s.fields.device ? rect : clipToFrame(rect, clip, { width: Number(frame.width), height: Number(frame.height) }, fit);
-          return `"area":${JSON.stringify(area)}`;
-        });
+        } catch(e) {err(s.__line ?? 0,String((e as Error).message));}
       }
-      // В накладке отметкой бывает только момент (`"at":"@saved"`): текст карточки или стикера
-      // вида «@handle» — проза, а не ссылка.
-      if (s.fields.overlay?.includes('"@')) {
-        s.fields.overlay = s.fields.overlay.replace(/"at"\s*:\s*"(@[^"]+)"/g, (whole, ref: string) => {
-          try { return `"at":${resolveMarks(ref, marks, msg("source.sceneField", { id: s.id, field: "overlay" }))}`; }
-          catch (e) { err(s.__line ?? 0, String((e as Error).message)); return whole; }
-        });
-      }
-      for (const k of ["freezeAt", "speed", "spotlight"]) {
+      // Resolve edit bounds in recording time before projecting visual cues into playback time.
+      for (const k of ["freezeAt", "speed"]) {
         if (s.fields[k]?.includes("@")) {
           try { s.fields[k] = resolveMarks(s.fields[k], marks, msg("source.sceneField", { id: s.id, field: k })); }
           catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
         }
+      }
+      for (const key of ["overlay", "spotlight"]) {
+        const raw = s.fields[key];
+        if (!raw?.includes('"@')) continue;
+        try {
+          const speed = s.fields.speed ? parseSpeed(s.fields.speed) : [];
+          const where = msg("source.sceneField", {id:s.id,field:key});
+          // Leave card text, handles and already-authored playback seconds untouched.
+          s.fields[key] = raw.replace(/("(?:at|until)"\s*:\s*)"(@[^"]+)"/g, (_, field, ref) => {
+            const mark = resolveMark(ref, marks, where);
+            if (!mark) throw new Error(msg("source.badAnchor", {anchor:ref}));
+            if (key === "overlay" && !speed.length && s.fields.spotlight) {
+              (take.overlayTiming ??= { json:raw, marks:{} }).marks[ref] = mark.second;
+            }
+            return field + filmTimeOf(speed, mark.second);
+          });
+        } catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
       }
       // Keep the author's mark name beside its resolved clip second: timing follows retiming,
       // while the report and still filename keep the identity the author can recognize.
@@ -990,7 +1036,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
             const m = moment!.trim();
             const mark = m.startsWith("@") ? resolveMark(m, marks, msg("source.stillsWhere", { id: s.id })) : undefined;
             if (!mark) return item;
-            (s.stillMarkNames ??= []).push(mark.name);
+            (take.stillMarkNames ??= []).push(mark.name);
             return [`clip:${mark.second}${m}`, ...rest].join(" ::");
           }).join("|");
         } catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
@@ -1022,9 +1068,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     }
     if (!beats.length && spec(s).silentOk && !spec(s).video && !s.fields.duration)
       err(s.__line ?? 0, msg("source.silentDuration", { id: s.id }));
-    // Отсутствие обязательного поля — ошибка разбора, а не пустой слайд:
-    // раньше `toDeck` спотыкался на этом дампом чтения несуществующей
-    // строки, то есть о причине читателю не сообщал никто.
+    // Проверьте обязательные поля до передачи материала поставщику.
     for (const group of spec(s).required) {
       if (group.some((f) => s.fields[f])) continue;
       const names = group.map((f) => `«${f}»`).join(" / ");
@@ -1431,10 +1475,25 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
     if (spot && f.spotFrom) effects.spot = f.spotFrom === "none" ? { ...spot, hidden: true } : { ...spot, from: f.spotFrom };
     // Затемнения краёв сцены: поле сцены поверх умолчаний поставщика.
     if (f.fade) effects.fade = { ...(effects.fade as Record<string, unknown> | undefined), ...parseFade(f.fade) };
+    const take = src.takes?.get(s.id);
+    const stop = take?.authored?.freezeAt;
+    const spotlight = f.spotlight ? parseSpotlight(f.spotlight) : undefined;
+    const timed = spotlight?.some(item => item.slow !== undefined);
+    // Keep recording coordinates until the durations of earlier holds are known.
+    if (timed && take?.authored?.spotlight) {
+      const original = spotlightItems(take.authored.spotlight);
+      spotlight?.forEach((item, index) => {
+        const raw = original[index] as {at?: string; until?: string};
+        if (isMarkReference(String(raw.at))) item.clipAt = Number(item.at);
+        if (isMarkReference(String(raw.until))) item.clipUntil = Number(item.until);
+      });
+    }
+    const overlayRaw = (timed && take?.overlayTiming) || (f.overlay && overlayAnchored(f.overlay) ? f.overlay : undefined);
     return {
       ...(f.tail ? { tail: Number(f.tail) } : {}),
       ...(f.duration ? { duration: Number(f.duration) } : {}),
       ...(f.freezeAt ? { freezeAt: Number(f.freezeAt) } : {}),
+      ...(stop && isMarkReference(stop.trim()) ? { freezeMark: stop } : {}),
       ...(f.fit ? { fit: parseFit(f.fit) } : {}),
       ...(spec.video && (f.from !== undefined || f.to !== undefined) ? { trim: { from: Number(f.from ?? 0), ...(f.to !== undefined ? { to: Number(f.to) } : {}) } } : {}),
       ...(f.speed ? { speed: parseSpeed(f.speed) } : {}),
@@ -1460,14 +1519,14 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
       caption: s.caption,
       effects,
       ...(f.overlay ? { overlay: parseOverlay(f.overlay, overlayMoment(s.beats, f, src.voice)) } : {}),
-      ...(f.overlay && overlayAnchored(f.overlay) ? { overlayRaw: f.overlay } : {}),
+      ...(overlayRaw ? { overlayRaw } : {}),
       // Глава начинается там, где её назвали полем, а заставка главы
       // называет её сама — своим надзаголовком или заголовком.
       ...(f.transition ? { transition: parseTransition(f.transition) } : {}),
       ...(f.autoZoom ? { autoZoom: parseAutoZoom(f.autoZoom) } : {}),
       ...(f.device ? { device: parseDevice(f.device) } : {}),
       ...(f.theme ? { theme: sceneTheme(f.theme, src.theme, src.scheme) } : {}),
-      ...(f.spotlight ? { spotlight: parseSpotlight(f.spotlight) } : {}),
+      ...(spotlight ? { spotlight } : {}),
       ...(f.stills ? { stills: parseStills(f.stills, `scene ${s.id} stills`) } : {}),
       ...(f.sfx ? { sfx: parseSfx(f.sfx, src.dir, `scene ${s.id} sfx`, /./) } : {}),
       ...(f.music ? { music: parseSceneMusic(f.music, src.dir) } : {}),

@@ -244,7 +244,7 @@ export const FIELD_FORMATS: Record<string, string> = {
   spark: "1 3 2 5 | 4 3 5 — a small line under each counter value, one series per value",
   label: "text", report: "page.md — rebuilt by agentic-report; composition cues use measured bN narration anchors; a composition target fits the complete stage with room for captions (help composition)", page: "pages/app.html", pageVertical: "pages/app.vertical.html — replaces page in a vertical build (pageVertical.en for English)", target: "CSS selector the scene frames", mustRead: "CSS selector that must be readable",
   focusRoot: "CSS selector for @focus and @hold targets; matches one element and defaults to the camera target",
-  focus: "CSS selector @ anchor | …", zoom: "scale, e.g. 1.2", spotFrom: "when the spot starts, or none for an unobstructed view", freezeAt: "seconds or @mark",
+  focus: "CSS selector @ anchor | …", zoom: "scale, e.g. 1.2", spotFrom: "when the spot starts, or none for an unobstructed view", freezeAt: "playback seconds after edits, or @mark with an optional offset in recording seconds",
   speed: "[{\"from\":1,\"to\":2.5,\"rate\":0.5,\"ramp\":0.3,\"interpolate\":true},{\"at\":4,\"hold\":2}] — clip seconds or @marks  (help overlay); on slides.marquee, points a second, 20–600",
   autoZoom: "true | {\"scale\":1.8,\"hold\":1.2,\"size\":0.36,\"follow\":\"cursor\"}; portrait conversion establishes the full capture before entering the focus path", from: "clip second or @mark where the piece starts",
   to: "clip second or @mark where the piece ends",

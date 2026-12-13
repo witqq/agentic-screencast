@@ -15,6 +15,8 @@ When purposes overlap, let the main one guide the opening and ending. A clip mad
 
 ## During production
 
+For a custom map, interactive model or animation, use `craft page` and the [scene clock](directed-scenes.md#javascript-on-the-scene-clock). Keep positions stable while values change. Use `craft product-demo` when you need evidence of an actual interaction. For atmosphere or a silent poster, try `craft story`. A held image can earn more time than another effect.
+
 | Creative question | Read | What you get |
 | --- | --- | --- |
 | Am I planning a film, producing for a caller, revising a source or checking an export? | [Production routes](workflows.md) | Applicable steps, media and voice permissions, build and handoff |

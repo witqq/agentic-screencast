@@ -29,15 +29,15 @@ import { subtitleMax } from "./film.js";
 import { cameraPerspective, overviewWindowPose, windowPose } from "./camera.js";
 import { DEVICE_CSS, type Device } from "./device.js";
 import { anchorSeconds, type Spotlight } from "./spotlight.js";
-import { estimatedSpeech, eventFrame, filmFrameSeek, naturalClipDuration, timedOverlay, type SpeechTiming } from "./scene-timing.js";
+import { estimatedSpeech, eventFrame, filmFrameSeek, naturalClipDuration, timedOverlay, visibleMarkSecond, type SpeechTiming } from "./scene-timing.js";
 import { flatShare } from "./lint.js";
 import { verifyDeliveryReport } from "./delivery.js";
 import { specOf, type Source } from "./source.js";
 import { msg } from "./msg.js";
 import { overlayEnd, type SceneOverlay } from "./overlay.js";
-import { marksOf, type AutoZoom } from "./marks.js";
-import { filmTimeOf, type SpeedStep } from "./speed.js";
-import { cameraTake, clipDevice, clipMarks, frozenPage, mediaDuration, prepareClip } from "./video-material.js";
+import { marksOf, trimMarks, type AutoZoom } from "./marks.js";
+import type { SpeedStep } from "./speed.js";
+import { needsTakeGeometry, cameraTake, clipDevice, clipMarks, frozenPage, mediaDuration, prepareClip } from "./video-material.js";
 
 const require = createRequire(import.meta.url);
 const FFMPEG = require("ffmpeg-static") as string;
@@ -67,7 +67,7 @@ let g: ReturnType<typeof generateFrom> | undefined;
 let film: Source;
 let measured: {
   beats: Array<{ scene: string; localStart: number; measuredDuration: number; moment?: string }>;
-  marks?: Array<{ scene: string; mark: string; local?: number; film: number }>;
+  marks?: Array<{ scene: string; mark: string; local: number }>;
   scenes: Array<{ id: string; start: number; frames: number; frameObservations?: FrameObservation[] }>;
   audit: { expected: { fps: number } };
 } | undefined;
@@ -96,7 +96,7 @@ try {
 const SRC = g ? dirname(g.pitchFile) : film.dir;
 const pitch = (g ? JSON.parse(readFileSync(g.pitchFile, "utf8")) : { frame: film.frame, theme: film.theme, scenes: [] }) as {
   scenes: Array<RenderScene & { id: string; provider: string; kind: string; beats: Array<{ text: string; moment?: string; speech?: string; focus?: import("./source.js").BeatFocus }>; video?: boolean; tail?: number;
-    freezeAt?: number; trim?: { from: number; to?: number }; speed?: SpeedStep[]; device?: Device; fit?: Fit;
+    freezeAt?: number; freezeMark?: string; trim?: { from: number; to?: number }; speed?: SpeedStep[]; device?: Device; fit?: Fit;
     cinematic?: number; captions?: import("./source.js").Captions; look?: Look;
     captionsAt?: "bottom" | "top" | "middle" | "auto"; nativePortrait?: true; autoZoom?: AutoZoom; spotlight?: Spotlight[]; chapter?: string }>;
   frame?: { width?: number; height?: number; fps?: number; scale?: number }; reframe?: { width: number; height: number }; theme?: Record<string, string>; tail?: number;
@@ -178,8 +178,7 @@ if (measured && referenceFilm) {
     const starts = beats.map(beat => beat.localStart), ends = beats.map(beat => beat.localStart + beat.measuredDuration);
     const mark = atName ? measured.marks?.find(row => row.scene === scene.id && row.mark === atArg) : undefined;
     const at = previewTime(scene.id, { starts, ends, spoken: ends.at(-1) ?? 0 }, scene.frames / fps, fps,
-      // Older reports stored only millisecond-resolution film timestamps.
-      mark ? mark.local ?? Math.round((mark.film - scene.start) * 1000) / 1000 : undefined);
+      mark?.local);
     const frame = Math.min(scene.frames - 1, Math.max(0, Math.round(at * fps)));
     // Transitions and film-wide effects are already present on the final timeline.
     const seek = filmFrameSeek(scene.start, frame, fps);
@@ -211,7 +210,8 @@ for (const s of pitch.scenes) {
   let duration = Math.max(Number(s.duration ?? 0), spoken + Number(s.tail ?? pitch.tail ?? 0.4),
     naturalDuration);
   try {
-    const { overlay, speed } = timedOverlay({ ...s, overlay: s.overlay as SceneOverlay | undefined }, timeline, naturalDuration);
+    const { overlay, speed, freezeAt } = timedOverlay({ ...s, overlay: s.overlay as SceneOverlay | undefined }, timeline, naturalDuration);
+    if (freezeAt !== undefined) s.freezeAt = freezeAt;
     s.overlay = overlay;
     s.speed = speed;
   } catch (e) {
@@ -219,15 +219,17 @@ for (const s of pitch.scenes) {
     process.exit(2);
   }
   const extra = s.cinematic !== undefined ? cinematic?.scenes[s.cinematic]?.material.marks : undefined;
-  const take = s.video ? cameraTake(page, clipMarks(marksOf(page), extra), s, pitch.reframe ?? { width: W, height: H }) : undefined;
+  const capture = s.video ? clipMarks(marksOf(page),extra) : undefined;
+  const take = capture && needsTakeGeometry(s.autoZoom,s.overlay as SceneOverlay | undefined)
+    ? cameraTake(page,capture,s,!s.device && pitch.reframe ? pitch.reframe : {width:W,height:H}) : undefined;
   if (s.video && s.autoZoom) s.overlay = takeOverlay(s.overlay as SceneOverlay | undefined, take, s.autoZoom,
-    pitch.reframe ? (W / H) / (pitch.reframe.width / pitch.reframe.height) : 1);
+    pitch.reframe && !s.device ? (W / H) / (pitch.reframe.width / pitch.reframe.height) : 1);
   const fps = pitch.frame?.fps ?? DEFAULTS.fps;
   const frameCount = durationFrames(s.cinematic !== undefined ? s.duration
     : Math.max(duration, s.overlay ? overlayEnd(s.overlay as SceneOverlay) + 0.25 : 0), fps);
   duration = frameCount / fps;
-  const mark = atName ? take?.marks[atName] : undefined;
-  const at = previewTime(s.id, timeline, duration, fps, mark !== undefined ? filmTimeOf(s.speed ?? [], mark) : undefined);
+  const mark = atName ? trimMarks(capture,s.trim)?.marks[atName] : undefined;
+  const at = previewTime(s.id, timeline, duration, fps, mark !== undefined ? visibleMarkSecond(s, mark, duration) : undefined);
   const file = only ? out : resolve(dir, `${s.id}.png`);
   let source: number | undefined;
   let sourceTimebase: "retimed-clip" | undefined;
@@ -270,7 +272,7 @@ for (const s of pitch.scenes) {
       const temp = mkdtempSync(join(tmpdir(), "sc-frame-video-reframe-"));
       try {
         const share = (W / H) / (reframe.width / reframe.height);
-        const overview = Boolean(s.autoZoom || take);
+        const overview = Boolean(s.autoZoom || capture);
         const cues = (s.overlay as SceneOverlay | undefined)?.camera ?? [];
         const pose = overview ? overviewWindowPose(cues, at, take?.path ?? [], share, duration) : windowPose(cues, at, take?.path ?? [], share);
         const material = await renderScene({ ...s, ...stage, __overlayOnly: true, __layerPart: "scene", __videoCamera: true,

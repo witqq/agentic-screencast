@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,7 +63,8 @@ test("clip material maps semantic events to source marks without authored second
     const source = join(dir, "clip.cinematic.json");
     const current = { ...film, scenes: [{ ...film.scenes[0]!, material: {
       source: "take.webm", marks: { opening: 3, finished: 8 },
-    }, beats: [{ text: "Открытие.", target: "opening" }, { text: "Финиш.", target: "finished" }] }] };
+      targets: { result: { area: [0.1, 0.1, 0.8, 0.8] as [number, number, number, number] } },
+    }, beats: [{ text: "Открытие.", mark: "@opening" }, { text: "Финиш.", mark: "@finished", target: "result" }] }] };
     writeFileSync(source, JSON.stringify(current));
     const pitch = JSON.parse(readFileSync(prepareCinematic(source).pitchFile, "utf8")) as Pitch;
     assert.deepEqual(pitch.scenes[0]!.trim, { from: 3, to: 8.04 });
@@ -73,13 +75,24 @@ test("clip material maps semantic events to source marks without authored second
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("matching names do not retime a clip or turn a mark into a visible target", () => {
+  const scene = { ...film.scenes[0]!, material: {
+    source: "take.webm", marks: { opening: 3, finished: 8 },
+    targets: { finished: { area: [0.1, 0.1, 0.8, 0.8] as [number, number, number, number] } },
+  }, beats: [{ text: "Финиш.", target: "finished" }, { text: "Продолжение." }] };
+  const plan = () => planCinematicFilm({ scenes: [scene] }).scenes[0]!;
+  assert.deepEqual(plan().beats.map(beat => beat.clipAt), [null, null]);
+  scene.beats[0]!.target = "opening";
+  assert.throws(plan, /unknown clip target "opening"/);
+});
+
 test("an unknown clip target names the scene and beat instead of dropping its cue", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-target-"));
   try {
     const source = join(dir, "clip.cinematic.json");
     const current = { ...film, scenes: [{ ...film.scenes[0]!, material: {
       source: "take.webm", marks: { opening: 3 }, targets: { finished: { area: [0.1, 0.1, 0.8, 0.8] as [number, number, number, number] } },
-    }, beats: [{ text: "Открытие.", target: "opening" }, { text: "Финиш.", target: "finsh" }] }] };
+    }, beats: [{ text: "Открытие.", mark: "@opening" }, { text: "Финиш.", target: "finsh" }] }] };
     writeFileSync(source, JSON.stringify(current));
     assert.throws(() => prepareCinematic(source), /scene opening: beat 1: unknown clip target "finsh"/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -90,7 +103,7 @@ test("planning reads independent time and focus from one take without writing, t
   try {
     const source = join(dir, "film.cinematic.json");
     const sidecar = join(dir, "take.mp4.marks.json");
-    writeFileSync(join(dir, "take.mp4"), "clip bytes");
+    execFileSync(createRequire(import.meta.url)("ffmpeg-static"),["-v","error","-nostdin","-f","lavfi","-i","color=size=160x160:d=0.1",join(dir,"take.mp4")]);
     writeFileSync(sidecar, JSON.stringify({
       marks: { open: 1, saved: 4, badge: 2 }, clicks: [], trimmed: 0,
       size: { width: 1000, height: 1000 }, rects: { badge: [0.2, 0.3, 0.1, 0.2] },

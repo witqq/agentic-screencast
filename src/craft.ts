@@ -18,7 +18,8 @@ const aliases = new Map<string, string>(Object.entries({
   pitch: ["питч", "презентация идеи", "обоснование"],
   coherence: ["связность", "связность повествования", "связность текста", "логика рассказа", "пропущено объяснение", "рваный рассказ", "логические переходы", "missing premise", "flow", "cohesion"],
   language: ["стиль речи", "естественный язык", "формулировки", "закадровая речь", "неестественная речь", "без ведущего", "plain narration"],
-  story: ["сюжет", "история", "драматургия", "повествование", "storytelling", "narrative"],
+  page: ["своя графика","authoring","модель","custom graphic","авторская сцена"],
+  story: ["немая афиша", "silent poster", "сюжет", "история", "драматургия", "повествование", "storytelling", "narrative"],
   narration: ["диктор", "озвучка", "речь", "voiceover"],
   "product-demo": ["демонстрация", "показ продукта", "demo", "walkthrough"],
   explainer: ["объяснение", "урок", "lesson"], technical: ["архитектура", "код", "architecture"],
@@ -131,7 +132,7 @@ export const TOPICS: Record<string, number[]> = {
 };
 
 const routes: Record<string, [decision: string, file?: string, syntax?: string, fullOnly?: boolean]> = {
-  story: ["Find the change that gives the whole film a point. Group parallel ideas by what distinguishes them. Let the decisive moment address the opening. See docs/scenario-playbook.md under Shape the whole film."],
+  story: ["Find the change that gives the whole film a point. Group parallel ideas by what distinguishes them. Let the decisive moment address the opening. See docs/scenario-playbook.md under Shape the whole film. A silent poster can hold a single subject while light or a line of type changes the reading. If time adds nothing, hold the image. Keep the important action legible without speech.", "example/storytelling/story.md", "schema page"],
   editing: ["Decide whether the next shot continues an action or asks the viewer to start again. Keep a landmark or establish the new situation. Inspect script --visual --around id. See docs/directing.md under Edit across a change."],
   rhythm: ["Decide where the viewer needs time. Hold the outgoing result with tail or let the next picture arrive before the voice with speechAt. Compare nearby passages, not a target pause length. See docs/sound.md under Shape a spoken passage."],
   chapter: ["Close the previous thought and give the next one a reason to begin. A scene can orient viewers through action. Use part for navigation. See docs/scenario-playbook.md under Shape the whole film."],
@@ -146,7 +147,8 @@ const routes: Record<string, [decision: string, file?: string, syntax?: string, 
   pitch: ["Is the audience exploring, choosing, backing a proposal or learning a product? Use craft overview for open choices. For a proposal name the commitment, supporting evidence and what would change the recommendation.", "example/idea-video.md", "help slides", true],
   overview: ["Establish what prompted the choice before introducing an option. Keep the original scope and the author’s proposals in view. Explain each option before its example. Say what the evidence changes and why the next option matters. Flag missing evidence to the lead agent. See docs/scenario-playbook.md under Build the argument before the shots."],
   research: ["Keep the source and uncertainty with the claim. Show which observation would reverse the recommendation.", "example/idea-video.md", "help slides", true],
-  "product-demo": ["Show one meaningful outcome. For measured performance use craft capacity. For an explicitly complete inventory use craft coverage."],
+  page: ["When the shape carries the idea, keep a landmark in the page and draw the changing part with renderAt(t, timeline). Use a real take to demonstrate observed behaviour. See docs/directed-scenes.md for the scene clock.", "example/technical-views/guided-story.md", "schema page"],
+  "product-demo": ["Show the starting state, action and an observable outcome. Keep unrelated detail still. Label a reconstruction. For measured performance use craft capacity. For an explicitly complete inventory use craft coverage.", "example/live-capture.mjs", "help capture"],
   technical: ["Follow one real input through its owner and receiver. Change just that input to expose the branch.", "example/technical-views/decision-story.md", "schema report"],
   hold: ["Keep the cause and outcome in one view. Use @hold then @with for the full spoken interval.", "example/technical-views/policy-story.md", "schema page"],
   landing: ["Give the page a useful poster and one self-contained action or story beat. Export captions beside chapters.", "example/storytelling/story.md", "help web"],

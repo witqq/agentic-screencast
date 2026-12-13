@@ -51,9 +51,10 @@ export function notoName(grapheme: string): string {
 export class EmojiError extends Error {}
 
 /** Файл эмодзи в каталогах ролика или в наборе; undefined — нет нигде. */
-function findEmoji(name: string, dirs: string[]): string | undefined {
+function findEmoji(name: string, dirs: string[], observe?: (file:string)=>void): string | undefined {
   for (const dir of [...dirs, bundledEmojiDir()]) {
     const file = resolve(dir, name);
+    if (dirs.includes(dir)) observe?.(file);
     if (existsSync(file)) return file;
   }
   return undefined;
@@ -67,10 +68,14 @@ const dataUri = (file: string): string => `data:image/svg+xml;base64,${readFileS
  * подсказкой; с `onMissing` — нейтральный кружок из набора и предупреждение, а не падение сборки
  * на середине. Шрифтом машины эмодзи не рисуется никогда: иначе кадр снова зависел бы от машины.
  */
+export function emojiFile(grapheme:string, dirs:string[], observe?:(file:string)=>void) {
+  return findEmoji(notoName(grapheme), dirs, observe)
+    ?? findEmoji(`emoji_u${grapheme.codePointAt(0)!.toString(16)}.svg`, dirs, observe);
+}
+
 export function emojiImage(grapheme: string, extraDirs: string[] = [], onMissing?: (grapheme: string, hint: string) => void): string {
   const name = notoName(grapheme);
-  const found = findEmoji(name, extraDirs)
-    ?? findEmoji(`emoji_u${grapheme.codePointAt(0)!.toString(16)}.svg`, extraDirs);
+  const found = emojiFile(grapheme,extraDirs);
   if (found) return dataUri(found);
   const hint = `emoji ${grapheme} (${name}) is not in the bundled set; download it from `
     + `https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@main/2D/svg/${name} into a folder `

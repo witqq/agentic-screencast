@@ -20,6 +20,6 @@ choice an author still needs. For example, a caption style can follow a series a
 while a particular shot needs the caption moved to keep a gesture visible.
 
 Keep these outcomes open to better ways of achieving them. A current scene model, command, style or test
-can change. Preserve existing work through compatibility or a deliberate migration. If the purpose itself
-changes, revise this document alongside the decision. Apply these questions within normal review, without
+can change. Keep one current way to express a choice. When retiring a format, update its consumers and
+explain how to move existing work forward. If the purpose itself changes, revise this document alongside the decision. Apply these questions within normal review, without
 a new approval gate or creative score.

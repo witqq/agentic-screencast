@@ -60,7 +60,9 @@ Open `tool-atlas/index.html` to play native slide and overlay previews. Add `--t
 
 ## Directed compositions and interface orientation
 
-The [directed-scenes guide](directed-scenes.md), also printed by `agentic-screencast help composition`, explains how to choose Report layouts, including `layers` for ownership boundaries and `swimlane` for handoffs. It covers ten actions (`reveal`, `focus`, `connect`, `trace`, `transfer`, `copy`, `replace`, `compare`, `camera`, `annotate`), with stable groups and dynamic slots. A camera hold keeps the fitted scale; an explicit pan travels across a wide target. A `report` scene binds their speech anchors to measured narration. These compositions require Agentic Report 0.22.0 or newer; the guide gives the installation command. Select a stage with `target: [data-composition-id="first-edit"]`; the shot fits that complete stage and leaves surrounding page prose outside it; use `zoom: 1` and `spotFrom: none` when the composition owns the camera. [Three worked films](../example/directed-compositions/README.md) combine the actions with existing perspective, dolly, 3D entrances and transitions.
+Choose `craft page` for a drawing that carries the idea, `craft product-demo` for a real operation and `craft story` for a silent poster. On `slides.compare`, pairs of short numeric measurements get the same display scale. Long descriptions remain ordinary text. The neutral tone keeps the panel theme. On a code slide the highlight keeps neighbouring lines readable. For local review and delivery follow the [production routes](workflows.md).
+
+The [directed-scenes guide](directed-scenes.md), also printed by `agentic-screencast help composition`, explains how to choose Report layouts, including `layers` for ownership boundaries and `swimlane` for handoffs. It covers ten actions (`reveal`, `focus`, `connect`, `trace`, `transfer`, `copy`, `replace`, `compare`, `camera`, `annotate`), with stable groups and dynamic slots. A camera hold keeps the fitted scale; an explicit pan travels across a wide target. A `report` scene binds their speech anchors to measured narration. See [which Report compiler to install](directed-scenes.md#choose-the-report-compiler) for the packaged examples and isolated models. Select a stage with `target: [data-composition-id="first-edit"]`; the shot fits that complete stage and leaves surrounding page prose outside it; use `zoom: 1` and `spotFrom: none` when the composition owns the camera. [Three worked films](../example/directed-compositions/README.md) combine the actions with existing perspective, dolly, 3D entrances and transitions.
 
 When understanding a detail depends on its location, establish the viewport or a recognizable landmark before focusing on it. Automatic portrait conversion of a landscape page, or a capture video identified by `autoZoom` or capture marks, contains the whole source frame first and then moves smoothly to its detail. It does not postpone narration or source actions. With no focus, the overview remains. Native portrait layouts can establish their own overview. Ordinary unmarked video keeps its existing framing. The [interface example](../example/interface-overview/README.md) shows the complete sequence.
 
@@ -306,7 +308,7 @@ Save this example as `price.cinematic.json` beside the generated film. It uses t
 
 - `scenes` is the only required film field. Each scene takes a unique `id`, a `kind` (`reveal`, `transformation`, `assembly`, `proof`, `mechanism`, `contrast`), a relative `material.source` and `beats`. Each beat takes `text`, optional spoken variant `speech`, unique scene-local `moment`, `target`, `mark` and `motion`. For a pause, use `"beats": [], "duration": 2`. A duration is a positive minimum of up to 600 seconds. Use `freezeAt` with a video second or `"@saved"` to hold one frame.
 - HTML exposes a subject with `data-cinematic-target="benefit"`. A beat inherits the previous target. Use `still`, `highlight`, `inspect` or HTML-only `kinetic` for an explicit motion. `effects: false` disables automatic staging and defaults the outgoing join to a cut. Explicit motion, page animation and sound have separate controls. An explicit `inspect` takes priority over automatic moves. See [camera timing and shared views](cinematic.md#write-one-scene).
-- For WebM, MP4, MOV or MKV a beat can say `{"text":"Both seats are booked.","mark":"@saved","target":"receipt"}`. The mark names a time in the take and the target names the visible region. The builder reads `booking.webm.marks.json` beside `booking.webm` and maps rectangles to the centred cover crop. Override entries with `material.marks` such as `{"saved":3.2}` and `material.targets` such as `{"receipt":{"area":[0.2,0.3,0.4,0.15]}}` in fitted frame fractions (left, top, width, height). Marks follow recording order. The builder fits the intervening footage to the words and holds the last marked frame. Repeating a mark creates a hold. Without an explicit `mark`, a scene can still use a mark named after its target. An explicit mark anywhere in the scene makes time and subject independent throughout it. Keep beat marks for moving clips without `freezeAt`.
+- For WebM, MP4, MOV or MKV a beat can say `{"text":"Both seats are booked.","mark":"@saved","target":"receipt"}`. The mark names a time in the take and the target names the visible region. The builder reads `booking.webm.marks.json` beside `booking.webm` and maps rectangles to the centred cover crop. Override entries with `material.marks` such as `{"saved":3.2}` and `material.targets` such as `{"receipt":{"area":[0.2,0.3,0.4,0.15]}}` in fitted frame fractions (left, top, width, height). Marks follow recording order. The builder fits the intervening footage to the words and holds the last marked frame. Repeating a mark creates a hold. Use an explicit `mark` to anchor time even when its name matches the target. Keep beat marks for moving clips without `freezeAt`.
 - A scene `direction` overrides film `direction`, then the genre default. `product-demo` or no genre selects `product-cinema`, `pitch` and `release` select `pitch`, `explainer` selects `technical`, `reel` and `trailer` select `vertical-burst`. Other directions are `kinetic-poster`, `warm-terminal` and `editorial`. Put `seam` on the incoming scene. Choose `cut`, `reveal`, `scale`, `surge`, `dissolve` or `continuity`. The latter morphs a shared HTML target across a join or uses a push.
 - Set `frame` with `width`, `height`, `fps` and optional `scale`. Set `zone` to `platform` or `plain`. Set a film or scene `look` by preset or object. Only a wide film takes `bars`. Captions default to `everywhere: true`, with scene overrides for `style`, `position`, `size`, `look` and `everywhere`. Only film captions take `srt`.
 - Omit `voice` for the local stub or select an authorized engine. Set `lang` and optional `pronounce`. Film or scene `sound: false` turns off generated music and accents. Set `sound.music` to `pulse`, `drive`, `groove`, `room` or `false`, `sound.accent` to `impact`, `hit`, `key`, `page` or `false`. `level` is −50 to −6 dB, `duck` is 6 to 40 dB under speech.
@@ -364,7 +366,7 @@ In the scene heading the provider comes before the dot and its kind after it:
 `## e1 · slides.compare`. A provider with a single kind is written without
 a dot: `## s09 · page`.
 
-The following providers are available. Only `report` needs the optional Agentic Report installation. Use 0.22.0 or newer for directed compositions and their `script --visual` review.
+Only the `report` provider needs Agentic Report. Install version 0.22.0 or newer in the film project. The packaged composition examples use 0.24.1. For Report source contract 2 or precise timing of isolated models via `sample`, [install the local Report build](directed-scenes.md#choose-the-report-compiler) or use its self-contained HTML in a `page` scene.
 
 | Kind | What for | Required fields |
 |---|---|---|
@@ -400,7 +402,7 @@ The following providers are available. Only `report` needs the optional Agentic 
 | `slides.cloud` | labels or icons on a turning sphere, the near ones large and bright | `items` |
 | `slides.shell` | a working terminal: commands type after the prompt, a spinner turns, output appears | `items` |
 | `page` | a ready page: an interface snapshot or your own layout | `page` |
-| `report` | a page agentic-report builds from its original Markdown for every scene, preserving its block targets and source; its top bar, review, scheme toggle and theme switcher are off unless the report's metadata names those keys; needs agentic-report >=0.20.0 in the project | `report` |
+| `report` | a page agentic-report builds from its original Markdown for every scene, preserving its block targets and source; its top bar, review, scheme toggle and theme switcher are off unless the report's metadata names those keys; needs agentic-report >=0.22.0 in the project | `report` |
 | `video` | a ready video file instead of a drawn page | `file` |
 
 For `page`, `pageVertical` may name a separate HTML file laid out for a 9:16 frame.
@@ -458,16 +460,15 @@ switch a toggle, a tab or a menu and reorder a list with its elements gliding to
 places, the pointer's `drag` carries an element, `overlay.thinking` lays "AI is thinking"
 over the answer's place and `overlay.torch` follows the pointer with a circle of light
 (`agentic-screencast help overlay`).
-For `freezeAt`, `build` and `frames` select the frame after applying `from`, `to` and any
+A named `freezeAt: @saved+0.25` follows the frame a quarter second after the recorded event through cuts and speed changes. For a numeric `freezeAt`, `build` and `frames` select the frame after applying `from`, `to` and any
 retiming from `speed` or `spotlight.slow`. The camera uses the same scene layout in both
 commands. A speech anchor in `spotlight.slow` can move a stop and change which frame the
 preview selects when estimated speech differs from the build. Use `frames --timing-from film.mp4`
-to retrieve the exported frame. In a device frame, `area` uses fractions of the clip. Otherwise it uses fractions
-of the fitted scene. With capture marks, `autoZoom: true` also works with `speed`. The camera follows the retimed recording. Inspect the result near each slowed action or hold.
+to retrieve the exported frame. Inside a device, the camera and `spotlight` take clip fractions. Ordinary marks with numeric `area` and stickers with `point` take frame fractions. For `"area":"@box"` the compiler places the recorded element on the device screen using the take size in the marks file. Outside a device the compiler applies `fit`. Preparation fails when a named rectangle has no recorded size or lies entirely outside the take or crop. Keep the viewport and recorded file at the same aspect ratio. A mismatch leaves the location of the content uncertain and the recording is rejected for these targets. Automatic zoom ignores clicks outside the picture. Change the crop or choose another target. Loupes sample the camera position at their start. Keep the shot steady while a lens is active. When its target is entirely outside at that instant the build omits the lens and reports the missing area. With capture marks, `autoZoom: true` also works with `speed`. The camera follows the retimed recording. Inspect the result near each slowed action or hold.
 When the preview reports `sourceTimebase: "retimed-clip"`, its `source` is the second
 in the prepared clip.
 
-For a take mark, the build report keeps `clip` in the trimmed recording, `local` in the retimed scene and `film` in the finished video, all in seconds. Use `frames --at @saved --timing-from film.mp4` to see the first frame at or after the event. Older reports without `local` have millisecond precision. Rebuild if that distinction matters.
+Named spotlight and overlay cues follow the event through `speed` and earlier `spotlight.slow` edits. End a stopped spotlight with a speech or playback time so the recording can resume. Numeric times stay in playback seconds. The export report keeps events within the scene, including the closing boundary of a moving clip. A preview at that boundary uses the last available frame. A held scene shows the selected mark at local zero and skips other take marks. For a visible take mark, the build report keeps `clip` in the trimmed recording, `local` in the retimed scene and `film` in the finished video, all in seconds. Use `frames --at @saved --timing-from film.mp4` to see the first frame at or after the event.
 
 The scene field `stills: @saved :: check the result` requests a control frame
 at a named take mark. A beat (`b2+0.3`), scene share (`80%`) or step
@@ -616,10 +617,7 @@ The `scale` multiplier increases browser capture density. A 1280×720 viewport a
 Changing the frame or the quality invalidates the frame cache — by design:
 what was built at the old size does not fit the new one.
 
-Keep generated pages (`slides/`), sound assets (`.agentic-screencast/cinematic-sound/`) and generated plans outside version control. The builder writes a `.generated-pitch-<digest>.json` file beside the source for each distinct plan, so a separate preview can run without changing an active build's selection. Full plans also have aliases such as `.generated-pitch.json` or `.generated-cinematic-pitch.json`.
-
-The `--deck` and `--pitch` flags accept ready data bypassing the scenario —
-they are for other people's sets, not for your own film.
+Keep generated pages (`slides/`), sound assets (`.agentic-screencast/cinematic-sound/`) and generated plans outside version control. The builder writes a `.generated-pitch-<digest>.json` file beside the source for each distinct plan, so a separate preview can run without changing an active build's selection.
 
 ## The material provider contract
 
@@ -685,6 +683,20 @@ npx agentic-screencast provider-check 'python3 /path/provider.py'
 ## Checks
 
 For authored HTML synchronized to named speech, see [JavaScript on the scene clock](directed-scenes.md#javascript-on-the-scene-clock). The same guide links standalone and editable examples.
+
+On `<html data-sc-page>`, use `window.renderAt(t, timeline)` for a seekable drawing. The optional [page helpers](directed-scenes.md#javascript-on-the-scene-clock) compute progress and a shared crop. TypeScript authors can import `AuthoredPageTimeline` from `agentic-screencast/page`.
+
+### Prepared scenes
+
+`agentic-screencast slides --source story.md --json` prepares pages from Markdown or a Cinematic scenario without calling a speech engine. Use the same language, format, voice override and narration policy as the intended build. Cinematic may also prepare local sound effects. Without `--json`, the command prints the slides directory. For settings alone use `plan`.
+
+Read the JSON object with `contract: "prepared-scenes/1"`. Paths are relative to the scenario directory. Digests are SHA-256. A caller with a workspace boundary must check paths and symlinks before opening them.
+
+- `format` distinguishes `markdown` and `cinematic`. `source` identifies the scenario. `inputs` holds the known dependencies. These include sticker images and custom emoji lookups. Preserve `optional: true, digest: null` as a requirement that the path remain absent. Invalidate reuse when an input changes or appears.
+- In order, `scenes` contain `id`, `provider`, `kind`, `material` with `path`, `digest`, `recorded` and `generated`, prepared `artifacts` and compiler `dependencies`. Use the material for that specific scene. `take` describes mark metadata and original recording seconds. `beats` identify moments and authored focus. In Cinematic a beat can inherit its target. Its `mark` and resolved `clipAt` locate time independently of that target. `freezeMark` and `freezeAt` identify a held source instant even without beats. `freezeTimeBase` is `take-seconds`, `trimmed-clip` or `retimed-clip`. For Markdown, `take.authored` retains the original expressions. `take.trim` uses source seconds. `speed` and `slow` describe the edits. With `spotlight.slow`, a named stop stays in source or trimmed seconds until the speech timing determines playback speed. `targets` distinguishes search root, camera, `focus`, `mustRead` and named declarations. `targets.bindings` gives each overlay or spotlight anchor its role, available original name, selector or resolved area, and coordinate space. In a device shot, camera and spotlight areas are clip-relative. Ordinary marks and sticker coordinates are frame-relative. Look for separate `magnet`, `drag` and `glide` selectors. Prepared times are provisional.
+- `evidence.expressions` is `unsupported` on recordings and Cinematic. For a required expression use a Markdown scene with a suitable HTML or Report target, then run `check`. `check-required` leaves the binding unproved. Camera position alone proves no emphasis. Timing is unmeasured and `captureInputs` is deferred. Check final scene inputs, measured times and focus observations in the build report before reusing evidence.
+
+For a mounted page use `observeSubject` from `agentic-screencast/capture`. Seek the page first, then pass the same scene time in seconds. A mismatch on the mounted clock returns `stale`. Use `{composition:"map", target:"gate", t:3}` for a direct DOM measurement or `{island:"map", target:"gate", t:3}` for a model declaration. Optional `crop` and `output` rectangles use `x,y,width,height`. The output defaults to crop pixels starting at zero. For an island outside the stage you can supply `moments` with names and scene intervals. Capture waits for visible models intersecting the camera window. When a hidden model comes into view, it receives the current time. The status distinguishes `measured-dom`, `reported-geometry` and unavailable observations. An unsupported model remains a whole region. A box alone cannot prove text readability.
 
 ### Code-tour frames and narration
 
@@ -761,7 +773,7 @@ visible in `findings`/`warnings`; lint's `ok` and exit code reflect blocking
 findings, while handover returns these observations in `advisories`. A reading
 hold or coordinated combination needs directing judgment, not decoration to
 pass a counter. Actual cut/crop, invalid cues, absent subjects and stream issues
-remain blocking. Older reports with these same IDs are interpreted consistently.
+remain blocking.
 
 ## The voice-engine contract
 

@@ -51,6 +51,7 @@ test("a stopped portrait clip has the same camera window and prepared frame in p
       "-vf", "drawbox=x=520:y=100:w=100:h=120:color=blue:t=fill:enable='between(t,0.4,1.0)',"
         + "drawbox=x=520:y=100:w=100:h=120:color=lime:t=fill:enable='gte(t,1.1)'",
       "-pix_fmt", "yuv420p", join(dir, "clip.mp4")]);
+    writeFileSync(join(dir, "clip.mp4.marks.json"), JSON.stringify({ trimmed: 0, marks: { blue: 0.6, later: 2 }, clicks: [] }));
     writeFileSync(join(dir, "story.md"), `# A stopped clip
 voice: {"engine":"stub","name":"silent"}
 frame: {"width":640,"height":360,"fps":6}
@@ -82,6 +83,15 @@ device: browser example.test
 duration: 1.5
 fade: none
 spotlight: {"area":[0.77,0.22,0.21,0.53],"at":"0.05s","until":"1.4s","move":0.35,"slow":"stop","ring":false,"dim":0}
+
+## marked · video
+file: clip.mp4
+from: 0.1
+speed: [{"from":0,"to":0.2,"rate":0.25}]
+freezeAt: @blue
+device: browser example.test
+duration: 1
+fade: none
 `);
     const run = (...args: string[]) => {
       const result = spawnSync(process.execPath, [entry, ...args], { cwd: dir, encoding: "utf8",
@@ -92,7 +102,10 @@ spotlight: {"area":[0.77,0.22,0.21,0.53],"at":"0.05s","until":"1.4s","move":0.35
     const film = join(dir, "film.mp4");
     const report = run("build", "story.md", "--format", "vertical", "--out", film) as {
       scenes: Array<{ id: string; start: number }>;
+      marks: Array<{scene:string; mark:string; local:number}>;
     };
+    assert.deepEqual(report.marks.filter(m => m.scene === "marked").map(m => [m.mark, m.local]), [["@blue", 0]],
+      "a frozen scene shows the selected event from its first frame and never reaches later marks");
     const previewAt = (id: string, at: number) => {
       const file = join(dir, `${id}-${at}.png`);
       const { frames: [frame] } = run("frames", "story.md", "--format", "vertical", "--scene", id, "--at", `${at}s`, "--out", file) as {
@@ -115,6 +128,10 @@ spotlight: {"area":[0.77,0.22,0.21,0.53],"at":"0.05s","until":"1.4s","move":0.35
     const spotlit = previewAt("spotlit", 1).frame;
     assert.equal(spotlit.source, 1.2);
     assert.equal(spotlit.sourceTimebase, "retimed-clip");
+    // At playback second 0.5 the blue rectangle has not yet appeared.
+    const marked = previewAt("marked", 0.5).frame;
+    assert.equal(marked.source, 1.1);
+    assert.equal(marked.sourceTimebase, "retimed-clip");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

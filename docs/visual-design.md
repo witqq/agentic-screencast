@@ -247,9 +247,9 @@ only (`theme: {"preset":"terminal","scheme":"dark"}`).
 ## Before the final build: the look questions
 
 Answer these questions from the current scenes, captions, timing and legibility observations. If a
-question about the rendered appearance remains, name the exact scene and moment. The owner can review
-that still or allow an agent to open it under the [media permissions](workflows.md#technical-verification-and-handoff).
-For an independent review use the same source, observations and any authorized preview:
+question about the rendered appearance remains, name the exact scene and moment. Inspect the still
+at viewing size during [local review](workflows.md#technical-verification-and-handoff).
+For an independent review use the same source, observations and local preview.
 
 1. Could the first three seconds belong to another product?
 2. How many signs from the catalogue above does the film carry, and is each one a decision?

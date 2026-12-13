@@ -9,6 +9,8 @@ Build a local MP4 from one scenario. Use Markdown for slides, recordings, pages,
 
 ## Start with the assignment
 
+If another workflow commissions the film, follow [delegated production](../../docs/workflows.md#delegated-production) before any standalone advice. Reuse its goals, scope and permissions.
+
 - **New film.** Identify who is watching, where, what they already know and what should change for them by the end. Before choosing a starter, match the request to the first table in the [navigator](../../docs/knowledge.md). For an analysis, account for the owner's ideas alongside other options. A sample can deserve analysis without becoming the selected answer. If a requested survey has support for only one case, report the gap to the lead agent, who owns research and concept development. Follow [standalone production](../../docs/workflows.md#standalone-production). Ask only about consequential gaps or missing permission.
 - **Revision.** [Edit the affected passage](../../docs/workflows.md#existing-material-and-revisions) and its joins. Preserve approved speech, assets and series style. In delegated work [inherit the caller's decisions](../../docs/workflows.md#delegated-production).
 - **Page film.** Take its purpose and available material from the brief or [Agentic Report](https://github.com/witqq/agentic-report/blob/main/skills/agentic-report/SKILL.md). A story, atmosphere, evidence or demonstration can fit. Return the MP4 and [web bundle](../../docs/workflows.md#video-for-a-page) with poster and appropriate captions. Report owns the page.
@@ -24,11 +26,17 @@ For a longer piece, [shape the whole film](../../docs/scenario-playbook.md#shape
 
 ## While directing
 
-Before synthesis, read `agentic-screencast script --source story.md --speech --audience` from start to finish without relying on the brief. Check where a new listener can first follow the story and whether the ending delivers what the opening led them to expect. Add `--around id` to read a revision with both joins. [Repair a leap](../../docs/scenario-playbook.md#repair-the-thought) wherever the listener has to invent a premise. If an action supplies that premise, check the action in the frame. Silent and dramatic work can rely on image, sound or a deliberate pause.
+Choose what should stay visible first. Use `craft page` for custom graphics, `craft product-demo` for observed action or `craft story` for a silent image. Keep the same subject recognisable when switching between them.
+
+Before synthesis, read `agentic-screencast script --source story.md --speech --audience` from start to finish without relying on the brief. Check where a new listener can first follow the story and whether the ending delivers what the opening led them to expect. Add `--around id` to read a revision with both joins. [Repair a leap](../../docs/scenario-playbook.md#repair-the-thought) wherever the listener has to invent a premise. If an action supplies that premise, check the action against the source and build observations. Silent and dramatic work can rely on image, sound or a deliberate pause.
 
 At a change of direction, [edit the join](../../docs/directing.md#edit-across-a-change). Carry the action forward or give the new situation room to register. Use `script --visual --around id` for the adjacent shots, including silent ones. Add `--timing-from film.mp4` for playback ranges. For [voice and pauses](../../docs/sound.md#shape-a-spoken-passage) try `craft phrasing` or `craft rhythm`.
 
 Use `agentic-screencast craft <topic>` for a decision, `craft --find "phrase"` to locate a passage or `atlas --find <name>` to find a technique. Check fields with `schema <kind>` and options with `help <topic>`. For code follow an actual input through [architecture](../../docs/architecture-films.md) and [directed scenes](../../docs/directed-scenes.md).
+
+For a custom drawing, [seek its state and frame related objects](../../docs/directed-scenes.md#javascript-on-the-scene-clock) with the optional page helpers.
+
+To integrate a workflow, use `agentic-screencast slides --source story.md --json` for [prepared scene files](../../docs/reference.md#prepared-scenes). It prepares the material without synthesizing narration. Use `plan` for a settings check that writes nothing.
 
 Write the source directly or use `new <genre> --title "Your title"` for one editable shot. Add `--cinematic` for JSON. Omit `--title` for a worked example. Borrow its structure only when it fits. Replace sample material and claims.
 
@@ -36,6 +44,6 @@ Write the source directly or use `new <genre> --title "Your title"` for one edit
 
 For a new build, use `agentic-screencast plan --source <file>` to see effective settings. For cinematic scenes check where the direction came from. Override only what the material requires. For a local edit, inspect the affected scene and its joins. Use `script --visual --scene <id>` for framing, `--audience` for what the viewer receives or `script --speech` for pronunciation. Check the [voice and cost](../../docs/workflows.md#voice-and-permissions) before synthesis. A local stub provides timing without narration.
 
-Use `frames` for composition or `animatic` for cinematic motion. Build the requested file, inspect representative moments and listen across significant joins when the task and environment allow it. Use `handover` for technical findings. A passing measurement cannot tell whether a viewer understood the argument. Repair the responsible passage, source, framing or mix and check the affected result.
+Use `frames` for composition or `animatic` for cinematic motion. Build the requested file. [Review the local result](../../docs/workflows.md#technical-verification-and-handoff) at viewing size. Check the opening, decisive actions and joins, including the sound where present. Respect explicit limits and say what you could not assess. Use `handover` for technical findings. A passing measurement cannot tell whether a viewer understood the argument. Repair the responsible passage, source, framing or mix and check the affected result.
 
 Use `agentic-screencast build --source <file> --out film.mp4` to export. In a built checkout the CLI is `node <checkout>/dist/agentic-screencast.js`.

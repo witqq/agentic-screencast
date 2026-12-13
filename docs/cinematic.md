@@ -84,7 +84,7 @@ Suppose `booking.webm.marks.json` names the moments `opened` and `saved` and con
 
 `mark` selects **when** in the take. `target` selects **where** to look. A beat can use either independently. A capture rectangle is mapped into the centred cover crop. Inline `material.marks` such as `{"opened":0.5,"saved":3.2}` and `material.targets` such as `{"receipt":{"area":[0.2,0.3,0.4,0.15]}}` override matching sidecar entries. An area is left, top, width and height in fractions of the fitted frame. Keep the whole rectangle inside the frame.
 
-Use WebM, MP4, MOV or MKV. List marks in recording order. The builder aligns the intervening footage to measured beat starts and holds the last marked frame through the rest of the scene. Repeating a mark creates a hold. Without any explicit beat marks the builder can still use a mark named after the current target. Once one beat uses `mark`, only explicit marks set recording time in that scene.
+Use WebM, MP4, MOV or MKV. List marks in recording order. The builder aligns the intervening footage to measured beat starts and holds the last marked frame through the rest of the scene. Repeating a mark creates a hold. Use `mark` for every required time anchor, even when the target has the same name.
 
 ## Shape the cut and sound
 
