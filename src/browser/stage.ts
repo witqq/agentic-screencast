@@ -3435,8 +3435,7 @@ window.__stage = (() => {
    * Элемент прозрачный, скрытый или за краем кадра не в счёт. Сборка сверяет с ним цитаты из
    * заметок контрольных кадров.
    */
-  function visibleText(): string {
-    const lz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  function visibleText(clip?: StageClip): string {
     const shown = (e: Element | null): boolean => {
       for (let x = e; x && x !== document.documentElement; x = x.parentElement) {
         const cs = getComputedStyle(x);
@@ -3444,16 +3443,41 @@ window.__stage = (() => {
       }
       return true;
     };
+    const paintedText = (host: Element) => {
+      const style = getComputedStyle(host);
+      const transparent = (paint: string) => paint === "none" || /(?:,\s*|\/\s*)0%?\)$/.test(paint) && !paint.startsWith("rgb(");
+      if (host instanceof SVGElement) {
+        return (!transparent(style.fill) && Number(style.fillOpacity) > 0) ||
+          (!transparent(style.stroke) && Number(style.strokeOpacity) > 0 && parseFloat(style.strokeWidth) > 0);
+      }
+      if (!transparent(style.webkitTextFillColor) || style.textShadow !== "none" ||
+        (parseFloat(style.webkitTextStrokeWidth) > 0 && !transparent(style.webkitTextStrokeColor))) return true;
+      // A gradient clipped to the glyphs paints even when the foreground is transparent.
+      for (let el: Element | null = host; el; el = el.parentElement) {
+        const layer = getComputedStyle(el);
+        if (layer.backgroundClip.includes("text") &&
+          (layer.backgroundImage !== "none" || !transparent(layer.backgroundColor))) return true;
+      }
+      return false;
+    };
     const parts: string[] = [];
     const walk = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      const text = n.textContent?.trim();
+      // Rich titles can use one adjacent text node per grapheme. Sample the whole run.
+      if (n.previousSibling?.nodeType === Node.TEXT_NODE) continue;
+      const text = (n as Text).wholeText.trim();
       const host = n.parentElement;
       if (!text || !host || host.closest("script,style,head") || !shown(host)) continue;
+      // The sampled subtitle has a separate channel, including inline image glyphs.
+      if (clip && (host.closest("#__st #__cap, #__st #__sub") || !paintedText(host))) continue;
       const range = document.createRange();
-      range.selectNodeContents(n);
-      if ([...range.getClientRects()].some((r) => r.width > 0 && r.right * lz > 0 && r.left * lz < innerWidth * lz
-        && r.bottom * lz > 0 && r.top * lz < innerHeight * lz)) parts.push(text);
+      let last = n;
+      while (last.nextSibling?.nodeType === Node.TEXT_NODE) last = last.nextSibling;
+      range.setStartBefore(n);
+      range.setEndAfter(last);
+      const boxes = [...range.getClientRects()].filter(r => r.width > 0 && r.height > 0);
+      if (clip ? boxes.length && boxes.every(r => intersectsVisibleRect(r, host, clip, true, true))
+        : boxes.some(r => r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight)) parts.push(text);
     }
     return parts.join(" ");
   }

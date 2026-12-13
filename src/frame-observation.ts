@@ -155,7 +155,10 @@ async function readPageObservation(intersects: typeof intersectsVisibleRect, cli
     .filter(node => seen(node) && intersects(node.getBoundingClientRect(), node, clip, true, true))
     .map(node => Array.from(node.childNodes, part => part instanceof HTMLImageElement ? part.alt : part.textContent).join(""))
     .join("").trim();
+  // This is a layout sample. The final mix can still obscure the browser layer.
+  const layout = !obscured && window.__stage?.visibleText(clip ?? { x: 0, y: 0, width: innerWidth, height: innerHeight });
   return { moment: document.documentElement.dataset.scMoment, codeStyles, ...focus,
+    ...(layout ? { layoutText: layout.replace(/\s+/gu, " ").trim().slice(0, 600) } : {}),
     ...(captionText ? { captionText } : {}),
     viewport: { width: innerWidth, height: innerHeight }, dpr: devicePixelRatio, images: images.filter(image => image !== null), traces, focusedObjects };
 }

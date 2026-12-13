@@ -232,9 +232,10 @@ agentic-screencast provider-check 'python3 /path/provider.py'
 
 Use `check` for layout, readability and focus bindings on drawn pages. It reports supplied video separately. `order` checks reveal timing, skips MHTML and video and exits with code 2 when nothing applies. `verify` checks deterministic rendering, animation, frozen time and seeking in Chromium.
 
-Source checks use estimated beat times. To inspect the final cut, keep the full build report beside the MP4 and use the same source. The commands below verify the inputs and export before using measured times. Review the local picture, sound and pacing within any explicit limits set by the user or commissioning workflow.
+Source checks use estimated beat times. To inspect the final cut, keep the full build report beside the MP4 and use the same source. The commands below verify the inputs and export before using measured times. Start with the [local timeline](docs/workflows.md#read-the-cut-as-text). Use `review --audience` with the same files to prepare a first retelling without production hints.
 
 ```sh
+agentic-screencast review --source story.md --film video.mp4
 agentic-screencast delivery --source story.md --out video.mp4
 agentic-screencast script --source story.md --visual --audience --timing-from video.mp4
 agentic-screencast frames --source story.md --scene e1 --at @break-even --timing-from video.mp4 --out price.png
@@ -245,7 +246,7 @@ The build report beside the MP4 includes `audit.expected` and `audit.measured` f
 
 Run `agentic-screencast handover story.md --film video.mp4` for the full technical checks, lint and `checklist.md` headed `# Film checklist`. Other lists are advisory. Add `--checklist` to require the file or use `--technical` to skip standalone lint and the optional checklist. See [production routes](docs/workflows.md).
 
-Pass the requested `--narration spoken|silent` to both build and handover. Spoken mode checks samples of each beat against the encoded mix. Listen for pronunciation. Silent mode requires the stub and omits the audio stream. Setting `audio: false` on its own can still invoke a paid voice for timing. For a filmed code walkthrough, add `--code-style` to both commands to measure syntax colours and contrast. Use `code-fragment --file source.ts --lines 3-10` in custom HTML.
+Pass the requested `--narration spoken|silent` to both build and handover. Spoken mode checks samples of each beat against the encoded mix. Pronunciation remains unverified. Silent mode requires the stub and omits the audio stream. Setting `audio: false` on its own can still invoke a paid voice for timing. For a filmed code walkthrough, add `--code-style` to both commands to measure syntax colours and contrast. Use `code-fragment --file source.ts --lines 3-10` in custom HTML.
 
 For a website, `agentic-screencast web video.mp4 --out web` carries a verified build SRT into a WebVTT captions track separate from chapters. Supply `--captions edited.vtt` or `--captions edited.srt` for your own text. `--mute` drops audio.
 

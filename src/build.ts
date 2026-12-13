@@ -891,7 +891,6 @@ async function main() {
     // снимается окном у цели; экранная половина — в новом кадре; сборка кладёт вторую
     // на первую и затемняет входы, как затемнил бы слой.
     const observe = s.beats.flatMap((b, beat) => {
-      if (!b.focus && !b.moment && !codeStyle && captions?.style === "none") return [];
       const start = starts[beat]!, end = timeline.ends[beat]!;
       const samples = beatSampleFrames(start, end, frames, opts.fps);
       if (b.focus?.hold && (samples.length === 1 || b.focus.alsoVisible?.length)) {
@@ -900,8 +899,8 @@ async function main() {
       }
       return samples.map(frame => ({ beat, frame }));
     });
-    if (!s.beats.length && process.argv.includes("--code-style")) {
-      for (const fraction of [0.15,0.5,0.85]) observe.push({beat:-1, frame:Math.min(frames-1,Math.floor(frames*fraction))});
+    if (!s.beats.length) {
+      for (const frame of beatSampleFrames(0, frames / opts.fps, frames, opts.fps)) observe.push({ beat: -1, frame });
     }
     const reframePage = async (material: RenderScene): Promise<Record<string, unknown>> => {
       const src = reframe!;
@@ -920,10 +919,11 @@ async function main() {
         const b = await draw({ ...s, ...stage, overlay: screenOverlay(s.overlay), __overlayOnly: true, __layerPart: "screen",
           __materialFrames: projectedMaterial(a, opts), beats: s.beats.length, starts, theme: s.theme ?? pitch.theme },
           { ...opts, observe });
-        const captionsByFrame = new Map(b.observations.map(sample => [sample.frame, sample.captionText]));
+        const screenByFrame = new Map(b.observations.map(sample => [sample.frame, sample]));
         for (const sample of a.observations) {
-          const caption = captionsByFrame.get(sample.frame);
-          if (caption) sample.captionText = caption;
+          const screen = screenByFrame.get(sample.frame);
+          if (screen?.captionText) sample.captionText = screen.captionText;
+          if (screen?.layoutText) sample.layoutText = [sample.layoutText, screen.layoutText].filter(Boolean).join(" / ");
         }
         const k = opts.height / src.height;
         const items: LoupeAt[] = loupes.map((loupe, li) => {

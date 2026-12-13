@@ -234,9 +234,9 @@ These are buildable sources, not prescribed stories. The atlas previews use illu
 
 ## Operation and capture routes
 
-CLI commands from the actual dispatcher: `help`, `check-code-page`, `code-fragment`, `handover`, `atlas`, `craft`, `version`, `script`, `scenes`, `delivery`, `plan`, `build`, `slides`, `order`, `check`, `verify`, `paths`, `voice-check`, `provider-check`, `record`, `snapshot`, `animatic`, `schema`, `new`, `web`, `lint`, `frames`, `sheet`, `theme`, `voices`.
+CLI commands from the actual dispatcher: `help`, `check-code-page`, `code-fragment`, `review`, `handover`, `atlas`, `craft`, `version`, `script`, `scenes`, `delivery`, `plan`, `build`, `slides`, `order`, `check`, `verify`, `paths`, `voice-check`, `provider-check`, `record`, `snapshot`, `animatic`, `schema`, `new`, `web`, `lint`, `frames`, `sheet`, `theme`, `voices`.
 
-Help topics: `help video`, `help capture`, `help overlay`, `help themes`, `help slides`, `help vertical`, `help text`, `help transitions`, `help sound`, `help voice`, `help cinematic`, `help web`, `help knowledge`, `help workflows`, `help directing`, `help combinations`, `help atlas`, `help composition`.
+Help topics: `help review`, `help video`, `help capture`, `help overlay`, `help themes`, `help slides`, `help vertical`, `help text`, `help transitions`, `help sound`, `help voice`, `help cinematic`, `help web`, `help knowledge`, `help workflows`, `help directing`, `help combinations`, `help atlas`, `help composition`.
 
 Public functions from `agentic-screencast/capture`: `capturePage`, `recordTake`, `trimBlankStart`. Read `help capture` and the [recording contract](reference.md#recording-real-actions); [live-capture.mjs](../example/live-capture.mjs) is the executable capture example. A narrative voice recording and a product screen capture are different inputs.
 

@@ -257,13 +257,23 @@ agentic-screencast web pitch.mp4 --out web
 
 `script --visual` gives scene-local seconds, text, prepared speech, targets and actions. Add `--scene` to isolate a scene. `--audience` separates speech, caption samples, external subtitles and authored text. Without a film, times and channels are estimates. Use `--voice-json` for an estimate with another voice. For measured timing use `--timing-from` instead. Both `script --visual` and `frames` verify the full report beside the MP4, its inputs and the export. Measured spans include film start times. Text samples cannot establish the readability of an entire shot.
 
+### Read an export
+
+`agentic-screencast review --source story.md --film film.mp4` reads a full build locally. Keep the matching source, assets, report and any exported SRT. The command rejects changed inputs and partial builds. It never synthesizes speech. Use `--scene id` for one shot or `--around id` to include its immediate neighbours. The filter narrows the output. Decoding still covers the whole export. `--json` returns the same timeline as entries with `at`, optional `until`, `channel` and `text`. Times are absolute film seconds.
+
+- **Source and build.** Scene names, transitions, focus cues, music and sound effects place the intended action on the verified timeline. `planned` and `planned moment` locate directed targets, camera cues and named beats using the measured timing. The timeline separates spotlight timing from moving focus. It also includes flash, shake, RGB effects and actions bound to the selected Report composition. For slides and pages marked `data-sc-page`, the build records the resolved `data-at` schedule at the first sample. A scheduled cue does not confirm visibility in the export. Older reports can lack those bindings. `take mark` uses film time after trimming and retiming, including a closing mark. These labels describe intent and stay out of the blind reading. `script only` has no confirmed recording. With `--narration spoken`, `voice script` is the prepared line for a recording with a matching signal sample. `voice match` marks the tested fragment. Neither identifies the words in the finished mix.
+- **Browser samples.** Layout text, captions and overlay text are sampled before encoding. A sample can miss a short event, a cropped callout or an obstruction. There is no OCR of footage. Missing observations leave the picture unknown. Long text samples are shortened.
+- **Decoded MP4.** Picture events show near-still intervals, dark frames, abrupt changes and the centre of changed pixels in the largest sampled change of a shot. The origin is top left. A sampled pair within two overlapping shots contributes to both. The mix shows quiet intervals below −45 dB for at least 250 ms and the loudest measured 400 ms window inside each eligible shot. Silence inside music and pauses in speech are different observations.
+
+Add `--audience` for [a blind retelling](workflows.md#read-the-cut-as-text). It keeps sampled screen words, matching recording scripts, quiet intervals and gaps. It omits production names, filenames and technical diagnostics. The material itself can still be private. Use `handover` for technical acceptance.
+
 ### Review a join
 
 Use `script --visual --around id` instead of `--scene id` to see the immediate shots on either side, including silent ones. Add `--audience` to keep the audience channels. The speech-only form `script --speech --audience --around id` follows the nearest spoken passages instead.
 
 Each entry in `joins` names the departing and incoming scenes, the incoming chapter when present and the transition. A transition kind of `none` leaves scene fades in effect. `afterLastBeat` and `beforeFirstBeat` are seconds between the beat boundaries and the respective scene edges, omitted on sides without beats. Transition time can occupy these margins. They do not measure silence inside the recordings.
 
-With `--timing-from film.mp4`, play from `review.start` to `review.end` in film seconds to cover the last outgoing beat and the first incoming beat. A side without beats contributes its entire shot. The window includes the full transition even if the arriving line finishes earlier. `review.nextSceneStart` marks the incoming scene start, which can overlap the previous scene. A rendered transition can have its own `filmStart`. Estimates omit playback windows. This command never synthesises speech.
+With `--timing-from film.mp4`, the interval from `review.start` to `review.end` in film seconds covers the last outgoing beat and the first incoming beat. A side without beats contributes its entire shot. The window includes the full transition even if the arriving line finishes earlier. `review.nextSceneStart` marks the incoming scene start, which can overlap the previous scene. A rendered transition can have its own `filmStart`. Estimates omit playback windows. This command never synthesises speech.
 
 ### Check a frame
 
@@ -318,7 +328,7 @@ Save this example as `price.cinematic.json` beside the generated film. It uses t
 - Omit `voice` for the local stub or select an authorized engine. Set `lang` and optional `pronounce`. Film or scene `sound: false` turns off generated music and accents. Set `sound.music` to `pulse`, `drive`, `groove`, `room` or `false`, `sound.accent` to `impact`, `hit`, `key`, `page` or `false`. `level` is −50 to −6 dB, `duck` is 6 to 40 dB under speech.
 - `animatic` previews about six seconds around the action and joins, using the adjacent scenes and existing takes. Default selection is the first `climax: true` scene or the one with most beats. It uses a local stub even for a voiced film, retaining enabled music and accents. Add `--narration silent` for zero audio streams. Only `animatic --narration spoken` uses the selected real voice and may incur charges.
 
-Check the full film and its joins at viewing size. `build --only value` keeps the timing allowance for adjacent transitions but only renders one scene. Verification requires a complete export.
+Check the full timeline and its joins with `review`. `build --only value` keeps the timing allowance for adjacent transitions but only renders one scene. Verification requires a complete export.
 
 ```sh
 agentic-screencast build --source film.cinematic.json --narration silent --out bakery.mp4
@@ -435,7 +445,7 @@ so replacing a file under the same name rebuilds the scene.
 For a dense `slides.steps`, six to eight items use two columns in landscape and
 a vertical sequence in portrait. Four short `slides.chain` nodes share one
 landscape row and stack in portrait. For longer copy, check authored bounds and
-legibility observations. Inspect the exported frame at viewing size.
+legibility observations. Record any unresolved legibility limits.
 
 A video insert is fitted to the film's frame: it is scaled preserving
 proportions, padded to the required size and converted to the film's
@@ -721,7 +731,7 @@ Four loaves at half price bring in the same eight coins.
 
 `check` reports bindings in `focus`. A `resolved` binding matched the inspected state. A `failed` binding names the scope, target or expression to fix. A `deferred` one depends on runtime state. Read `sceneIssues` for camera or composition errors. Definitive errors stop a normal `build --summary` before speech with `phase: "preflight"`. The build compares focus samples against the decoded export and tracks hold geometry. `delivery --source story.md --out pitch.mp4` verifies the report, inputs and exported bytes. Inspect the result with `frames --timing-from pitch.mp4`.
 
-For a voice-over, pass `--narration spoken` to build and handover. The report compares samples from each beat with the encoded mix by time, level and correlation. A stub, inaudible sample or unrelated soundtrack fails the check. Listen for pronunciation and natural pauses. Use `--narration silent` for an export without audio.
+For a voice-over, pass `--narration spoken` to build and handover. The report compares samples from each beat with the encoded mix by time, level and correlation. A stub, inaudible sample or unrelated soundtrack fails the check. Use the timeline for quiet intervals. Pronunciation remains unknown. Use `--narration silent` for an export without audio.
 
 Use `slides.code` with `file` and `lines`, or embed the HTML from `agentic-screencast code-fragment --file source.ts --lines 3-10` in a named target. Add `--code-style` to build and handover for measured syntax colouring. Browser observations check visible token colours and contrast at sampled beats independently of focus. Monochrome code, contrast below 4.5:1 or an unmeasurable backing fails. Use an opaque solid backing over gradients or images. Keep the listing and its ancestors free of CSS filters and keep the root and body fully opaque. Run `agentic-screencast check-code-page --file page.html` to scroll standalone code blocks into view and inspect each measurement.
 
@@ -896,8 +906,7 @@ The engine sends each uncached beat separately. Spell out numbers in the spoken 
 with the prepared words, ignoring case, spacing, punctuation and Russian ё/е differences.
 Missing or changed words, a missing transcript or an incomplete stream stop the build
 without caching that take or retrying automatically. A rejected take may still cost money.
-Check the wording, access and quota before retrying. Listen for pronunciation and pauses
-even when the transcript matches. [Tell listeners clearly that the voice is AI-generated](https://developers.openai.com/api/docs/guides/text-to-speech).
+Check the wording, access and quota before retrying. Matching words cannot confirm pronunciation or pauses. [Tell listeners clearly that the voice is AI-generated](https://developers.openai.com/api/docs/guides/text-to-speech).
 
 When the provider supplies token counts, the cached take's `.wav.json` includes `usage`
 with `inputText`, `cachedText`, `outputText` and `outputAudio`. Count each original
@@ -1086,4 +1095,4 @@ For a specific target other than `body`, the unscaled area must reach 0.2% of th
 
 ## What the tool does not do
 
-The author chooses the story, verifies facts and decides what the viewer should understand. Watch the final cut and listen to the finished mix. A technical pass cannot establish whether the explanation works.
+The author chooses the story, verifies facts and decides what the viewer should understand. Use the local timeline to evaluate how the cut serves that goal. A technical pass cannot establish whether the explanation works.
