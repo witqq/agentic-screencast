@@ -55,7 +55,7 @@ import { frameOf, parseFormat } from "./format.js";
 import { THEME_GROUPS } from "./theme.js";
 import { craft, craftRoute, findCraft, TOPICS } from "./craft.js";
 import { handover } from "./handover.js";
-import { speechPlan } from "./speech-plan.js";
+import { audienceParagraphs, speechPlan } from "./speech-plan.js";
 import {
   buildAudioEnabled, buildLanguage, describeBuildFrame, describeBuildVoice, legacyVoice, readBuildFlag, readVoiceOverride,
   prepareBuildSpeech, resolveBuildVoice, selectBuildScenes,
@@ -108,7 +108,7 @@ Usage:
   agentic-screencast delivery --source story.md --out video.mp4
   agentic-screencast record [--source story.md]
   agentic-screencast check|order|script|scenes [--source story.md]
-  agentic-screencast script [--source story.md] --visual [--scene id] [--audience] [--timing-from film.mp4] | --speech [--audience] [--json] [--voice-json '{...}']
+  agentic-screencast script [--source story.md] --visual [--scene id] [--audience] [--timing-from film.mp4] | --speech [--audience [--around id]] [--json] [--voice-json '{...}']
   agentic-screencast schema [<kind> | film | pronounce] [--source story.md]
   agentic-screencast snapshot <config.json> [output-directory]
   agentic-screencast verify [--scene scene.json]
@@ -136,7 +136,9 @@ plan prints the effective voice, selected scenes and audio mode without renderin
 or calling a provider. Use script --visual for the scene-local timeline and
 --audience for speech and caption channels. --timing-from verifies an
 export first. Use script --speech --audience to read just the prepared
-narration across scenes before paying for voice.
+narration across scenes before paying for voice. Add --around id to read a
+passage with its nearest spoken neighbours. A source plan with narration
+includes a storyReview prompt, without copying the script.
 build without a voice uses a silent stub. An explicit spoken or silent
 contract is checked before generated files or speech are produced.
 
@@ -1638,11 +1640,13 @@ Or name a JSON file relative to the scenario: pronounce: pronunciation.json.
 A complete ~ variant overrides the dictionary for that beat. voice.rules
 replaces the film's pronounce rules; it does not merge with them.
   agentic-screencast script --source story.md --visual
-  agentic-screencast script --source story.md --speech [--audience] [--json] [--voice-json '{...}']
+  agentic-screencast script --source story.md --speech [--audience [--around id]] [--json] [--voice-json '{...}']
 prints original text, prepared speech, bN and preparation method without
 synthesis, engine probes, cache writes or payment. Use the same voice override
 as the build. Add --audience to read the prepared narration alone, one paragraph
-per voiced scene (--json returns an array of those paragraphs).
+per voiced scene (--json returns an array of those paragraphs). Add --around id
+to keep the named scene and the closest spoken scene on each side. Silent
+scenes contribute no paragraph. Review their action separately.
 schema pronounce describes all rule fields; docs/pronunciation.md
 explains term selection, exact captions, anchors and cache behavior.
 Measured anchors follow the prepared audio, not the original spelling.
@@ -1899,6 +1903,11 @@ switch (cmd) {
     break;
   }
   case "script": {
+    if (rest.includes("--around") && (!rest.includes("--speech") || !rest.includes("--audience") || rest.includes("--visual"))) {
+      console.error(msg("cli.aroundSpeech"));
+      process.exitCode = 2;
+      break;
+    }
     // Читаемый сценарий ПЕЧАТАЕТСЯ, а не хранится файлом: копия ушла бы
     // жить своей жизнью, ради устранения чего всё и делалось.
     if (rest.includes("--visual")) {
@@ -1920,8 +1929,13 @@ switch (cmd) {
       const voice = arg("voice-json");
       const plan = speechPlan(source, voice ? JSON.parse(voice) : undefined);
       if (rest.includes("--audience")) {
-        const paragraphs = plan.scenes.map(s => s.beats.map(b => b.speech).join(" ").trim()).filter(Boolean);
-        console.log(rest.includes("--json") ? JSON.stringify(paragraphs, null, 1) : paragraphs.join("\n\n"));
+        try {
+          const paragraphs = audienceParagraphs(plan, readBuildFlag(rest, "around"));
+          console.log(rest.includes("--json") ? JSON.stringify(paragraphs, null, 1) : paragraphs.join("\n\n"));
+        } catch (error) {
+          console.error((error as Error).message);
+          process.exitCode = 2;
+        }
         break;
       }
       console.log(rest.includes("--json") ? JSON.stringify(plan, null, 1)
@@ -1995,6 +2009,8 @@ switch (cmd) {
             ...operation, source: resolve(source), lang: prepared.lang ?? null, ...describeBuildFrame(prepared.frame),
             narration: narration ?? null, audio: buildAudioEnabled(narration, prepared.audio), voice: describeBuildVoice(voice),
             captions: plannedCaptions(prepared.captions, directed?.scenes),
+            ...(buildAudioEnabled(narration, prepared.audio) && scenes.some(s => s.beats.length)
+              ? { storyReview: msg("plan.storyReview") } : {}),
             scenes: scenes.map(({id, provider, kind, beats}, i) => ({id, provider,
               kind: directed?.cinematicFilm?.scenes[i]?.kind ?? kind, beats: beats.length,
               ...(directed ? { ...directions?.[i], captions: directed.scenes[i]!.captions } : {})})),

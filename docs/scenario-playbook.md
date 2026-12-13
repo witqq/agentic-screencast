@@ -15,6 +15,18 @@ The genre shapes below are researched alternatives, not a compulsory sequence. C
 
 For a worked example, use the relevant [template](../templates/) with the free `stub` voice. Borrow its structure if it serves this commission. Replace the sample's material and claims. When an existing recording already carries the story, start with that recording.
 
+## Build the argument before the shots
+
+For a narrated analysis, start with the actual decision, tension or observation in the material. The question that guides the author can remain implicit. Keep the owner's proposals in the comparison when they are part of the assignment. A reference can also illustrate tone or clarity. Distinguish those roles before choosing what gets screen time.
+
+Write one continuous explanation. At a conclusion, pause just before the claim and consider what the listener could reasonably infer so far. If another conclusion fits equally well, supply the missing condition, comparison or cost. If the evidence cannot distinguish them, say where the choice remains open. Replace a transition such as “another interesting opportunity” with the constraint that made the alternative relevant. Separate independent ideas by a clear shared criterion rather than inventing a causal chain.
+
+**Worked repair.** “The team repeats the work every Friday. Sell them software.” Frequency alone also supports a recurring service. The missing distinction is who can do the work at lower cost. “Each Friday the team orders a new edition. Most of the fee goes to adapting the figures to their layout. If an editor can do that faster with the tool, a licence may pay for itself. If the figures still need expert interpretation, the team may prefer to keep buying finished editions.” Borrow the reasoning only. Use facts from the actual brief.
+
+**Keep the voice appropriate.** In an analytical voice-over, put the subject first. Instead of «Давайте разберёмся, почему так произошло. Мы выяснили, что…», state the cause and how it was established. Replace an anonymous «считается» with the source or a clear qualification. Let a host speak in the first person when personal experience or accountability matters. Questions can carry real uncertainty, dialogue or participation. Do not apply a phrase blacklist.
+
+**Fit time to the point.** With no hard limit, let the explanation determine runtime. When space is tight, remove repeated setup, decorative detail and redundant examples first. Keep the necessary comparison, the mechanism and the limit of the evidence together. A longer spoken thought may continue over several shots. A screen change does not require a new topic. If a fixed limit conflicts with requested coverage, surface the trade-off before cutting it.
+
 ## Write for a listener
 
 Before drafting, pick the moment that makes this story worth hearing. What has changed for someone, what looks puzzling, or what choice is now possible? Recover the audience's starting knowledge from the request. Someone opening a clip from a message has no access to the prior conversation. Give them the missing context by the first moment they need it. An expert can start at the exception. A newcomer may need to see the ordinary case before the exception makes sense.
@@ -52,7 +64,7 @@ In Russian, look for a hidden action inside a chain of nouns. The [language guid
 
 ### Listen without the picture, then look without sound
 
-Read `script --speech --audience` once as continuous speech. This strips production notes, captions and headings. If only a title explains a change of topic, carry the missing link into the speech or let an unmistakable action establish it. For intentional silence, inspect the action. Use `script --speech` for what the engine will pronounce. Read difficult phrases aloud. Break a long qualification at a natural breath and keep it beside its claim. State a number with its unit and comparator. Give the listener a name when “it” could refer to two things. For example, on screen write `count >= 20`, in Russian speech say «тираж не меньше двадцати». [Broadcast writing guidance](https://ask.ifas.ufl.edu/publication/WC193) addresses listeners who cannot reread a sentence. [Mayer’s review](https://onlinelibrary.wiley.com/doi/full/10.1111/jcal.12197) concerns learning from words and images. Timing the relevant picture to the spoken idea is especially useful for explanations.
+Read `script --speech --audience` once as continuous speech. For a revision, `--around id` includes the closest spoken passage on each side so you can test both transitions. This strips production notes, captions and headings. If only a title explains a change of topic, carry the missing link into the speech or let an unmistakable action establish it. For intentional silence, inspect the action. Use `script --speech` for what the engine will pronounce. Read difficult phrases aloud. Break a long qualification at a natural breath and keep it beside its claim. State a number with its unit and comparator. Give the listener a name when “it” could refer to two things. For example, on screen write `count >= 20`, in Russian speech say «тираж не меньше двадцати». [Broadcast writing guidance](https://ask.ifas.ufl.edu/publication/WC193) addresses listeners who cannot reread a sentence. [Mayer’s review](https://onlinelibrary.wiley.com/doi/full/10.1111/jcal.12197) concerns learning from words and images. Timing the relevant picture to the spoken idea is especially useful for explanations.
 
 Use `script --visual --audience` to separate caption and speech channels from authoring notes. Confirm the result in the actual frame. A reader can open the water log on a page. A viewer who never sees it needs the inflow and withdrawal in a visible label, narration or subtitle. For a musical or wordless piece, inspect the progression of actions and sound instead. Keep purposeful pauses and ambiguity that belongs to the story.
 
@@ -93,12 +105,12 @@ When locating a part of an interface matters, establish its relevant whole or a 
   on what fills the window — a demo "sets the situation" in its first ten seconds [8][9], a vertical
   short shows the result in one to three [the vertical-video guide](vertical-video.md), a page puts
   the product on its first screen ([the visual-design guide](visual-design.md)). For a brief demo, put a recognizable result or problem early (film craft 64). A lesson or a story can first establish the context its payoff depends on.
-- **Shorter is finished more often.** 65% finish a business video under a minute, 20% one longer
+- **Completion data describes a particular audience.** Treat these figures as context when completion is the goal. Preserve the explanation needed by a viewer who has chosen to watch. 65% finish a business video under a minute, 20% one longer
   than 20 minutes [3]; most web video runs 1–2 minutes, because people browsing the web dislike
   watching passively for long [15]; learning video plateaus at about six
   minutes of watching whatever its length [43]. A longer film can still earn more total watch time
   from a more interested audience [2].
-- **One idea per unit.** One slide, one idea [17]; a slide is understood in about three seconds —
+- **One visual focus at a time.** One argument can span multiple shots. One slide, one idea [17]; a slide is understood in about three seconds —
   the glance test [21]; one demo, one scenario [8]; one release film, one launch [7]; a long
   process becomes a series [14][43].
 - **Problem → solution → action** is a common product and persuasion shape, with the viewer as the hero and the product as the guide [1][8][9][19][22][23]. Keep it as one option alongside the researched pitch order, trailer acts, investigation, result-to-cause and parallel comparison. A short vertical film may use hook, value, proof and call ([the vertical-video guide](vertical-video.md)). For an interface operation, orientation, action, evidence and interpretation keep the behavior understandable; they need not be separate scenes or the order of the whole film. Every UI action
