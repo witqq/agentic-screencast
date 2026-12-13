@@ -155,7 +155,8 @@ kind (slides, page, video, report, trailer), a technique (spotlight, speed,
 captions, transitions, sound, vertical, capture, stills, theme, numbers…), a
 genre (product-demo, explainer, pitch, reel, release) or a finding's id
 (still-scene): each with its FC number, title and statement from
-docs/film-craft.md. For writing, try craft opening, hook, coherence,
+docs/film-craft.md. Use craft overview for an open brief and craft pitch to choose the framing.
+For writing, try craft opening, hook, coherence,
 language or narration. Use capacity for load claims and coverage for a complete inventory.
 Russian topic phrases work too. Use --json to include optional example and syntax links. craft alone lists the topics. craft --find "known"
 locates passages in installed guides and research notes.

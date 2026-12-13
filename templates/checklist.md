@@ -12,7 +12,7 @@ This optional review aid is created by `new <genre> --checklist`. Keep the items
 
 ## 3. Story and content authority
 
-- [ ] The opening makes sense without prior chat. The next question follows from what the viewer just learned. The ending delivers the promise. Spoken text sounds natural for the intended audience.
+- [ ] The opening makes sense without prior chat. Each turn follows from what the viewer just learned. The ending answers the original audience and scope, even when a sample addresses someone else. Spoken text sounds natural for the intended audience.
 - [ ] The outline is settled. Record the approved parent plan for delegated work or the applicable standalone agreement.
 
 ## 4. Material

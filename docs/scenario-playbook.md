@@ -56,6 +56,16 @@ Use `script --speech` for what the engine will pronounce. Read difficult phrases
 
 Use `script --visual --audience` to separate caption and speech channels from authoring notes. Confirm the result in the actual frame. A reader can open the water log on a page. A viewer who never sees it needs the inflow and withdrawal in a visible label, narration or subtitle. For a musical or wordless piece, inspect the progression of actions and sound instead. Keep purposeful pauses and ambiguity that belongs to the story.
 
+### Present an open question
+
+Read the commission before the genre label. A viewer exploring possibilities needs the landscape. Someone choosing between options needs comparable evidence. A sponsor considering a proposal needs the commitment and its risks. A user learning the product needs the action and result. The same source can serve each purpose with a different beginning and ending.
+
+Suppose a bakery has six loaves left. A demo can open on the price control and end on the new total. A briefing on waste could open with “Should we change how much we bake, or what we charge at closing?” Show the price control only to explain one path. Return to the difference between selling a surplus and preventing it. A correct discount calculation alone cannot settle demand. Include alternatives only when the material supports them.
+
+Let the first image or words give the viewer the missing context before they must interpret a sample. A short demonstration inside a briefing can address the customer. Frame it for the decision maker and say what the sample leaves unproven. When cutting for time, shorten the sample before dropping a direction, its evidence or its limitation. Use a supplied companion for detail when appropriate.
+
+Read the opening, each change of direction and the last line together. If the whole film could pass for an advert for one example, restore the original question where the focus shifted. A story may earn its context through action. An urgent instruction can start with the action itself.
+
 ### Pitch an experiment
 
 Separate the ask from a sales pitch for a finished product. For an investment decision, say what the commitment buys, which constraint it removes and what failure would cost. For an early idea, compare the feasible experiments on the same basis. Give the decision maker the audience, promise, cost or missing access, evidence and result that would change the choice. If costs are unknown, name the scarce resource. Label an illustrative calculation, forecast or proposed threshold before someone could mistake it for a result.
@@ -155,6 +165,8 @@ beat, a hard `cut` on the music.
 
 ## Business presentation and pitch
 
+For an exploratory pitch use [the open question](#present-an-open-question). For a specific trial use [the experiment](#pitch-an-experiment). The following advice concerns a persuasive company presentation.
+
 **Purpose.** Convince the person who decides and leave a few ideas in memory: YC picks 5–7 key
 ideas with each company because an audience keeps only a few [17]; Kawasaki limits a deck to ten
 slides because people take in about ten concepts at once [18].
@@ -188,8 +200,7 @@ Related advertising frames: AIDA — attention, interest, desire, action, in Lew
 "attract attention, maintain interest, arouse desire, get action" [23]; PAS — name the problem,
 agitate it by explaining why it hurts, offer the solution [10].
 
-**Hook.** The first sentence is the company's purpose [16]; the first act shows the audience's
-current reality and conflict [19].
+**Hook.** For a company introduction, state its purpose [16]. Another opening shows the audience’s current situation and conflict [19].
 
 **Text.** Large, bold, simple type with high contrast, text near the top [17]; make the meaning
 explicit — a label on the growth chart works as a crib right on the slide [17]; remove
@@ -205,7 +216,7 @@ without contrast [19][20]; the company as the hero [22]; several ideas on one sl
 **In the tool.** A Sequoia section or a Duarte act is a chapter (`slides.chapter`); the glance
 test sets the minimum time a card or silent slide stays up — about three seconds; the sparkline is
 a rhythm of `slides.compare` "is / could be" beats between live evidence.
-Skeleton: [`templates/pitch.md`](../templates/pitch.md).
+The [pitch starter](../templates/pitch.md) illustrates one proposal. For an open comparison start from the question and use the relevant scenes independently.
 
 **Motion.** Confident and calm: recipe 1 for the purpose (a `dolly` push-in, the key word marked),
 recipe 4 for traction (`spark:` under the counter, `pace: calm`), a `morph` where a number carries
@@ -573,7 +584,8 @@ Use these ranges as examples from specific publishing contexts. Let the audience
 
 | Genre | Length (range) | Hook window | Frame | Close |
 |---|---|---|---|---|
-| Pitch | live: 10 slides / ≤20 min [18]; 5–7 ideas [17]; video: nearest 30–60 s [3] | first sentence states the company [16] | Sequoia [16] + sparkline [20] + StoryBrand [22] | call to action [19][20] |
+| [Exploratory pitch](#present-an-open-question) | Enough time to compare the paths | Why this question matters | Options, evidence and limits | What would distinguish the options |
+| Company pitch | live: 10 slides / ≤20 min [18]; 5–7 ideas [17]; video: nearest 30–60 s [3] | first sentence states the company [16] | Sequoia [16] + sparkline [20] + StoryBrand [22] | call to action [19][20] |
 | Product demo | 60–90 s [5] … 2–5 min [3][4]; by placement [8] | 3–30 s [3][5][8] | problem → win → one scenario → benefit → CTA [5][8] | concrete next step [4][5] |
 | Trailer | ≤90 s [25]; teaser <1 min [2]; 6 s micro [29] | <10 s, muted [29]; 1–5 shots [27] | cold open → intro → escalation → climax → title → button [24][32]; Tell-Show-Repeat [26] | one CTA title [27] |
 | Explainer | <30 s overview [13] … 1–2 min, <250 words [1]; learning ≤6 min [43] | problem in ~20 s [1] | Wistia's four beats [1]; via misconception [41]; names first [40] | where to go next [1] |
