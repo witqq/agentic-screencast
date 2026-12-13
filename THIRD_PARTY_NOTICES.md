@@ -6,8 +6,9 @@ Agentic Screencast depends on the following runtime projects directly. Their own
 |---|---:|---|---|
 | ffmpeg-static | 5.3.0 | GPL-3.0-or-later | https://github.com/eugeneware/ffmpeg-static |
 | @ffprobe-installer/ffprobe | 2.1.2 | LGPL-2.1 | https://github.com/SavageCore/node-ffprobe-installer |
-| Playwright | 1.62.1 | Apache-2.0 | https://github.com/microsoft/playwright |
-| React / React DOM | 19.2.8 | MIT | https://github.com/facebook/react |
+| Playwright | 1.66.0 | Apache-2.0 | https://github.com/microsoft/playwright |
+| React / React DOM | 19.3.1 | MIT | https://github.com/react/react |
+| ws | 8.23.2 | MIT | https://github.com/websockets/ws |
 
 Bundled assets, shipped inside the package with their licence texts beside them:
 

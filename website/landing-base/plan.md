@@ -34,7 +34,7 @@ proof is text, source or a documented check. A section need not repeat an entire
 | 11 | The agent knows the craft | the brief, the skill's path, the knowledge base, the checklist | 13 and `knowledge.md` | Links to the four primary guides/checklist |
 | 12 | Ready to ship | web package, GIF, chapters, subtitles, languages | 12, 1 (translations) | Output contract in text |
 | 13 | Your agent's first film | the request, a skeleton, a free draft | 13 (skeletons) | Install and first-draft commands |
-| 14 | Boundaries | what the tool does not promise, where credentials belong | — | Two disclosures |
+| 14 | Boundaries | what the tool does not promise, local key setup and where credentials belong | 8 | Two disclosures |
 
 ## Copy source for the sections
 
@@ -85,12 +85,14 @@ ru: Караоке-субтитры читаются на любом кадре 
 **6. Cuts, sound and a voice.**
 en: 17 WebGL transitions and a morph that carries one element into the next scene. Music ducks
 under every beat of speech, changes by part and stops before a punchline; the mix targets
-−14 LUFS and the final AAC is checked against a −1 dBTP true-peak ceiling. Narration by SpeechKit,
-your own recorded voice, or a free silent draft.
+−14 LUFS and the final AAC is checked against a −1 dBTP true-peak ceiling.
+Browse voices offline with `voices --all`. Choose a recording, a local engine, OpenAI Realtime
+or Yandex SpeechKit. Use `stub` for a free silent draft.
 ru: 17 переходов WebGL и морф, переносящий элемент в следующую сцену. Музыка приседает под
 каждым тактом речи, меняется по частям и обрывается перед панчлайном; микс нацелен на −14 LUFS,
 а готовый AAC проверяется по потолку истинного пика −1 dBTP.
-Голос — SpeechKit, ваша собственная запись или бесплатный немой черновик.
+Команда `voices --all` покажет голоса без обращения к сети. Выберите свою запись, локальный
+движок, OpenAI Realtime или Yandex SpeechKit. Для бесплатного немого черновика используйте `stub`.
 
 **7. A trailer, too.**
 en: Words that slam in with a flash and a shake, hard cuts, a dip to black before the title, a
@@ -147,6 +149,18 @@ en: Ask your agent to install the skill from `skills/agentic-screencast` and mak
 product. It starts from a genre skeleton and a free silent draft.
 ru: Попросите агента поставить скилл из `skills/agentic-screencast` и снять ролик о вашем продукте.
 Он начнёт с жанровой заготовки и бесплатного немого черновика.
+
+**14. Boundaries.**
+en: On macOS and Linux, `voices --setup openai` or `voices --setup speechkit` gives you a local
+link to save a key in a private, unencrypted file. The server stops without testing API access.
+The environment and `.env` take priority. On Windows, use an environment variable.
+Keep secrets out of chat, command arguments and scenarios.
+Online synthesis sends text to the provider and may incur charges.
+ru: На macOS и Linux команда `voices --setup openai` или `voices --setup speechkit` выдаёт
+локальную ссылку для сохранения ключа в личном файле без шифрования. Сервер остановится без
+проверки доступа к API. Окружение и `.env` имеют приоритет. В Windows используйте переменную
+окружения. Не указывайте секреты в чате, аргументах команд или сценарии.
+При сетевом синтезе провайдер получает текст и может взимать плату.
 
 ## Media and page design boundary
 

@@ -1,7 +1,7 @@
 // Документация: переменные окружения, ссылки, команды README, агентские файлы, обязательные поля.
 // Проверки этого класса выполняются по порядку при импорте модуля; итог печатает suite.ts.
 import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { sourceFiles, SOURCE_ROOT } from "../../self-hash.js";
 import { allKinds } from "../../schema.js";
@@ -53,10 +53,8 @@ await check("нет ссылок наружу", () => {
   return outside.length === 0 ? true : `ведут наружу: ${outside.join(", ")}`;
 });
 
-// 7. При незаданных переменных ни одно умолчание не уводит за корень
-// продукта. Проверка симлинков этого не видит: привязка живёт
-// в вычислении пути, а не в ссылке.
-await check("умолчания не уводят наружу", () => {
+// 7. Личные ключи общие для проектов, остальные ресурсы остаются внутри.
+await check("только личные ключи находятся за пределами проекта", () => {
   const clean = { ...process.env };
   delete clean.AGENTIC_SCREENCAST_HOME;
   // Спрашиваются ОБЕ половины: сам инструмент и движок голоса. Прежде
@@ -73,7 +71,15 @@ await check("умолчания не уводят наружу", () => {
   // Подстрочный признак поймал бы только уже известную ошибку — и ничего,
   // кроме неё, у постороннего пользователя.
   const roots = [HERE, process.cwd()].map((p) => resolve(p) + "/");
-  const paths: Record<string, unknown> = { ...JSON.parse(engine.stdout), ...JSON.parse(node.stdout) };
+  const sources = [JSON.parse(engine.stdout), JSON.parse(node.stdout)];
+  if (process.platform !== "win32") for (const source of sources) {
+    for (const name of ["openai", "speechkit"]) {
+      const field = name + "KeyFile";
+      if (source[field] !== resolve(homedir(), ".config", "agentic-screencast", name + ".key")) return field;
+      delete source[field];
+    }
+  }
+  const paths: Record<string, unknown> = { ...sources[0], ...sources[1] };
   if (Object.keys(paths).length < 3) return `путей названо слишком мало: ${Object.keys(paths).length}`;
   const bad = Object.entries(paths)
     .filter(([, v]) => typeof v === "string")

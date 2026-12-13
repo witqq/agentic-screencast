@@ -73,7 +73,7 @@ For a filmed code walkthrough, the build report links spoken beats to sampled br
 
 Start with `agentic-screencast plan --source story.md` to see the selected scenes, frame, output, effective voice, narration and caption settings before build. Use `captions: {"style":"none","srt":true}` for a clean picture and a separate subtitle file. The plan reads built-in source metadata without generating files, calling the voice engine or executing external scene providers. A scenario that uses one of those providers needs the ordinary build path for provider validation.
 
-SpeechKit requires a voice name. Its plan includes the name, synthesis language and speed. For `say`, the plan shows the effective system voice. For `recorded`, planning and preparation check the recordings needed by the selected beats.
+Use `agentic-screencast voices --all` to compare built-in voices without calling a speech service. For OpenAI, the plan shows the voice and model. For SpeechKit, it shows the name, synthesis language and speed. For `say`, it shows the effective system voice. For `recorded`, planning and preparation check the recordings needed by the selected beats.
 
 The scenario is the assembly source. Generated slides and build data live beside it and are replaced on the next build; recorded clips are referenced from it.
 
@@ -252,7 +252,11 @@ Use `stills: @saved :: confirm the result` in a video scene to request a control
 
 ## Voice and secret boundary
 
-Voice engines read credentials from the environment. Never put a key in `voice` or `--voice-json`: voice data is included in cache identity and build reports. The built-in SpeechKit engine reads `CLOUD_KEY`; `stub`, `recorded`, and supported local engines need no network key.
+For OpenAI, try `agentic-screencast plan --source story.md --voice-json '{"engine":"openai","name":"marin"}'`. Planning is free. Building sends uncached narration to the selected service and can incur charges. Tell listeners when the voice is AI-generated.
+
+On macOS or Linux, run `agentic-screencast voices --setup openai` or `agentic-screencast voices --setup speechkit` on your own machine. Open the printed local link and enter your key there. The form saves a private plain-text file outside the project. Run `agentic-screencast paths` to locate it. The environment and local `.env` take priority. For Windows or automation set `OPENAI_API_KEY` or `CLOUD_KEY` in the environment. See `help voice` and [voice permissions](docs/workflows.md#voice-and-permissions).
+
+Keep secrets out of chat, scenarios and command arguments. Voice data contributes to cache identity and build reports. Local voices and the silent draft need no API key.
 
 Changing text, voice data, a recorded take, rendering settings, page bytes, Chromium, ffmpeg, or product source invalidates the affected cache entries by design.
 

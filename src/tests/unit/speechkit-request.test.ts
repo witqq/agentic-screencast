@@ -2,6 +2,29 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSpeechKitRequest, speechkitPolicy } from "../../voice/speechkit-request.js";
 import { voiceKey } from "../../voice/index.js";
+import { BUILTIN } from "../../voice/builtin.js";
+import { resolveBuildVoice } from "../../build-options.js";
+
+test("SpeechKit rejects another provider's reserved key before transport", async t => {
+  const transport = t.mock.method(globalThis, "fetch", async () => new Response("", {status: 401}));
+  const before = [process.env.CLOUD_KEY, process.env.OPENAI_API_KEY];
+  process.env.CLOUD_KEY = "test-cloud";
+  process.env.OPENAI_API_KEY = "test-openai";
+  try {
+    for (const key_env of ["OPENAI_API_KEY", "openai_api_key", "OPENAI_API_KEY\0extra", "", null, ["CLOUD_KEY"]]) {
+      const voice = { engine: "speechkit", name: "john", key_env };
+      assert.throws(() => resolveBuildVoice(voice), /key_env/);
+      await assert.rejects(async () => BUILTIN.speechkit.synth("Test", voice, "unused"), /key_env/);
+    }
+    assert.equal(transport.mock.callCount(), 0);
+    const custom = { engine: "speechkit", name: "john", key_env: "SC_TEST_KEY" };
+    assert.deepEqual(resolveBuildVoice(custom), custom);
+  } finally {
+    ["CLOUD_KEY", "OPENAI_API_KEY"].forEach((name, i) => {
+      if (before[i] === undefined) delete process.env[name]; else process.env[name] = before[i];
+    });
+  }
+});
 
 const policy = { intervalMs: 1500, maxAttempts: 3 };
 function harness(statuses: number[]) {
@@ -60,6 +83,17 @@ test('permanent auth and input failures are never retried', async () => {
     await assert.rejects(h.send(), new RegExp(String(status)));
     assert.equal(h.starts.length, 1);
   }
+});
+
+test('SpeechKit does not print a credential echoed in a rejection', async () => {
+  const send = createSpeechKitRequest({
+    request: async () => new Response("Invalid Api-Key example-secret", {
+      status: 401, headers: { "x-request-id": "example-secret" },
+    }),
+    now: () => 0, wait: async () => {},
+  });
+  await assert.rejects(send("https://example.test", { headers: { Authorization: "Api-Key example-secret" } }, policy),
+    (error: Error) => error.message.includes("401") && !error.message.includes("example-secret"));
 });
 
 test('Retry-After delays admission, capped at sixty seconds', async () => {
