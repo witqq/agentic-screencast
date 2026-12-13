@@ -24,6 +24,16 @@ With `audio: false`, the MP4 has no audio stream or encoded sound measurement. T
 below cover what the help does not: where the files come from, how to choose them and how to
 credit them.
 
+## Shape a spoken passage
+
+Decide which thought is still developing and which word changes the meaning. Speak connected words together. Put the key contrast where it can be heard clearly, then leave room for the listener to take it in. Write for the chosen voice. A short breath inside a thought, a wait for a visible result and the start of a new subject have different purposes. Vary their treatment with the material. [Research on reading aloud](https://doi.org/10.1016/j.lingua.2013.04.005) relates discourse structure to pause length, pitch, intensity and rate. It does not prescribe a duration or a voice setting.
+
+**Place the pause.** If the listener is still comparing the old picture, leave time at its end with `tail`. If the new image needs orientation, let it arrive before the first word with `speechAt` on the incoming Markdown scene. Redistribute time before lengthening the piece. An overlapping transition consumes some of the outgoing margin. A voice recording may already contain silence. Inspect [both sides](reference.md#review-a-join) and listen to the result where possible.
+
+**Let sound lead or follow.** A sound from the next place can arrive under the old view. A sentence can also finish over a new image. These are familiar [split edits](https://helpx.adobe.com/premiere/desktop/edit-projects/trim-clips/perform-j-cuts-and-l-cuts.html). Use `transition.sound` for an advance cue or a timed `sfx` for an accent. To carry a sentence across a picture change, keep the sentence together and change the picture inside its scene. Separate narration files stay within their scenes. For a quiet explanation a clean pause may do more than another sound.
+
+**Work with the voice.** Keep a natural phrase in one beat when splitting it would reset the intonation. Use timed subtitles for reading, `~` for an explicit spoken variant and `@moment` when an action needs its own beat. The built-in SpeechKit engine sends text. It does not infer a delivery style from the scene or interpret SSML as markup. A global speed or pitch adjustment cannot choose which word matters. For a specific performance, use an authorised recording or an engine that supports it. Reuse unchanged recordings when only picture timing needs work.
+
 ## Technical narration
 
 Keep exact names in the picture and captions while preparing readable speech with a domain dictionary or a complete spoken variant. [Pronunciation](pronunciation.md) explains the choice, free preview, beat identity and paid cache. `help voice` and `schema pronounce` give the callable fields.

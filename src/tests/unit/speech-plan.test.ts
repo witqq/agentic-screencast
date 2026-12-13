@@ -95,6 +95,63 @@ test("a local edit includes the nearest spoken neighbours and respects silent sc
   assert.equal(run().status, 2);
 });
 
+test("visual context keeps the immediate silent shot and the resolved joins without synthesis", t => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-visual-context-"));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  writeFileSync(join(dir,"story.md"), `# Edit
+lang: en
+voice: {"engine":"never-invoke-this-engine","cps":10}
+flow: auto
+
+## earlier · page
+page: earlier.html
+
+Earlier.
+
+## action · page
+page: state.html
+duration: 4
+
+Look.
+
+## hold · page
+page: state.html
+part: Next step
+duration: 2
+
+## next · page
+page: detail.html
+speechAt: 0.7
+transition: cut
+
+Read.
+
+## later · page
+page: later.html
+
+Later.`);
+  const run = (...args:string[]) => spawnSync(process.execPath, [join(PRODUCT_ROOT,"dist/agentic-screencast.js"),
+    "script", "--visual", "--around", ...args], {cwd:dir, encoding:"utf8"});
+  const result = run("hold","--audience");
+  assert.equal(result.status,0,result.stderr);
+  const {scenes,joins} = JSON.parse(result.stdout);
+  assert.deepEqual(scenes.map((s:{id:string}) => s.id), ["action","hold","next"]);
+  assert.deepEqual(scenes[1].spans, []);
+  assert.equal(joins[0].transition.kind, "whip");
+  assert.equal(joins[0].chapter, "Next step");
+  assert.equal(joins[0].afterLastBeat, 3.4);
+  assert.equal(joins[0].beforeFirstBeat, undefined);
+  assert.equal(joins[1].transition.kind, "cut");
+  assert.equal(joins[1].beforeFirstBeat, .7);
+  assert.equal(joins[1].afterLastBeat, undefined);
+  assert.equal(joins[1].review, undefined);
+  assert.equal(JSON.parse(run("later").stdout).joins.length,1);
+  assert.equal(run("unknown").status,2);
+  assert.equal(run("hold","--scene","action").status,2);
+  assert.equal(run().status,2);
+  assert.equal(existsSync(join(dir,".agentic-screencast")),false);
+});
+
 test("pronunciation schema accepts dictionaries and regex pairs with comment metadata", () => {
   const accepts = new Ajv2020({ strict: false }).compile(pronunciationSchema());
   assert.ok(accepts({ ...rules, _: "domain choices", cleanup: [[" +", " "]], order: ["say", "cleanup"] }));

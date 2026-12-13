@@ -17,8 +17,8 @@ export type Lang = "en" | "ru";
 type Dict = Record<string, string>;
 
 const en: Dict = {
-  "cli.aroundSpeech": "--around requires script --speech --audience",
-  "plan.storyReview": "Run script --speech --audience with the same source, language and voice settings as this plan. Read it without the brief. Restore what a listener needs to follow the opening, each turn and the conclusion. Check the whole story against the request. Use --around id for a local edit.",
+  "cli.aroundSpeech": "Use --around with script --visual or script --speech --audience, without --scene",
+  "plan.storyReview": "Run script --speech --audience with the same source, language and voice settings as this plan. Read it without the brief. Restore what a listener needs to follow the opening, each turn and the conclusion. Check the whole story against the request. Add --around id for nearby speech. Use script --visual --around id to see how the picture changes, including silent shots.",
   "device.form": "device: expected «browser [url]», «phone» or JSON",
   "device.kind": "device.kind: expected {kinds}",
   "device.url": "device.url: expected text",
@@ -559,8 +559,8 @@ const en: Dict = {
 };
 
 const ru: Dict = {
-  "cli.aroundSpeech": "Используйте --around вместе с script --speech --audience",
-  "plan.storyReview": "Выполните script --speech --audience с тем же исходником, языком и настройками голоса, что и в плане. Прочитайте текст без переписки. Восстановите то, без чего слушателю трудно понять начало, переходы и вывод. Сверьте весь рассказ с задачей. Для локальной правки добавьте --around id.",
+  "cli.aroundSpeech": "Используйте --around с script --visual или script --speech --audience, без --scene",
+  "plan.storyReview": "Выполните script --speech --audience с тем же исходником, языком и настройками голоса, что и в плане. Прочитайте текст без переписки. Восстановите то, без чего слушателю трудно понять начало, переходы и вывод. Сверьте весь рассказ с задачей. Для соседних реплик добавьте --around id. Стыки и немые планы видны в script --visual --around id.",
   "device.form": "device: ожидается «browser [url]», «phone» или JSON",
   "device.kind": "device.kind: выберите {kinds}",
   "device.url": "device.url: ожидается текст",

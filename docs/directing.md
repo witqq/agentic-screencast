@@ -69,6 +69,19 @@ Use perspective, layers and an orbit to reveal depth or introduce a screen, then
 
 For data, a common scale and visible units can carry the relation more clearly than a transfer metaphor. A chart, paired counters or a measured before/after can show a difference; use copy or transfer only when the source proves that operation. Keep source, date or missing-date qualification near the associated values, inside the filmed target, without making a long qualification the largest object. In Report before-after, the `source` role is the baseline value or originating object, not a bibliographic citation. A source line or short nearby note usually serves provenance better.
 
+## Edit across a change
+
+Take the last thing viewers noticed and the first thing they need next. A cut can feel smooth across a large change of view when the action continues. Two similar frames can feel disconnected when the purpose changes. In [a study of narrative film](https://pmc.ncbi.nlm.nih.gov/articles/PMC3208769/), a change in action was particularly important in how viewers perceived event boundaries. Use that distinction as a starting point for judgement in other genres.
+
+- **Continue the event.** Keep an action, object or direction recognisable. Cut from the action to its consequence. A wide shot can lead directly to its detail. A chapter card between them can delay the answer.
+- **Change the question.** Let the result settle, then establish why the next view is relevant. Carry a constraint, comparison or unanswered consequence across the join. Where the connection is missing in the argument, [repair it there](scenario-playbook.md#repair-the-thought). A dissolve cannot supply it.
+- **Begin a different event.** Reorient the viewer with an establishing shot, a sound from the new place or a brief title if the audience needs one. A deliberate shock can work when surprise is the point. Keep the new action understandable even if its cause is withheld.
+- **Give one change weight.** Decide whether the audience should hear a word, see a result or notice a reaction first. Coordinate supporting changes around it. Delay or remove competing text, movement or sound. A still frame after movement can be the strongest accent. [Research on signalling](https://doi.org/10.1016/j.edurev.2015.12.003) concerns learners relating words to pictures. Relevance and prior knowledge matter.
+
+For a concrete edit, suppose an arrival board predicts a late train. Cut to the platform clock as the announcement continues. That keeps the passenger’s problem alive. If the next passage concerns the whole network, establish how many lines share the delay before opening the map. One train alone cannot support a claim about the network. Borrow the reasoning only when it fits the material.
+
+Use `script --visual --around id` to see neighbouring shots and the timing available on either side. Read the [playback ranges](reference.md#review-a-join) against the exported film. The command cannot see where a person looks or judge whether the link works.
+
 ## Let time carry the explanation
 
 Leave enough time to recognize the baseline before a change, follow the action and read its result. Narration can anticipate an action, accompany it or interpret it afterwards; choose intentionally. A line about a copied value should coincide with the copy or its completed state, not an unrelated opening screen. Use measured `bN` anchors for final speech timing. Reserve enough arrival time before a dependent action; do not assume a paragraph lasts the standalone Report preview's three seconds.

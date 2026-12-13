@@ -108,7 +108,7 @@ Usage:
   agentic-screencast delivery --source story.md --out video.mp4
   agentic-screencast record [--source story.md]
   agentic-screencast check|order|script|scenes [--source story.md]
-  agentic-screencast script [--source story.md] --visual [--scene id] [--audience] [--timing-from film.mp4] | --speech [--audience [--around id]] [--json] [--voice-json '{...}']
+  agentic-screencast script [--source story.md] --visual [--scene id | --around id] [--audience] [--timing-from film.mp4] | --speech [--audience [--around id]] [--json] [--voice-json '{...}']
   agentic-screencast schema [<kind> | film | pronounce] [--source story.md]
   agentic-screencast snapshot <config.json> [output-directory]
   agentic-screencast verify [--scene scene.json]
@@ -134,8 +134,11 @@ atlas --find returns up to twelve names and entry points. Use --json for the ful
 For cinematic scenes plan shows direction, its source, theme and effects.
 plan prints the effective voice, selected scenes and audio mode without rendering
 or calling a provider. Use script --visual for the scene-local timeline and
---audience for speech and caption channels. --timing-from verifies an
-export first. Use script --speech --audience to read just the prepared
+--audience for speech and caption channels. Add --around id to inspect both
+joins with the adjacent shots, including silent ones. With --timing-from
+film.mp4 each join includes a review window in verified film seconds.
+Beat boundaries describe the recording intervals. Listen for pauses inside them.
+Use script --speech --audience to read just the prepared
 narration across scenes before paying for voice. Add --around id to read a
 passage with its nearest spoken neighbours. A source plan with narration
 includes a storyReview prompt, without copying the script.
@@ -160,7 +163,9 @@ genre (product-demo, explainer, pitch, reel, release) or a finding's id
 (still-scene): each with its FC number, title and statement from
 docs/film-craft.md. Use craft overview for an open brief and craft pitch to choose the framing.
 Use craft opening for the viewer's starting point, hook for attention and
-coherence for the thread from opening to close. For voice try language or narration. Use capacity for load claims and coverage for a complete inventory.
+coherence for the thread from opening to close. For a change of topic use craft
+chapter or editing. For pace and delivery use rhythm, emphasis or phrasing.
+For wording try language or narration. Use capacity for load claims and coverage for a complete inventory.
 Russian topic phrases work too. Use --json to include optional example and syntax links. craft alone lists the topics. craft --find "known"
 locates passages in installed guides and research notes.
 
@@ -1639,14 +1644,14 @@ Prepare Russian technical speech separately from exact screen identifiers:
 Or name a JSON file relative to the scenario: pronounce: pronunciation.json.
 A complete ~ variant overrides the dictionary for that beat. voice.rules
 replaces the film's pronounce rules; it does not merge with them.
-  agentic-screencast script --source story.md --visual
+  agentic-screencast script --source story.md --visual [--around id] [--timing-from film.mp4]
   agentic-screencast script --source story.md --speech [--audience [--around id]] [--json] [--voice-json '{...}']
 prints original text, prepared speech, bN and preparation method without
 synthesis, engine probes, cache writes or payment. Use the same voice override
 as the build. Add --audience to read the prepared narration alone, one paragraph
 per voiced scene (--json returns an array of those paragraphs). Add --around id
 to keep the named scene and the closest spoken scene on each side. Silent
-scenes contribute no paragraph. Review their action separately.
+scenes contribute no paragraph. For the actual neighbours use --visual --around id.
 schema pronounce describes all rule fields; docs/pronunciation.md
 explains term selection, exact captions, anchors and cache behavior.
 Measured anchors follow the prepared audio, not the original spelling.
@@ -1903,7 +1908,8 @@ switch (cmd) {
     break;
   }
   case "script": {
-    if (rest.includes("--around") && (!rest.includes("--speech") || !rest.includes("--audience") || rest.includes("--visual"))) {
+    if (rest.includes("--around") && (rest.includes("--scene") ||
+      (rest.includes("--visual") ? rest.includes("--speech") : !rest.includes("--speech") || !rest.includes("--audience")))) {
       console.error(msg("cli.aroundSpeech"));
       process.exitCode = 2;
       break;
@@ -1916,7 +1922,7 @@ switch (cmd) {
         const scene = readBuildFlag(rest, "scene");
         const film = readBuildFlag(rest, "timing-from");
         const source = readSource(path, { onlyScene: scene });
-        console.log(JSON.stringify(await visualScript(path, source, { scene, film,
+        console.log(JSON.stringify(await visualScript(path, source, { scene, film, around: readBuildFlag(rest, "around"),
           voice: readVoiceOverride(readBuildFlag(rest, "voice-json")), audience:rest.includes("--audience") }), null, 2));
       } catch (error) {
         console.error((error as Error).message);
