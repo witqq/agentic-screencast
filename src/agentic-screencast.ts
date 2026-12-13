@@ -108,7 +108,7 @@ Usage:
   agentic-screencast delivery --source story.md --out video.mp4
   agentic-screencast record [--source story.md]
   agentic-screencast check|order|script|scenes [--source story.md]
-  agentic-screencast script [--source story.md] --visual [--scene id] [--audience] [--timing-from film.mp4] | --speech [--json] [--voice-json '{...}']
+  agentic-screencast script [--source story.md] --visual [--scene id] [--audience] [--timing-from film.mp4] | --speech [--audience] [--json] [--voice-json '{...}']
   agentic-screencast schema [<kind> | film | pronounce] [--source story.md]
   agentic-screencast snapshot <config.json> [output-directory]
   agentic-screencast verify [--scene scene.json]
@@ -135,7 +135,8 @@ For cinematic scenes plan shows direction, its source, theme and effects.
 plan prints the effective voice, selected scenes and audio mode without rendering
 or calling a provider. Use script --visual for the scene-local timeline and
 --audience for speech and caption channels. --timing-from verifies an
-export first. Use --speech to check pronunciation before paying for voice.
+export first. Use script --speech --audience to read just the prepared
+narration across scenes before paying for voice.
 build without a voice uses a silent stub. An explicit spoken or silent
 contract is checked before generated files or speech are produced.
 
@@ -1518,8 +1519,8 @@ Helpers that save a full build:
       overflow a phone one). Director rules; each finding in the JSON
       it prints is {scene, index, rule, id, message, hint}, rule naming the
       film-craft rule (FC-N) behind it: a card
-      while the caption runs (two-text-layers), a beat longer than two
-      subtitle screens of two lines (overloaded-line), a word longer than
+      while the caption runs (two-text-layers), a crowded static caption
+      bar (overloaded-line), a word longer than
       one subtitle line — a path, a variable (long-word), narrated scenes
       showing no subtitles, drawn ones without captions.everywhere
       (no-subtitles), flash, shake or rgb in a scene with no sfx, transition
@@ -1637,10 +1638,12 @@ Or name a JSON file relative to the scenario: pronounce: pronunciation.json.
 A complete ~ variant overrides the dictionary for that beat. voice.rules
 replaces the film's pronounce rules; it does not merge with them.
   agentic-screencast script --source story.md --visual
-  agentic-screencast script --source story.md --speech [--json] [--voice-json '{...}']
+  agentic-screencast script --source story.md --speech [--audience] [--json] [--voice-json '{...}']
 prints original text, prepared speech, bN and preparation method without
 synthesis, engine probes, cache writes or payment. Use the same voice override
-as the build. schema pronounce describes all rule fields; docs/pronunciation.md
+as the build. Add --audience to read the prepared narration alone, one paragraph
+per voiced scene (--json returns an array of those paragraphs).
+schema pronounce describes all rule fields; docs/pronunciation.md
 explains term selection, exact captions, anchors and cache behavior.
 Measured anchors follow the prepared audio, not the original spelling.
 Karaoke word timing is approximate; subtitle is clearer when spoken terms and
@@ -1916,6 +1919,11 @@ switch (cmd) {
     if (rest.includes("--speech")) {
       const voice = arg("voice-json");
       const plan = speechPlan(source, voice ? JSON.parse(voice) : undefined);
+      if (rest.includes("--audience")) {
+        const paragraphs = plan.scenes.map(s => s.beats.map(b => b.speech).join(" ").trim()).filter(Boolean);
+        console.log(rest.includes("--json") ? JSON.stringify(paragraphs, null, 1) : paragraphs.join("\n\n"));
+        break;
+      }
       console.log(rest.includes("--json") ? JSON.stringify(plan, null, 1)
         : plan.scenes.map((scene) => [scene.id, ...scene.beats.map((beat) =>
           `  ${beat.anchor} [${beat.preparation}]\n    text: ${beat.text}\n    speech: ${beat.speech}`)].join("\n")).join("\n\n"));

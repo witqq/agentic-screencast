@@ -59,7 +59,7 @@ export const RULES: Record<string, `FC-${number}` | `VA-${number}`> = {
 };
 
 /** Timing/count observations need directing judgment, not decorative fixes. */
-const ADVISORY_IDS = new Set(["still-hold", "still-scene", "long-scene", "still-stretch", "motion-stack", "harsh-push", "loop-start", "empty-area"]);
+const ADVISORY_IDS = new Set(["overloaded-line", "still-hold", "still-scene", "long-scene", "still-stretch", "motion-stack", "harsh-push", "loop-start", "empty-area"]);
 export function isAdvisory(value: unknown): boolean {
   return typeof value === "object" && value !== null && "id" in value
     && typeof value.id === "string" && ADVISORY_IDS.has(value.id);

@@ -90,6 +90,7 @@ agentic-screencast build \
   --out draft.mp4
 ```
 
+Read `script --source story.md --speech --audience` as one continuous narration before synthesis. Timed subtitles can span several cues per recording.
 Preview prepared narration for free with `script --source story.md --speech --json`; [pronunciation](docs/pronunciation.md) keeps exact identifiers and captions separate from spoken variants. `schema pronounce` describes dictionary rules.
 
 Copy a scenario into your video workspace first; the command does not invent `story.md`. `--keys-only` returns keys instead of an MP4, but still synthesizes missing audio. Keep the explicit stub voice for a free check.

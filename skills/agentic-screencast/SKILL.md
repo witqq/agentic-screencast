@@ -16,7 +16,7 @@ Build a local MP4 from one scenario. Use Markdown for slides, recordings, pages,
 
 ## While directing
 
-For speech, [write a connected thought](../../docs/scenario-playbook.md#write-for-a-listener) before dividing it into beats. Before synthesis, follow the opening, turns and ending without the chat. Would a viewer know why the first example matters and what it establishes? Keep the ending addressed to that viewer. Separate evidence from forecasts. A gesture or silence can carry a turn.
+For speech, [write a connected thought](../../docs/scenario-playbook.md#write-for-a-listener) before dividing it into beats. Before synthesis, read `script --speech --audience` straight through. Can someone follow each turn without the chat or scene titles? [Repair a leap](../../docs/scenario-playbook.md#repair-the-thought) in the narration before adding pictures. Keep natural phrasing when timed captions span several screens. Keep the ending addressed to that viewer. Separate evidence from forecasts. A gesture or silence can carry a turn.
 
 Use `agentic-screencast craft <topic>` for a decision, `craft --find "phrase"` to locate a passage or `atlas --find <name>` to find a technique. Check fields with `schema <kind>` and options with `help <topic>`. For code follow an actual input through [architecture](../../docs/architecture-films.md) and [directed scenes](../../docs/directed-scenes.md).
 
