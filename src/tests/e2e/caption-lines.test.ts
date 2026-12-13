@@ -91,7 +91,7 @@ test("a word longer than the subtitle line wraps inside the frame, counts its li
     assert.ok(got.right <= 1080, `the long word stays inside the frame (${got.right})`);
     assert.ok(got.lines >= 2, `its lines are counted (${got.lines})`);
   } finally { await browser.close(); }
-  writeFileSync(join(dir, "story.md"), `# W\nlang: en\nformat: vertical\nvoice: {"engine":"stub","name":"silent","cps":13}\n\n## a · slides.hero\ntitle: T\nduration: 3\n\nSet ${text} first.\n`);
+  writeFileSync(join(dir, "story.md"), `# W\nlang: en\nformat: vertical\ncaptions: {"style":"subtitle","everywhere":true}\nvoice: {"engine":"stub","name":"silent","cps":13}\n\n## a · slides.hero\ntitle: T\nduration: 3\n\nSet ${text} first.\n`);
   const l = spawnSync("node", [ENTRY, "lint", "story.md"], { cwd: dir, encoding: "utf8" });
   assert.match(l.stdout + l.stderr, /"long-word"/u);
 });

@@ -67,6 +67,11 @@ test("CLI speech preview needs no engine and writes no paid cache", () => {
       "CanvasStage вызывает продвинуть.");
     assert.equal(existsSync(join(dir, ".agentic-screencast")), false);
     assert.equal(existsSync(join(dir, ".generated-pitch.json")), false);
+    writeFileSync(file, story(voice, JSON.stringify(rules)) + "\n## next · slides.chapter\ntitle: Hidden title\nbody: Hidden body\n\nТеперь ясно.\n");
+    const audience = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/agentic-screencast.js"),
+      "script", file, "--speech", "--audience"], { cwd: dir, encoding: "utf8" });
+    assert.equal(audience.status, 0, audience.stderr);
+    assert.equal(audience.stdout.trim(), "канвас стейдж вызывает эдванс. Метод возвращает идентификатор отрисовки.\n\nТеперь ясно.");
     const original = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/agentic-screencast.js"), "script", file], { cwd: dir, encoding: "utf8" });
     assert.match(original.stdout, /CanvasStage вызывает advance/);
   } finally { rmSync(dir, { recursive: true, force: true }); }

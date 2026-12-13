@@ -272,6 +272,8 @@ above it when it fits.
 
 ## 35. Two subtitle lines, measured in every language and format
 
+Keep one recording for a natural phrase. Timed subtitles, karaoke and SRT divide the text within the beat. A static bar holds the entire scene caption at once. For a crowded bar, switch to timed subtitles or shorten the displayed wording and keep the spoken variant. SRT follows the displayed wording, so keep it faithful when it serves as a transcript.
+
 Aim for two subtitle lines at the viewing size. A vertical line holds about a
 quarter of a landscape one, and Cyrillic is wider than Latin: a chunk sized for landscape English can occupy
 three or four lines in Russian portrait and overlap the slide. A `caption-lines`

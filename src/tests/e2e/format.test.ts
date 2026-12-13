@@ -78,7 +78,7 @@ test("a typo in a field or a header names the closest valid name", () => {
     (e: Error) => /not allowed/.test(e.message) && !/did you mean/.test(e.message));
 });
 
-test("the director lint names a card over the caption and an overloaded line, and passes a clean film", () => {
+test("the director lint names a card over timed captions without limiting recording length, and passes a clean film", () => {
   const long = "This beat runs on and on, far longer than two lines of subtitles can hold, so the viewer "
     + "would have to read a paragraph at the bottom of a moving frame while also watching the product.";
   const CAPS = `captions: {"style":"subtitle","everywhere":true}\n`;
@@ -93,7 +93,7 @@ ${long}
 `));
   const rules = found.map((f) => `${f.index}:${f.id}`);
   assert.ok(rules.includes("1:two-text-layers"), rules.join(", "));
-  assert.ok(rules.includes("1:overloaded-line"), rules.join(", "));
+  assert.ok(!rules.includes("1:overloaded-line"), rules.join(", "));
   // Та же карточка на удержании камеры законна: подпись в это время уходит.
   const held = lint(story(`${HEAD}${CAPS}
 ## p · page
@@ -157,18 +157,21 @@ test("a merged name is refused with the one to write wherever it is written", ()
   assert.match(String(found?.message), /«scramble» was merged into «flap»/u);
 });
 
-test("overloaded-line uses the effective portrait subtitle width, including --format", () => {
-  const beat = "A readable sentence with enough words to need several subtitle lines in a narrow portrait frame.";
-  const file = story(`${HEAD}\n## p · page\npage: p.html\n\n${beat}\n`);
-  assert.ok(!lint(file).some((f) => f.id === "overloaded-line"), "the same beat fits the landscape limit");
+test("only a visible static bar accumulates text across beats, timed captions and SRT can page", () => {
+  const part = "A readable sentence with enough words to fill a line.";
+  const file = (caps: string) => story(`${HEAD}captions: ${caps}\n\n## p · page\npage: p.html\n\n${part}\n\n${part}\n`);
+  const bar = file('{"style":"bar","everywhere":true}');
+  const crowded = (path: string) => lint(path).find(f => f.id === "overloaded-line");
+  assert.equal(crowded(bar), undefined);
   const previous = process.env.AGENTIC_SCREENCAST_FILM_FORMAT;
   process.env.AGENTIC_SCREENCAST_FILM_FORMAT = "vertical";
   try {
-    const finding = lint(file).find((f) => f.id === "overloaded-line");
-    assert.ok(finding, "the portrait cut uses its narrower subtitle band");
-    assert.match(finding.message, /more than two subtitle screens of two lines each/);
-    const russian = story(`# Ролик\nlang: ru\nformat: vertical\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n## p · page\npage: p.html\n\n${"Очень длинная реплика о том, как человек работает с интерфейсом и почему ему нужен читаемый вертикальный кадр."}\n`);
-    assert.match(lint(russian).find((f) => f.id === "overloaded-line")!.message, /такт 1 содержит .* знаков — больше двух экранов субтитров по две строки/);
+    assert.equal(crowded(bar)?.advisory, true);
+    for (const style of ["subtitle", "karaoke", "none"]) {
+      const storyFile = story(`${HEAD}captions: {"style":"${style}","everywhere":true,"srt":true}\n\n## p · page\npage: p.html\n\n${part.repeat(4)}\n`);
+      assert.equal(crowded(storyFile), undefined, style);
+    }
+    assert.equal(crowded(file('{"style":"bar","everywhere":false}')), undefined);
   } finally {
     if (previous === undefined) delete process.env.AGENTIC_SCREENCAST_FILM_FORMAT;
     else process.env.AGENTIC_SCREENCAST_FILM_FORMAT = previous;
@@ -371,7 +374,7 @@ test("still-scene follows local scripts linked by a page without treating a remo
 });
 
 test("a Russian lint run reports findings and visual cliches in Russian", () => {
-  const file = story(`# Ролик\nlang: ru\nformat: vertical\nlook: {"grain":0.1}\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n`
+  const file = story(`# Ролик\nlang: ru\nformat: vertical\ncaptions: {"style":"bar","everywhere":true}\nlook: {"grain":0.1}\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n`
     + `## p · page\npage: p.html\nduration: 8\n\n`
     + `Эта длинная реплика рассказывает о работе с интерфейсом достаточно подробно, чтобы не поместиться в две строки субтитров и задержать кадр.\n`);
   const findings = lint(file);

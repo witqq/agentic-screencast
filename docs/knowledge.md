@@ -4,7 +4,7 @@ For a new film, choose by viewer purpose before selecting a genre, shape or effe
 
 | Viewer needs to | Read before drafting | Apply to this material |
 | --- | --- | --- |
-| Explore possibilities or compare directions | [Open questions](scenario-playbook.md#present-an-open-question), `craft overview` | Frame the shared question for the actual viewer. Show the difference between paths and what remains uncertain. |
+| Explore possibilities or compare directions | [Open questions](scenario-playbook.md#present-an-open-question), `craft overview` | Explain what each option does. Test the joins in `script --speech --audience` and [repair a leap](scenario-playbook.md#repair-the-thought) before synthesis. |
 | Decide or back an idea | [Pitch](scenario-playbook.md#business-presentation-and-pitch), [experiment](scenario-playbook.md#pitch-an-experiment), `craft pitch` | Compare options on the same basis. Distinguish observed results from forecasts and name what would change the decision. |
 | Learn an operation or see a change | [Walkthrough](scenario-playbook.md#product-demo-walkthrough-saas-explainer), `craft product-demo` | Connect the starting state, action and observable result. Use `craft capacity` for measured load claims and `craft coverage` for a requested inventory. |
 | Understand a cause or idea | [Explainer](scenario-playbook.md#explaining-an-idea-or-a-concept), `craft explainer` | Follow one example through the change. Reveal the step a newcomer cannot infer. For code use [architecture films](architecture-films.md). |

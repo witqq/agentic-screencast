@@ -18,7 +18,7 @@ import { THEMES, themeFingerprint, themeLabel, wholeThemeFingerprint, type Schem
 import { fitScale } from "./camera.js";
 import { loupeLayout } from "./loupe.js";
 import { FORMATS } from "./format.js";
-import { subtitleMax } from "./film.js";
+import { SUB_MAX, subtitleMax } from "./film.js";
 import { estimateBeats, spotlightOverlay } from "./spotlight.js";
 import { stepEnd } from "./speed.js";
 import { marksOf } from "./marks.js";
@@ -243,14 +243,6 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
     const captions = s.captions ?? src.captions;
     const captionsDisabled = captions?.style === "none";
     const line = subtitleMax(frame, src.safe, s.theme ?? pitch.theme ?? {}, captions?.size ?? 1);
-    if (!captionsDisabled || src.captions?.srt) s.beats.forEach((b, k) => {
-      if (b.text.length > line * 2) {
-        add("overloaded-line", msg("lint.overloadedLine", { beat: k + 1, chars: b.text.length, limit: line * 2 }));
-      }
-      // Слово длиннее строки субтитра (путь, имя переменной, адрес) переносится посреди себя.
-      const long = b.text.split(/\s+/u).find((w) => w.length > Math.floor(line / 2));
-      if (long) add("long-word", msg("lint.longWord", { beat: k + 1, word: long, limit: Math.floor(line / 2) }));
-    });
 
     // Правило 5: подпись и карточка не бывают на экране одновременно. Плашка
     // подписи уходит, пока едет камера, поэтому карточка на удержании камеры
@@ -259,6 +251,16 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
     const captionFrom = (s.effects?.caption as { from?: unknown } | undefined)?.from ?? 1.4;
     const captionShown = !captionsDisabled && s.beats.length > 0 && (captions?.everywhere
       || Number.parseFloat(String(captionFrom)) < duration);
+    // Only the static bar displays the entire scene at once. Timed captions
+    // and SRT already wrap one recording into as many cues as needed.
+    if (captionShown && (captions?.style ?? "bar") === "bar" && s.caption.length > line * 2) {
+      add("overloaded-line", msg("lint.overloadedLine", { chars: s.caption.length, limit: line * 2 }));
+    }
+    if (captionShown || src.captions?.srt) s.beats.forEach((b, k) => {
+      const limit = Math.min(captionShown ? Math.floor(line / 2) : Infinity, src.captions?.srt ? SUB_MAX / 2 : Infinity);
+      const long = b.text.split(/\s+/u).find((w) => w.length > limit);
+      if (long) add("long-word", msg("lint.longWord", { beat: k + 1, word: long, limit }));
+    });
     if (!captionsDisabled && s.beats.length && !captionShown && captions?.everywhere !== false && !src.captions?.srt) unsubtitled.push(s.id);
     const camera = (s.overlay?.camera ?? []).map((c) => [c.at, cameraEnd(c)] as const);
     const spotlit = (s.spotlight ?? []).length > 0;

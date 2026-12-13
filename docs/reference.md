@@ -545,6 +545,8 @@ addresses manages to rewrite a piece inside a domain, and the address stops bein
 an address — instead of disappearing, it is pronounced half
 rewritten.
 
+Use `script --source story.md --speech --audience` for just the prepared narration, one paragraph per voiced scene. Adding `--json` returns the array of paragraphs. Review the joins before synthesis. Timed subtitles, karaoke and SRT split text within a recording. The static `bar` shows the scene caption all at once and may receive the advisory `overloaded-line`. SRT uses the display text even with a spoken override.
+
 Preview prepared speech with `script --source story.md --speech --json` without invoking an engine. `schema pronounce` describes the dictionary format. Explicit beat speech bypasses rules; otherwise `voice.rules` replaces film `pronounce`. See [pronunciation](pronunciation.md) for examples, preserved identifiers and captions, measured anchors and karaoke limitations.
 
 A changed effective synthesis string changes that beat's audio cache key; adding unused header dictionary entries does not. Changes to voice data also change cache identity. `--keys-only` may synthesize missing audio and is not a free preview.
