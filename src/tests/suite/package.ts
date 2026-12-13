@@ -24,27 +24,26 @@ await check("поставка не несёт звука, а исходники 
   return makers.length ? `исходники порождают звук: ${makers.join(", ")}` : true;
 });
 
-// 9. Хеш исходников покрывает ВСЁ дерево исходников, а не его часть.
-// Проверка кадра и модульные тесты этого не видят: правка одного файла
-// меняет ключ и тогда, когда в обход попала половина дерева. Поэтому
-// множество файлов, вошедших в хеш, сверяется с НЕЗАВИСИМЫМ обходом —
-// системным `find`, а где есть git, ещё и с его описью. Совпадать обязаны
-// оба: расхождение с `find` означает дыру в обходе, расхождение
-// с git — исходник, который не доедет до потребителя.
-await check("хеш исходников покрывает всё дерево", () => {
+// Сверяем хеш с независимым обходом файлов продукта. Только src/tests исключён из
+// поставки. Вложенный каталог с тем же именем может содержать рабочий код.
+await check("хеш исходников охватывает ровно файлы продукта в src", () => {
   const mine = new Set(sourceFiles().map((f) => f.replaceAll("\\", "/")));
   if (mine.size === 0) return "обход исходников пуст";
 
-  const found = run("find", [SOURCE_ROOT, "-type", "f"]);
+  const found = run("find", [SOURCE_ROOT, "-type", "f", "-print0"]);
   if (found.status !== 0) return `независимый обход не отработал: ${found.stderr.slice(0, 120)}`;
-  const theirs = new Set(found.stdout.split("\n").filter(Boolean)
-    .map((p) => relative(SOURCE_ROOT, p).replaceAll("\\", "/")));
+  const theirs = new Set(found.stdout.split("\0").filter(Boolean)
+    .map((p) => relative(SOURCE_ROOT, p).replaceAll("\\", "/"))
+    .filter((f) => !f.startsWith("tests/")));
   const missed = [...theirs].filter((f) => !mine.has(f));
   if (missed.length) return `в хеш не входят: ${missed.slice(0, 5).join(", ")}`;
 
-  const tracked = run("git", ["ls-files", "src"]);
+  const extra = [...mine].filter((f) => !theirs.has(f));
+  if (extra.length) return `в хеш попали посторонние файлы: ${extra.slice(0, 5).join(", ")}`;
+
+  const tracked = run("git", ["ls-files", "-z", "src"]);
   if (tracked.status === 0) {
-    const inGit = new Set(tracked.stdout.split("\n").filter(Boolean)
+    const inGit = new Set(tracked.stdout.split("\0").filter(Boolean)
       .map((p) => relative("src", p).replaceAll("\\", "/")));
     const untracked = [...mine].filter((f) => !inGit.has(f));
     if (untracked.length) {
