@@ -10,6 +10,11 @@ export function estimatedSpeech(beats: BeatText[], lead = 0, cps = 15): SpeechTi
   return { starts, ends, spoken: ends.at(-1) ?? 0 };
 }
 
+/** A transition uses the end of the departing scene. Keep the last recording clear of it. */
+export function tailForTransition(tail: number | undefined, incoming?: { duration: number }): number {
+  return Math.max(tail ?? 0.4, incoming ? incoming.duration + 0.15 : 0);
+}
+
 /** Resolve both forms of scene overlay against one speech timeline. */
 export function timedOverlay(scene: {
   duration?: number; video?: unknown; overlayRaw?: unknown; overlay?: SceneOverlay; spotlight?: Spotlight[]; speed?: SpeedStep[];

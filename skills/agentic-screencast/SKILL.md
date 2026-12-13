@@ -20,9 +20,13 @@ Build a local MP4 from one scenario. Use Markdown for slides, recordings, pages,
 
 For a spoken explanation, [write the whole argument](../../docs/scenario-playbook.md#build-the-argument-before-the-shots) in ordinary language before assigning shots or timing. Preserve what prompted the subject, why each idea follows and what the evidence leaves open. Prefer direct narration over announcing the plan or asking a question just to answer it. Preserve an intentional presenter, character or dialogue.
 
+For a longer piece, [shape the whole film](../../docs/scenario-playbook.md#shape-the-whole-film). Decide what holds the parts together and which turn deserves the most attention. Let the ending address the scope of the opening.
+
 ## While directing
 
 Before synthesis, read `agentic-screencast script --source story.md --speech --audience` from start to finish without relying on the brief. Check where a new listener can first follow the story and whether the ending delivers what the opening led them to expect. Add `--around id` to read a revision with both joins. [Repair a leap](../../docs/scenario-playbook.md#repair-the-thought) wherever the listener has to invent a premise. If an action supplies that premise, check the action in the frame. Silent and dramatic work can rely on image, sound or a deliberate pause.
+
+At a change of direction, [edit the join](../../docs/directing.md#edit-across-a-change). Carry the action forward or give the new situation room to register. Use `script --visual --around id` for the adjacent shots, including silent ones. Add `--timing-from film.mp4` for playback ranges. For [voice and pauses](../../docs/sound.md#shape-a-spoken-passage) try `craft phrasing` or `craft rhythm`.
 
 Use `agentic-screencast craft <topic>` for a decision, `craft --find "phrase"` to locate a passage or `atlas --find <name>` to find a technique. Check fields with `schema <kind>` and options with `help <topic>`. For code follow an actual input through [architecture](../../docs/architecture-films.md) and [directed scenes](../../docs/directed-scenes.md).
 

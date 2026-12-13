@@ -63,7 +63,7 @@ const require = createRequire(import.meta.url);
 import { measureNarration, narrationMode } from "./narration.js";
 import { focusFailure, inspectMeasuredFocus, preflightScenes, type FocusCheck, type MeasuredFocusCheck } from "./focus-check.js";
 import { appliedFocusFailure } from "./frame-observation.js";
-import { beatFrameRange, beatSampleFrames, eventFrame, filmFrameSeek, naturalClipDuration, timedOverlay, type SpeechTiming } from "./scene-timing.js";
+import { beatFrameRange, beatSampleFrames, eventFrame, filmFrameSeek, naturalClipDuration, tailForTransition, timedOverlay, type SpeechTiming } from "./scene-timing.js";
 import { stageFrame, stageScene } from "./scene-stage.js";
 import { cameraTake, clipDevice, clipMarks, frozenPage, mediaDuration as dur, prepareClip } from "./video-material.js";
 import { buildAudioEnabled, buildLanguage, legacyVoice, prepareBuildSpeech, readBuildFlag, readVoiceOverride, resolveBuildVoice, selectBuildScenes } from "./build-options.js";
@@ -613,7 +613,7 @@ async function main() {
     // картинку и наложились на речь следующей сцены.
     const index = pitch.scenes.indexOf(s);
     const into = pitch.scenes[index + 1]?.transition;
-    const tail = Math.max(s.tail ?? pitch.tail ?? 0.4, into ? into.duration + 0.15 : 0);
+    const tail = tailForTransition(s.tail ?? pitch.tail, into);
     let frames = durationFrames(s.cinematic !== undefined ? s.duration : Math.max(spoken + tail, s.duration ?? 0,
       s.overlay ? overlayEnd(s.overlay) + 0.25 : 0), opts.fps);
     // Переход «в долю»: сцена продлевается до ближайшей доли музыки, чтобы

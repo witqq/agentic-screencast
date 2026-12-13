@@ -244,11 +244,22 @@ trailer card is exempt.
 agentic-screencast script --source story.md --visual --scene e1
 agentic-screencast script --source story.md --visual --audience
 agentic-screencast script --source story.md --visual --scene e1 --timing-from pitch.mp4
+agentic-screencast script --source story.md --visual --around e1 --audience --timing-from pitch.mp4
 agentic-screencast frames --source story.md --scene e1 --at @break-even --timing-from pitch.mp4 --out total.png
 agentic-screencast web pitch.mp4 --out web
 ```
 
 `script --visual` gives scene-local seconds, text, prepared speech, targets and actions. Add `--scene` to isolate a scene. `--audience` separates speech, caption samples, external subtitles and authored text. Without a film, times and channels are estimates. Use `--voice-json` for an estimate with another voice. For measured timing use `--timing-from` instead. Both `script --visual` and `frames` verify the full report beside the MP4, its inputs and the export. Measured spans include film start times. Text samples cannot establish the readability of an entire shot.
+
+### Review a join
+
+Use `script --visual --around id` instead of `--scene id` to see the immediate shots on either side, including silent ones. Add `--audience` to keep the audience channels. The speech-only form `script --speech --audience --around id` follows the nearest spoken passages instead.
+
+Each entry in `joins` names the departing and incoming scenes, the incoming chapter when present and the transition. A transition kind of `none` leaves scene fades in effect. `afterLastBeat` and `beforeFirstBeat` are seconds between the beat boundaries and the respective scene edges, omitted on sides without beats. Transition time can occupy these margins. They do not measure silence inside the recordings.
+
+With `--timing-from film.mp4`, play from `review.start` to `review.end` in film seconds to cover the last outgoing beat and the first incoming beat. A side without beats contributes its entire shot. The window includes the full transition even if the arriving line finishes earlier. `review.nextSceneStart` marks the incoming scene start, which can overlap the previous scene. A rendered transition can have its own `filmStart`. Estimates omit playback windows. This command never synthesises speech.
+
+### Check a frame
 
 `frames --at` accepts a fraction (`0.8` or `80%`), seconds (`2.4s`), a beat (`b2+0.3`) or a unique `@name` for a moment or take mark. Source previews account for fractional trims, `speed` and `spotlight.slow`, including in portrait. Use `--timing-from` for the actual decoded frame with transitions and film-wide layers.
 

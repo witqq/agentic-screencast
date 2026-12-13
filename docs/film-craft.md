@@ -21,13 +21,13 @@ Never pass a mockup off as a real run: a prototype, a drawn interface or an unte
 
 ## 3. Parts follow a meaningful order and preserve context
 
-Before a conclusion, ask what the audience can already infer. Supply the missing comparison, reason or condition. A repeated image, a new heading or a connective alone cannot explain a jump. Let the next passage address a limitation or consequence of what came before. For alternatives see [the playbook](scenario-playbook.md#build-the-argument-before-the-shots).
+At a turn, decide what carries forward and what needs a new introduction. Before a conclusion, ask what the audience can already infer. Supply the missing comparison, reason or condition. A repeated image, a new heading or a connective alone cannot explain a jump. Let the next passage address a limitation or consequence of what came before. For alternatives see [the playbook](scenario-playbook.md#build-the-argument-before-the-shots).
 
 **Counter-example.** Alternating capability demos, an admin panel and a diagnostic report by recording convenience obscures their relationship. Order them by the viewer's question and preserve a shared object or landmark.
 
 ## 4. Write connected narration before dividing it into beats
 
-Write the whole explanation before assigning shots. Introduce the subject through a situation the listener can recognise. Drop announcements of what the narrator will discuss and questions that only introduce the next line. Allow a presenter, dialogue or first-person account when the work calls for it. Preserve the reasoning when changing the pace. For existing footage, work from what actually happens.
+Write the whole explanation before assigning shots. Introduce the subject through a situation the listener can recognise. Drop announcements of what the narrator will discuss and questions that only introduce the next line. Allow a presenter, dialogue or first-person account when the work calls for it. Keep a natural phrase together when a split would interrupt its intonation. Preserve the reasoning when changing the pace. For existing footage, work from what actually happens.
 
 **Counter-example.** Isolated labels such as "Trajectory", "Entry" and "Loop closed" do not form an explanation. Write connected narration before assigning its sentences to shots.
 
@@ -404,6 +404,8 @@ keyword, in a colour that still reads against its backing. Sources and numbers:
 
 ## 52. Transitions express the relation between scenes
 
+First establish the relationship. Continue an action across the cut, give a new topic a reason to begin or let a deliberate break mark a change of event. If viewers cannot tell why the next passage belongs here, repair the missing link before picking an effect. See [editing](directing.md#edit-across-a-change).
+
 The quiet default is no transition at all: scenes fade through their own fades. Use one or two kinds in
 a simple film as a starting grammar, then expand it when another relation needs a different transition. Pick them for what the cut means — a change of place or topic (`cube`, `whip`, `push`), the same
 thing carried to its detail (`morph`), a hard cut on the beat in a trailer (`cut`), a pause into black or
@@ -488,9 +490,7 @@ change of place.
 
 ## 61. A sound accent follows the law of a colour accent
 
-One accent per moment that means something. A default nobody chose — a system voice, a stock bed under
-everything, a hit on every card outside a trailer — tells the viewer that nobody chose. The mix rules are
-in [the sound guide](sound.md); the voice rules are in the skill.
+Give the decisive word or action space. A pause can keep attention on the result. A sound from the next place can prepare a change of scene. Let speech, movement and music support the same emphasis or separate them in time. See [phrasing and pauses](sound.md#shape-a-spoken-passage).
 
 **Counter-example.** Four identical hits where one decisive accent would suffice sound like a parody. Let accents mark meaningful moments and preserve the narration.
 

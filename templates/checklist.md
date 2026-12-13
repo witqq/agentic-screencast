@@ -12,7 +12,7 @@ This optional review aid is created by `new <genre> --checklist`. Keep the items
 
 ## 3. Story and content authority
 
-- [ ] A viewer without the brief can follow the first turn and each change of direction. The film covers the requested ideas. The ending delivers what the opening led the viewer to expect. Spoken text fits the intended voice.
+- [ ] A viewer without the brief can follow the first turn and each change of direction. The film covers the requested ideas. The pacing distinguishes a continuing action from a change of subject where that matters. The ending delivers what the opening led the viewer to expect. Spoken text fits the intended voice.
 - [ ] The outline is settled. Record the approved parent plan for delegated work or the applicable standalone agreement.
 
 ## 4. Material

@@ -40,6 +40,38 @@ function diff(a: Buffer, b: Buffer, x: number, y: number, w: number, h: number):
   return sum / (w * h * 3);
 }
 
+test("join review covers both halves of a leak even when the new line ends early", t => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-join-"));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const run = (...args: string[]) => JSON.parse(execFileSync(process.execPath,[ENTRY,...args],
+    {cwd:dir,encoding:"utf8",env:{...process.env, AGENTIC_SCREENCAST_HOME:join(dir,"cache")}}));
+  writeFileSync(join(dir,"page.html"),"<body>Ready</body>");
+  writeFileSync(join(dir,"story.md"),`# Turn
+lang: en
+voice: {"engine":"stub","cps":15}
+frame: {"width":320,"height":180,"fps":10,"scale":1}
+
+## before · page
+page: page.html
+duration: 3
+
+## after · page
+page: page.html
+transition: leak 2
+duration: 3
+
+Go.
+`);
+  run("build","--summary","--out","join.mp4");
+  const file = join(dir,"join.report.json");
+  const receipt = JSON.parse(readFileSync(file,"utf8"));
+  receipt.transitions[0].at = 100;
+  writeFileSync(file, JSON.stringify(receipt));
+  const result = run("script","--visual","--around","before","--timing-from","join.mp4");
+  assert.deepEqual(result.joins[0].transition,{kind:"leak",seconds:2,filmStart:2});
+  assert.deepEqual(result.joins[0].review,{start:0,nextSceneStart:3,end:4});
+});
+
 test("a film carries SRT subtitles, a chapter progress bar and a presenter circle", async () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-film-"));
   execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=10:duration=4", join(dir, "me.mp4")]);
@@ -76,6 +108,15 @@ The second chapter begins with this sentence.
   assert.equal(r.status, 0, r.stderr);
   const report = JSON.parse(r.stdout) as { duration: number; srt: string; chapters: Array<{ name: string; start: number; end: number }>;
     beats: Array<{ start: number }> };
+  // A review starts at the last outgoing beat, not at the start of the chapter.
+  const context = JSON.parse(execFileSync(process.execPath, [ENTRY,"script","--visual","--around","two",
+    "--timing-from","film.mp4"], {cwd:dir, encoding:"utf8"}));
+  const review = context.joins[0].review;
+  assert.equal(context.timing,"measured");
+  assert.ok(Math.abs(review.start - report.beats[1]!.start) < 0.002);
+  assert.equal(review.nextSceneStart,report.chapters[1]!.start);
+  assert.ok(review.end > review.nextSceneStart && review.end < report.duration);
+
   // Кадр без слоёв ролика — тот же сценарий без полосы хода и ведущего (сегменты сцен берутся из кэша):
   // рабочий файл склейки сборка удаляет при выходе.
   writeFileSync(join(dir, "raw.md"), readFileSync(join(dir, "story.md"), "utf8").replace(/^progress: .*\n/mu, "").replace(/^pip: .*\n/mu, ""));

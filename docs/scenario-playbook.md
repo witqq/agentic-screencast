@@ -15,6 +15,16 @@ The genre shapes below are researched alternatives, not a compulsory sequence. C
 
 For a worked example, use the relevant [template](../templates/) with the free `stub` voice. Borrow its structure if it serves this commission. Replace the sample's material and claims. When an existing recording already carries the story, start with that recording.
 
+## Shape the whole film
+
+Work out what keeps this particular piece together. It may be a task in progress, an unanswered observation, a character pursuing something, a pattern in sound or a choice between possibilities. Give the parts different jobs. A viewer who has followed one part should be ready for the next. If several parts are interchangeable, present them as peers under a shared comparison. Do not invent a chain of causes to keep a list moving.
+
+At a major turn, finish the previous thought where its consequence becomes clear. Establish what changes and why it matters now. Give a change of person, place, scale or criterion a new point of entry when the audience would otherwise lose its bearings. A first action, a recurring view, a voice or an opening shot can do this. Use a chapter card when a visible reset helps. `part` names a navigation chapter. It supplies no introduction by itself.
+
+Give the moment that changes the interpretation room to land. In a demonstration, the effect of an action may deserve more time than reaching the control. In a comparison, return to the same criterion after the alternatives. In an investigation, let the audience recognise which earlier explanation a finding rules out. In a story or silent film, a returning image can acquire a different meaning through a changed action. A quick answer may need none of these divisions.
+
+Look back at the opening from the ending. A recommendation that addresses one part of a wider brief needs its scope stated. Leave other possibilities visible and say what evidence could separate them. For the individual turns use [editing](directing.md#edit-across-a-change) and [spoken rhythm](sound.md#shape-a-spoken-passage).
+
 ## Build the argument before the shots
 
 For a narrated analysis, work back from the first proposal to the situation that made it worth considering. Set the proposal aside for a moment. A listener should still understand what prompted the discussion, why it matters and what remains open. Use the actual observation, constraint or ambition in the material. Distinguish a hypothesis from an established change. If the assignment already names the solution, give the context needed to judge or use it. The question that guides the author can remain implicit. Keep the owner's proposals in the comparison when they are part of the assignment. A reference can also illustrate tone or clarity. Distinguish those roles before choosing what gets screen time.
@@ -69,7 +79,7 @@ In Russian, look for a hidden action inside a chain of nouns. The [language guid
 
 Read `script --speech --audience` once as continuous speech. For a revision, `--around id` includes the closest spoken passage on each side so you can test both transitions. This strips production notes, captions and headings. If only a title explains a change of topic, carry the missing link into the speech or let an unmistakable action establish it. For intentional silence, inspect the action. Use `script --speech` for what the engine will pronounce. Read difficult phrases aloud. Break a long qualification at a natural breath and keep it beside its claim. State a number with its unit and comparator. Give the listener a name when “it” could refer to two things. For example, on screen write `count >= 20`, in Russian speech say «тираж не меньше двадцати». [Broadcast writing guidance](https://ask.ifas.ufl.edu/publication/WC193) addresses listeners who cannot reread a sentence. [Mayer’s review](https://onlinelibrary.wiley.com/doi/full/10.1111/jcal.12197) concerns learning from words and images. Timing the relevant picture to the spoken idea is especially useful for explanations.
 
-Use `script --visual --audience` to separate caption and speech channels from authoring notes. Confirm the result in the actual frame. A reader can open the water log on a page. A viewer who never sees it needs the inflow and withdrawal in a visible label, narration or subtitle. For a musical or wordless piece, inspect the progression of actions and sound instead. Keep purposeful pauses and ambiguity that belongs to the story.
+Use `script --visual --audience --around id` to include the immediate pictures even where the speech preview skips a silent shot. Use `script --visual --audience` to separate caption and speech channels from authoring notes. Confirm the result in the actual frame. A reader can open the water log on a page. A viewer who never sees it needs the inflow and withdrawal in a visible label, narration or subtitle. For a musical or wordless piece, inspect the progression of actions and sound instead. Keep purposeful pauses and ambiguity that belongs to the story.
 
 ### Present an open question
 
