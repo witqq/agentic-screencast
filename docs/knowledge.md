@@ -1,10 +1,10 @@
 # Find the knowledge for the creative question
 
-For a new film, choose by viewer purpose before selecting a genre, shape or effect. Read the indicated passage. Use `craft <topic>` for a focused decision. For revisions jump to the affected question below.
+For a new film, identify [what the viewer brings and what should change](scenario-playbook.md#write-for-a-listener) before selecting a genre, shape or effect. Read the indicated passage. Use `craft <topic>` for a focused decision. For revisions jump to the affected question below.
 
 | Viewer needs to | Read before drafting | Apply to this material |
 | --- | --- | --- |
-| Explore possibilities or compare directions | [Reasoning](scenario-playbook.md#build-the-argument-before-the-shots), [open questions](scenario-playbook.md#present-an-open-question), `craft overview` | Keep requested ideas in view. Explain the mechanism, competing explanation and evidence behind a conclusion. |
+| Explore possibilities or compare directions | [Reasoning](scenario-playbook.md#build-the-argument-before-the-shots), [open questions](scenario-playbook.md#present-an-open-question), `craft overview` | Establish why the choice arises before the first option. Keep requested ideas in view and explain what the evidence changes. |
 | Decide or back an idea | [Pitch](scenario-playbook.md#business-presentation-and-pitch), [experiment](scenario-playbook.md#pitch-an-experiment), `craft pitch` | Compare options on the same basis. Distinguish observed results from forecasts and name what would change the decision. |
 | Learn an operation or see a change | [Walkthrough](scenario-playbook.md#product-demo-walkthrough-saas-explainer), `craft product-demo` | Connect the starting state, action and observable result. Use `craft capacity` for measured load claims and `craft coverage` for a requested inventory. |
 | Understand a cause or idea | [Explainer](scenario-playbook.md#explaining-an-idea-or-a-concept), `craft explainer` | Follow one example through the change. Reveal the step a newcomer cannot infer. For code use [architecture films](architecture-films.md). |
@@ -18,8 +18,8 @@ When purposes overlap, let the main one guide the opening and ending. A clip mad
 | Creative question | Read | What you get |
 | --- | --- | --- |
 | Am I planning a film, producing for a caller, revising a source or checking an export? | [Production routes](workflows.md) | Applicable steps, media and voice permissions, build and handoff |
-| What should I say first, and why should anyone care? | [Write for a listener](scenario-playbook.md#write-for-a-listener), `craft opening`, `craft hook` | Choose an answer, action, question or moment of suspense. An opening earns attention by setting up what the film delivers. |
-| The prose sounds synthetic or the reasoning jumps | [Write the argument](scenario-playbook.md#build-the-argument-before-the-shots), `craft language`, `craft coherence` | Read `script --speech --audience --around id`. Name the missing premise or replace the presenter’s announcement with the actual subject. |
+| What should I say first, and why should anyone care? | [Write for a listener](scenario-playbook.md#write-for-a-listener), `craft opening`, `craft hook` | Distinguish what attracts attention from what lets the viewer follow the story. The same moment can do both. |
+| The prose sounds synthetic or the reasoning jumps | [Write the argument](scenario-playbook.md#build-the-argument-before-the-shots), `craft language`, `craft coherence` | Read `script --speech --audience` across the film. Add `--around id` for a local edit. Name the missing premise or replace the presenter’s announcement with the actual subject. |
 | Should the page introduce a story or show a process? | [Page handoff](workflows.md#video-for-a-page), [silent short](../example/storytelling/story.md) | Choose a film by what the viewer needs from it. Supply a portable result. |
 | How can I direct a sequence without hand-timing each move? | [Cinematic](cinematic.md), [transformation](../example/motion/transformation-continuity.cinematic.json) | Name the subject, beats and action. Preview and override a staging choice. |
 | Which visual relation will the viewer need to follow? | [Visual questions](directing.md#choose-a-picture-by-the-question) | A choice of display, the detail it protects and an error it prevents. |

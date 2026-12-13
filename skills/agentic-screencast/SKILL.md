@@ -9,18 +9,20 @@ Build a local MP4 from one scenario. Use Markdown for slides, recordings, pages,
 
 ## Start with the assignment
 
-- **New film.** Identify who is watching, where and what they came to understand, decide or feel. Before choosing a starter, match the request to the first table in the [navigator](../../docs/knowledge.md). For an analysis, account for the owner's ideas alongside other options. A sample can deserve analysis without becoming the selected answer. If a requested survey has support for only one case, report the gap to the lead agent, who owns research and concept development. Follow [standalone production](../../docs/workflows.md#standalone-production). Ask only about consequential gaps or missing permission.
+- **New film.** Identify who is watching, where, what they already know and what should change for them by the end. Before choosing a starter, match the request to the first table in the [navigator](../../docs/knowledge.md). For an analysis, account for the owner's ideas alongside other options. A sample can deserve analysis without becoming the selected answer. If a requested survey has support for only one case, report the gap to the lead agent, who owns research and concept development. Follow [standalone production](../../docs/workflows.md#standalone-production). Ask only about consequential gaps or missing permission.
 - **Revision.** [Edit the affected passage](../../docs/workflows.md#existing-material-and-revisions) and its joins. Preserve approved speech, assets and series style. In delegated work [inherit the caller's decisions](../../docs/workflows.md#delegated-production).
 - **Page film.** Take its purpose and available material from the brief or [Agentic Report](https://github.com/witqq/agentic-report/blob/main/skills/agentic-report/SKILL.md). A story, atmosphere, evidence or demonstration can fit. Return the MP4 and [web bundle](../../docs/workflows.md#video-for-a-page) with poster and appropriate captions. Report owns the page.
 - **Existing export.** Go directly to [technical verification](../../docs/workflows.md#technical-verification-and-handoff) with the source and build report.
 
 ## Before choosing shots
 
-For a spoken explanation, draft the argument in ordinary language first. [Develop the reasoning](../../docs/scenario-playbook.md#build-the-argument-before-the-shots) before deciding length. An example illustrates a claim. Explain why the evidence supports it and what else could account for it. Keep the requested reasoning in the film. Prefer direct narration over announcing the plan or asking a question just to answer it. Preserve an intentional presenter, character or dialogue.
+[Find the audience’s starting point](../../docs/scenario-playbook.md#write-for-a-listener) before choosing an example or a format. A hook can earn attention while leaving the viewer lost. Establish enough of the situation for the first turn to make sense. A familiar task can start with the action.
+
+For a spoken explanation, [write the whole argument](../../docs/scenario-playbook.md#build-the-argument-before-the-shots) in ordinary language before assigning shots or timing. Preserve what prompted the subject, why each idea follows and what the evidence leaves open. Prefer direct narration over announcing the plan or asking a question just to answer it. Preserve an intentional presenter, character or dialogue.
 
 ## While directing
 
-Before synthesis, read `agentic-screencast script --source story.md --speech --audience` as a listener. Add `--around id` to read a revision with both joins. [Repair a leap](../../docs/scenario-playbook.md#repair-the-thought) wherever the listener has to invent a premise. If an action supplies that premise, check the action in the frame. Silent and dramatic work can rely on image, sound or a deliberate pause.
+Before synthesis, read `agentic-screencast script --source story.md --speech --audience` from start to finish without relying on the brief. Check where a new listener can first follow the story and whether the ending delivers what the opening led them to expect. Add `--around id` to read a revision with both joins. [Repair a leap](../../docs/scenario-playbook.md#repair-the-thought) wherever the listener has to invent a premise. If an action supplies that premise, check the action in the frame. Silent and dramatic work can rely on image, sound or a deliberate pause.
 
 Use `agentic-screencast craft <topic>` for a decision, `craft --find "phrase"` to locate a passage or `atlas --find <name>` to find a technique. Check fields with `schema <kind>` and options with `help <topic>`. For code follow an actual input through [architecture](../../docs/architecture-films.md) and [directed scenes](../../docs/directed-scenes.md).
 

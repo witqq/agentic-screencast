@@ -12,7 +12,7 @@ import { RULES } from "./rules.js";
 import { msg } from "./msg.js";
 
 const aliases = new Map<string, string>(Object.entries({
-  opening: ["как начать", "как начать ролик", "с чего начать", "начало", "вступление", "вводные", "intro", "how to start", "introduction"],
+  opening: ["как начать", "как начать ролик", "с чего начать", "начало", "вступление", "введение", "преамбула", "контекст", "предпосылки", "с чего начать рассказ", "вводные", "intro", "how to start", "introduction"],
   hook: ["хук", "зацепка", "как заинтересовать"],
   overview: ["обзор", "обзор возможностей", "обзор направлений", "сравнение вариантов", "концепции", "explore options", "compare options"],
   pitch: ["питч", "презентация идеи", "обоснование"],
@@ -91,14 +91,14 @@ export const TOPICS: Record<string, number[]> = {
   coverage: [27, 41, 40],
   // жанры
   "product-demo": [40, 41, 64, 65],
-  explainer: [3, 4, 41, 13, 65],
-  overview: [49, 3, 2, 65],
+  explainer: [64, 3, 4, 41, 13, 65],
+  overview: [64, 3, 2, 65],
   pitch: [49, 4, 56, 40, 65, 2],
   brief: [26, 15, 49, 11],
   audience: [49, 26, 3, 57],
-  opening: [64, 3, 40, 49],
-  hook: [64, 3, 40, 65],
-  coherence: [3, 4, 41],
+  opening: [64, 3, 49, 65],
+  hook: [64, 1, 65],
+  coherence: [3, 4, 64, 65],
   language: [4, 44, 49],
   narration: [4, 16, 44, 56],
   handoff: [47, 39, 14, 31, 57],
@@ -121,13 +121,13 @@ export const TOPICS: Record<string, number[]> = {
 };
 
 const routes: Record<string, [decision: string, file?: string, syntax?: string, fullOnly?: boolean]> = {
-  opening: ["What question does the viewer bring? Establish the missing context before the first example needs it. In a lookup the answer itself can open.", "example/idea-video.md", "help video", true],
-  hook: ["Set up a question, image or sound that the film can pay off. A direct answer can be enough.", "example/idea-video.md", "help slides", true],
-  coherence: ["Read script --speech --audience --around id. Stop before the conclusion. If a different conclusion would fit, restore the premise or keep both options open.", "example/technical-views/cycle-story.md", "help composition", true],
+  opening: ["Start where the audience can follow without the brief. Establish why the next moment matters. See docs/scenario-playbook.md under Write for a listener."],
+  hook: ["Choose an image, action, sound or line that earns attention and leads into the story. Keep the context needed to understand it."],
+  coherence: ["Read script --speech --audience as a whole. Add --around id for a local edit. Stop before the conclusion. If a different conclusion would fit, restore the premise or keep both options open.", "example/technical-views/cycle-story.md", "help composition", true],
   language: ["In a neutral explanation, lead with the subject. Replace a staged question or a promise to explain with the observation itself. Keep an intentional host or dialogue.", "example/technical-views/interface-boundary-story.md", "help voice", true],
   narration: ["Read the passage without pictures. Clarify a pronoun or supply the missing premise before changing timing.", "example/technical-views/light/story.md", "help voice", true],
   pitch: ["Is the audience exploring, choosing, backing a proposal or learning a product? Use craft overview for open choices. For a proposal name the commitment, supporting evidence and what would change the recommendation.", "example/idea-video.md", "help slides", true],
-  overview: ["Keep the original scope and the author’s proposals in view. Explain each option before its example. Say what the evidence changes and why the next option matters. Flag missing evidence to the lead agent. See docs/scenario-playbook.md under Build the argument before the shots."],
+  overview: ["Establish what prompted the choice before introducing an option. Keep the original scope and the author’s proposals in view. Explain each option before its example. Say what the evidence changes and why the next option matters. Flag missing evidence to the lead agent. See docs/scenario-playbook.md under Build the argument before the shots."],
   research: ["Keep the source and uncertainty with the claim. Show which observation would reverse the recommendation.", "example/idea-video.md", "help slides", true],
   "product-demo": ["Show one meaningful outcome. For measured performance use craft capacity. For an explicitly complete inventory use craft coverage."],
   technical: ["Follow one real input through its owner and receiver. Change just that input to expose the branch.", "example/technical-views/decision-story.md", "schema report"],

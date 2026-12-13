@@ -18,7 +18,7 @@ type Dict = Record<string, string>;
 
 const en: Dict = {
   "cli.aroundSpeech": "--around requires script --speech --audience",
-  "plan.storyReview": "Read script --speech --audience with the same source, language and voice rules. Check the original brief, then explain any missing step between a fact and its conclusion. Use --around id for a local edit.",
+  "plan.storyReview": "Run script --speech --audience with the same source, language and voice settings as this plan. Read it without the brief. Restore what a listener needs to follow the opening, each turn and the conclusion. Check the whole story against the request. Use --around id for a local edit.",
   "device.form": "device: expected «browser [url]», «phone» or JSON",
   "device.kind": "device.kind: expected {kinds}",
   "device.url": "device.url: expected text",
@@ -560,7 +560,7 @@ const en: Dict = {
 
 const ru: Dict = {
   "cli.aroundSpeech": "Используйте --around вместе с script --speech --audience",
-  "plan.storyReview": "Прочитайте script --speech --audience с тем же источником, языком и правилами произношения. Сверьте с исходной задачей и восстановите пропущенные объяснения между фактами и выводами. Для локальной правки добавьте --around id.",
+  "plan.storyReview": "Выполните script --speech --audience с тем же исходником, языком и настройками голоса, что и в плане. Прочитайте текст без переписки. Восстановите то, без чего слушателю трудно понять начало, переходы и вывод. Сверьте весь рассказ с задачей. Для локальной правки добавьте --around id.",
   "device.form": "device: ожидается «browser [url]», «phone» или JSON",
   "device.kind": "device.kind: выберите {kinds}",
   "device.url": "device.url: ожидается текст",

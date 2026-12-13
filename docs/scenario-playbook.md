@@ -17,7 +17,7 @@ For a worked example, use the relevant [template](../templates/) with the free `
 
 ## Build the argument before the shots
 
-For a narrated analysis, start with the actual decision, tension or observation in the material. The question that guides the author can remain implicit. Keep the owner's proposals in the comparison when they are part of the assignment. A reference can also illustrate tone or clarity. Distinguish those roles before choosing what gets screen time.
+For a narrated analysis, work back from the first proposal to the situation that made it worth considering. Set the proposal aside for a moment. A listener should still understand what prompted the discussion, why it matters and what remains open. Use the actual observation, constraint or ambition in the material. Distinguish a hypothesis from an established change. If the assignment already names the solution, give the context needed to judge or use it. The question that guides the author can remain implicit. Keep the owner's proposals in the comparison when they are part of the assignment. A reference can also illustrate tone or clarity. Distinguish those roles before choosing what gets screen time.
 
 Write one continuous explanation. At a conclusion, pause just before the claim and consider what the listener could reasonably infer so far. If another conclusion fits equally well, supply the missing condition, comparison or cost. If the evidence cannot distinguish them, say where the choice remains open. Replace a transition such as “another interesting opportunity” with the constraint that made the alternative relevant. Separate independent ideas by a clear shared criterion rather than inventing a causal chain.
 
@@ -25,18 +25,21 @@ Write one continuous explanation. At a conclusion, pause just before the claim a
 
 **Keep the voice appropriate.** In an analytical voice-over, put the subject first. Instead of «Давайте разберёмся, почему так произошло. Мы выяснили, что…», state the cause and how it was established. Replace an anonymous «считается» with the source or a clear qualification. Let a host speak in the first person when personal experience or accountability matters. Questions can carry real uncertainty, dialogue or participation. Do not apply a phrase blacklist.
 
-**Fit time to the point.** With no hard limit, let the explanation determine runtime. When space is tight, remove repeated setup, decorative detail and redundant examples first. Keep the necessary comparison, the mechanism and the limit of the evidence together. A longer spoken thought may continue over several shots. A screen change does not require a new topic. If a fixed limit conflicts with requested coverage, surface the trade-off before cutting it.
+**Fit time to the point.** With no hard limit, let the explanation determine runtime. When space is tight, remove repetition, decorative detail and redundant examples first. Keep the setup that makes the first example meaningful. Keep the necessary comparison, the mechanism and the limit of the evidence together. A longer spoken thought may continue over several shots. A screen change does not require a new topic. If a fixed limit conflicts with requested coverage, surface the trade-off before cutting it.
 
 ## Write for a listener
 
-Before drafting, pick the moment that makes this story worth hearing. What has changed for someone, what looks puzzling, or what choice is now possible? Recover the audience's starting knowledge from the request. Someone opening a clip from a message has no access to the prior conversation. Give them the missing context by the first moment they need it. An expert can start at the exception. A newcomer may need to see the ordinary case before the exception makes sense.
+Imagine the film arriving on its own. Separate what the audience brings from what only the author knows. Work back from the intended ending to find the earliest idea, experience or image the viewer can follow. Start there. A subject tells people what the film concerns. An introduction lets them understand why the next moment matters. That can happen in the action itself, over several scenes or in a single sentence.
+
+Follow the change in the viewer’s understanding through the whole film. At a turn, identify what the viewer has just learned or felt that makes the next passage belong here. Supply a missing reason, move the passage or cut a detour. A deliberate mystery can withhold the cause while the audience understands what is at stake. At the end, return to what set the story in motion and make clear what has changed. These are decisions for the author. Leave the planning questions out of the narration.
 
 **Write one working version.** If the owner supplies an example, identify its address to the reader, precision, emotional temperature and rhythm. Retain the useful traits in new wording. Few examples alone give language models limited ability to reproduce an author's implicit style ([Wang et al.](https://aclanthology.org/2025.findings-emnlp.532/)). Never invent personal memories, quotations or credentials to lend a script authority.
 
 | Viewer’s reason to watch | First useful moment | What earns the ending |
 |---|---|---|
-| Decide whether to try an idea | A concrete choice with a consequence. “Can the bakery cut its evening price without losing revenue?” | State what must happen for the arithmetic to hold, what remains unknown and the smallest fair test. |
-| Understand a failure | Two results from the same input. “The shop quoted 60. Why did the invoice say 80?” | Show the differing condition, restore the actual rule and test the boundary. |
+| Explore possibilities | Establish the opportunity or difficulty that the options share. | Show which differences matter and what remains undecided. |
+| Decide whether to try an idea | A concrete choice with a consequence. “The bakery throws out unsold bread each evening. A discount could attract more buyers, but regulars might wait for the lower price.” | State what must happen for the arithmetic to hold, what remains unknown and the smallest fair test. |
+| Understand a failure | Two results from the same input. “The shop quoted 60 for the order and charged 80.” | Show the differing condition, restore the actual rule and test the boundary. |
 | Find a control under pressure | Show where the action starts and name the result. | Leave the visible success state and a way to recover if it fails. |
 | Enjoy a story | Let a character do something whose outcome matters. One lit window sends a paper plane into the dark. | An answering light changes what that first gesture means. Dialogue is optional. |
 | See what changed in a release | Show one completed task sooner, safer or clearer, if the evidence supports it. | Return to exactly what changed for the person, including any limit or migration step. |
@@ -98,13 +101,7 @@ When locating a part of an interface matters, establish its relevant whole or a 
 
 ## How to interpret common recommendations
 
-- **The first seconds decide.** Every source asks for the main thing at once; the window ranges
-  from 3 s [3] through 8 s [6], under 10 s [29], 10 s [8] and 15 s — the seconds that decide
-  whether the rest of the script is needed at all [11] — to 20 s for the problem [1] and 30 s for
-  the value [5][13]. Never open on a logo [7][27] or a long introduction [14]. The sources disagree
-  on what fills the window — a demo "sets the situation" in its first ten seconds [8][9], a vertical
-  short shows the result in one to three [the vertical-video guide](vertical-video.md), a page puts
-  the product on its first screen ([the visual-design guide](visual-design.md)). For a brief demo, put a recognizable result or problem early (film craft 64). A lesson or a story can first establish the context its payoff depends on.
+- **Interpret timing by purpose.** Published advice ranges from 3 s [3] through 8 s [6], under 10 s [29], 10 s [8] and 15 s [11] to 20 s for the problem [1] and 30 s for the value [5][13]. These windows measure different things. A brief demo can establish the situation early [8][9]. A feed ad may lead with a result ([vertical guide](vertical-video.md)). A logo [7][27] or a drawn-out preface [14] can delay the useful part. Keep the context that makes the rest intelligible. See film craft 64.
 - **Completion data describes a particular audience.** Treat these figures as context when completion is the goal. Preserve the explanation needed by a viewer who has chosen to watch. 65% finish a business video under a minute, 20% one longer
   than 20 minutes [3]; most web video runs 1–2 minutes, because people browsing the web dislike
   watching passively for long [15]; learning video plateaus at about six
@@ -475,9 +472,7 @@ length, and viewers spend about three minutes on videos longer than twelve [43].
   to timecodes so a viewer can jump straight to the step they need [14]; Guo's own conclusion is
   to cut lectures into small pieces [43].
 
-**Hook.** Open with the viewer's problem [1]; win attention with the first line [12]; no long
-introductions — the main complaint in NN/g studies [14]; attention drops within about 30 s and
-viewers check the progress bar early [13].
+**Hook.** Start with a problem the viewer can recognise [1][12]. Viewers may check the progress bar early [13]. Cut preliminaries that delay the explanation [14]. Leave enough of the ordinary case for a newcomer to recognise the exception.
 
 **Rhythm.** Narration and its animation at the same time, not one after the other (temporal
 contiguity); signals that show structure — arrows, highlights, section dividers (signalling) [40].
@@ -494,9 +489,7 @@ but it should not repeat the narration word for word over a busy frame.
 
 **Close.** A call to action pointing to where to learn more [1].
 
-**Mistakes.** Long explanations, busy editing with extra transitions, distracting music, features
-instead of benefits [10]; a smooth exposition that never names the misconception [41][42]; a long
-introduction [14].
+**Mistakes.** Busy editing, distracting music and features without benefits [10] can obscure the point. Introduce the misconception the lesson resolves [41][42]. Remove preamble that does no explanatory work [14].
 
 **In the tool.** Name the terms on a `slides.chain` before the demonstration; state the
 misconception on a `slides.compare` whose column is marked bad (`left: The belief (bad) :: …`) and refute it on the next beat; move the
@@ -574,7 +567,7 @@ the film's subject.
 
 ## Vertical short (reel)
 
-A 15–35 second film for a feed — Reels, Shorts, TikTok — or for colleagues on a phone. Its hook
+This example is a 15–35 second feed film. For a briefing sent to a phone, keep the briefing’s structure and use the vertical guide for readability. For the feed film, hook
 types, structure (hook → value → proof → payoff), length by purpose, pace and loop are in the
 vertical-video guide, "Story shape of a short", and what a phone can read in its sections on safe
 zones and text; read them in full. Skeleton: [`templates/reel.md`](../templates/reel.md); its
