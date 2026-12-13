@@ -31,7 +31,7 @@ For a change of visual subject inside a sentence, compare the spoken parts and a
 - [ ] Staging and motion serve the scene's viewer question (docs/directing.md, docs/combinations.md):
       coordinated actions have one understandable focus, causal changes arrive in the intended order,
       transitions express the scenes' relation, and holds allow orientation and reading. Genre recipes
-      are options to adapt. Interface scenes establish where a detail belongs when its location matters; mechanisms show the relevant change with Report 0.22.0 or newer when using compositions (docs/directed-scenes.md). Technical speech uses
+      are options to adapt. Interface scenes establish where a detail belongs when its location matters. Report scenes show the relevant change with the compiler suited to the material (docs/directed-scenes.md). Technical speech uses
       a dictionary or complete spoken variants while preserving identifiers, captions and semantic
       cue anchors (docs/pronunciation.md); preview with `script --speech --json` when needed.
 
@@ -41,7 +41,7 @@ For a change of visual subject inside a sentence, compare the spoken parts and a
 
 ## 7. Final
 
-- [ ] The production build and delivery checks passed for the current source, voice and export. The report confirms each required focus or hold and lists the actual audio, caption, stream and size measurements. Diagnose discrepancies using source and JSON. Check the actual picture and sound where permitted. State any limits on review.
+- [ ] The production build and delivery checks passed for the current source, voice and export. The report confirms each required focus or hold and lists the actual audio, caption, stream and size measurements. Diagnose discrepancies using source and JSON. Inspect the local picture and sound within the review limits set by the user or parent workflow. State any limits on review.
 
 ## 8. Handoff after the checks
 
@@ -51,7 +51,7 @@ Run handover against the final file and its full build report. A failing check k
 
 - Cinematic events — check the named subject and the action, with `animatic` for the joins.
 - Joint hold — keep the cause and outcome in view through the explanation with `@hold` and `@with`.
-- Page delivery — pick a useful poster and one visible rendition of captions. Return the complete `web` directory. — the menu, pick what serves the film
+- Page delivery — pick a useful poster and one visible rendition of captions. Return the complete `web` directory.
 
 The complete inventory and animated previews are in docs/atlas.md: `agentic-screencast atlas --out ./tool-atlas`.
 Use docs/knowledge.md to find directing, combinations and the original research; these are references, not extra boxes.

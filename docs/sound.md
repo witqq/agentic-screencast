@@ -12,8 +12,7 @@ normalised to −14 LUFS with a −1 dBTP ceiling [77]. The build applies normal
 can be measured and needs adjustment, including films with narration alone.
 Check `audio.music`, `audio.sfx[].underSpeech` and `audio.loudness`
 in the build report. Listening can answer a remaining question about the mix.
-The owner may listen or authorize a targeted agent review under the
-[media permissions](workflows.md#technical-verification-and-handoff).
+Listen across the affected join during [local review](workflows.md#technical-verification-and-handoff).
 The build measures the finished AAC after encoding; `audio.encoded.truePeak` is
 its decoded peak in dBTP and `audio.encoded.corrected` says whether an audio-only
 correction was needed. A peak that remains above −1 dBTP fails the build.

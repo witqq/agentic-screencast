@@ -5,6 +5,7 @@
 // с первым молча: пути подложек разрешаются относительно файла сцен,
 // и достаточно разойтись в одном каталоге, чтобы сцены собрались
 // из пустого места.
+import { recordingSize } from "./video-material.js";
 import { prepareCinematic } from "./cinematic-source.js";
 import { savePitch } from "./pitch-file.js";
 import { existsSync } from "node:fs";
@@ -17,6 +18,8 @@ import { layerSafe } from "./part-label.js";
 
 export interface Generated {
   sourceFiles: string[];
+  direction?: import("./cinematic.js").CinematicScenePlan[];
+  compilerInputs?: Record<string, string[]>;
   src: Source;
   /** файл данных сборки рядом с источником */
   pitchFile: string;
@@ -36,15 +39,20 @@ export interface Generated {
  * слайды не нашлись бы. Имена начинаются с точки и помечены как
  * порождаемые — их не правят руками.
  */
+export function slideDestination(src:Source) {
+  const tag = [src.variant, src.reframe ? src.format : undefined].filter(Boolean).join("-");
+  return {tag,generated:tag ? `${SLIDES_DIR}-${tag}` : SLIDES_DIR};
+}
+
 export function generate(src: Source, opts: { recording?: boolean; onlyScene?: string; exceptScene?: string } = {}): Generated {
   const dir = src.dir;
   // Каждый язык порождает своё: сборки двух языков рядом не затирают слайды друг друга.
-  const tag = [src.variant, src.reframe ? src.format : undefined].filter(Boolean).join("-");
-  const generated = tag ? `${SLIDES_DIR}-${tag}` : SLIDES_DIR;
+  const {generated}=slideDestination(src);
   const slidesDir = resolve(dir, generated);
   const declared = src.providers ?? {};
-  const pages: Record<string, string> = {};
+  const pages: Record<string, string> = Object.create(null);
   const sourceFiles = new Set<string>();
+  const compilerInputs: Record<string,string[]> = Object.create(null);
   const skipped: UnavailableMaterial[] = [];
   const ready: Source["scenes"] = [];
   // Поля слайда — от зоны слоя: у края зоны может стоять название части, и низ слайда уходит над ним.
@@ -65,6 +73,8 @@ export function generate(src: Source, opts: { recording?: boolean; onlyScene?: s
         skipped.push({ id: scene.id, kind: spec.video ? "video" : "page", file: material.file });
         continue;
       }
+      const viewport=src.takes?.get(scene.id)?.viewport;
+      if(viewport && !src.cinematicFilm)recordingSize(resolve(dir,material.file),viewport);
       ready.push(scene);
       continue;
     }
@@ -74,7 +84,10 @@ export function generate(src: Source, opts: { recording?: boolean; onlyScene?: s
     }
     try {
       pages[scene.id] = provider.page(scene, slidesDir,
-        { recordInputs: files => files.forEach(file => sourceFiles.add(file)), frame: src.frame, encode: src.encode,
+        { recordInputs: files => {
+          (compilerInputs[scene.id] ??= []).push(...files);
+          files.forEach(file => sourceFiles.add(file));
+        }, frame: src.frame, encode: src.encode,
           theme: scene.fields.theme ? sceneTheme(scene.fields.theme, src.theme) : src.theme,
           pronounce: src.pronounce, lang: src.lang, dir: src.dir, ...(zone ? { safe: zone } : {}),
           ...(src.captions?.everywhere && src.captions.style !== "none" ? { captionsOnSlides: true } : {}),
@@ -92,9 +105,8 @@ export function generate(src: Source, opts: { recording?: boolean; onlyScene?: s
   const prepared = opts.recording || opts.onlyScene || opts.exceptScene ? { ...src, scenes: ready } : src;
   if (prepared.cinematicFilm) return { ...prepareCinematic(prepared), src: opts.recording ? prepared : src, skipped };
   const pitch = toPitch(prepared, generated);
-  const alias = prepared === src ? `.generated-pitch${tag ? `-${tag}` : ""}.json` : undefined;
-  const pitchFile = savePitch(dir, pitch, alias);
-  return { sourceFiles: [...sourceFiles], src: opts.recording ? prepared : src, pitchFile, slidesDir, pages, skipped };
+  const pitchFile = savePitch(dir, pitch);
+  return { compilerInputs, sourceFiles: [...sourceFiles], src: opts.recording ? prepared : src, pitchFile, slidesDir, pages, skipped };
 }
 
 /** То же от пути к сценарию. */

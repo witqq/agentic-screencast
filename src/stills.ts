@@ -7,7 +7,8 @@
 // (`@done`), — и по желанию что в кадре проверить (`b2 :: the card is readable`). Сборка кладёт
 // кадры рядом с роликом и перечисляет их в отчёте: смотреть можно сразу, без угадывания секунд.
 import { anchorSeconds } from "./spotlight.js";
-import { filmTimeOf, type SpeedStep } from "./speed.js";
+import type { SpeedStep } from "./speed.js";
+import { visibleMarkSecond } from "./scene-timing.js";
 import { msg } from "./msg.js";
 import { MARK_REFERENCE } from "./marks.js";
 
@@ -54,13 +55,17 @@ export function parseStills(value: string, where: string): Still[] {
  * — секунда клипа, которую замедление и остановки сдвигают так же, как сам клип. Кадр берётся
  * внутри сцены: не раньше её начала и не позже последнего кадра.
  */
-export function stillTime(still: Still, scene: { starts: number[]; duration: number; speed?: SpeedStep[]; ends?: number[] }, fps: number): number {
+export function stillTime(still: Still, scene: { starts: number[]; duration: number; freezeAt?: number; speed?: SpeedStep[]; ends?: number[] }, fps: number): number {
   // `bN.end` у кадра — конец речи такта, а не начало следующего: у последнего такта это иначе
   // был бы конец сцены вместе с хвостом и уходящим переходом, и кадр попадал бы в переход.
   const end = /^b(\d+)\.end(?:\s*([+-])\s*([\d.]+))?$/i.exec(still.at.trim());
   const spokenEnd = end && scene.ends?.[Number(end[1]) - 1];
-  const t = still.clip !== undefined ? (scene.speed?.length ? filmTimeOf(scene.speed, still.clip) : still.clip)
-    : spokenEnd !== undefined && spokenEnd !== null ? spokenEnd + (end![3] ? Number(end![3]) * (end![2] === "-" ? -1 : 1) : 0)
+  if (still.clip !== undefined) {
+    const t = visibleMarkSecond(scene, still.clip, scene.duration);
+    if (t === undefined) throw new Error(`The scene does not show recording event ${still.at}`);
+    return Math.min(scene.duration - 1 / fps, t);
+  }
+  const t = spokenEnd !== undefined && spokenEnd !== null ? spokenEnd + (end![3] ? Number(end![3]) * (end![2] === "-" ? -1 : 1) : 0)
     : anchorSeconds(still.at.replace(/s$/i, ""), scene.starts, scene.duration);
   return Math.max(0, Math.min(scene.duration - 1 / fps, t));
 }

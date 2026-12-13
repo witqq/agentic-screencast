@@ -56,3 +56,30 @@ test("unknown authored moments fail without a silent fallback and plain pages ke
     await assert.rejects(author.evaluate(() => window.renderAt!(2)), /Missing or ambiguous authored page moment: missing/);
   } finally { await browser.close(); }
 });
+
+test("custom pages seek in both directions and hold a measured or silent interval", async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const named of [true, false]) {
+      const page = await browser.newPage();
+      await page.setContent(`<html data-sc-page><body><script>
+        window.renderAt = (t, api) => {
+          const u = ${named ? 'api.progress(t,"move")' : 'api.progress(t,1,3)'};
+          const box = {x: 100*u, y: 0, width: 10, height: 10};
+          const crop = api.frame([box], {width: 100, height: 100}, 5);
+          document.body.textContent = u + ":" + api.project(box, crop, {...crop,width:100,height:100}).x;
+        };
+      </script></body></html>`);
+      await page.addScriptTag({ content: stageSource });
+      await page.evaluate(n => window.__stage.mount(n ? {
+        duration: 5, starts: [1], spoken: 3, beatMoments: ["move"]
+      } : {duration: 5}), named);
+      const positions = await page.evaluate(() => [0,2,3,5,2].map(t => {
+        window.renderAt!(t);
+        return document.body.textContent;
+      }));
+      assert.deepEqual(positions, ["0:20", "0.5:70", "1:120", "1:120", "0.5:70"]);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});

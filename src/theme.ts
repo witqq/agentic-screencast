@@ -2645,11 +2645,6 @@ export function themeLabel(name: string, scheme?: Scheme): { label: string; inpu
   return { label: `${name} (${scheme})`, input: JSON.stringify({ preset: name, scheme }) };
 }
 
-/** Прежний отпечаток — по всей теме; им записаны дубли, снятые до `of: "baked"`. */
-export function wholeThemeFingerprint(vars: ThemeVars): string {
-  return fnv(JSON.stringify(Object.keys(vars).sort().map((k) => [k, vars[k]])));
-}
-
 /**
  * Цвет темы в записи ffmpeg: `#rrggbb` → `0xRRGGBB`, `#rrggbbaa` → `0xRRGGBB@a`. Токены, которые
  * читает ffmpeg, разбор темы уже проверил на эту запись, поэтому умолчания здесь нет.

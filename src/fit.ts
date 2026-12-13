@@ -55,8 +55,25 @@ export function clipToFrame(rect: readonly [number, number, number, number], cli
   const sw = clip.width * k, sh = clip.height * k;
   const ox = cover ? -(sw - frame.width) * fit!.x : (frame.width - sw) / 2;
   const oy = cover ? -(sh - frame.height) * fit!.y : (frame.height - sh) / 2;
-  const x0 = Math.max(0, (ox + rect[0] * sw) / frame.width), y0 = Math.max(0, (oy + rect[1] * sh) / frame.height);
-  const x1 = Math.min(1, (ox + (rect[0] + rect[2]) * sw) / frame.width), y1 = Math.min(1, (oy + (rect[1] + rect[3]) * sh) / frame.height);
+  // A point can leave the viewport. Keep it unclamped until its consumer
+  // decides whether to clip a cursor path or discard an invisible click.
+  const x = (ox + rect[0] * sw) / frame.width, y = (oy + rect[1] * sh) / frame.height;
+  if (rect[2]===0 && rect[3]===0) return [x,y,0,0];
+  const x0 = Math.max(0,ox/frame.width,x), y0 = Math.max(0,oy/frame.height,y);
+  const x1 = Math.min(1,(ox+sw)/frame.width, (ox + (rect[0] + rect[2]) * sw) / frame.width), y1 = Math.min(1,(oy+sh)/frame.height, (oy + (rect[1] + rect[3]) * sh) / frame.height);
   const r = (v: number): number => Math.round(v * 10000) / 10000;
-  return [r(x0), r(y0), r(Math.max(0.0001, x1 - x0)), r(Math.max(0.0001, y1 - y0))];
+  const extent = (start:number,end:number) => Math.max(0,Math.min(1-r(start),r(end-start)));
+  return [r(x0), r(y0), extent(x0,x1), extent(y0,y1)];
+}
+
+/** A required area cannot use the zero-sized representation of a cursor point. */
+export function namedClipArea(ref:string, rect:Parameters<typeof clipToFrame>[0],
+  clip:Parameters<typeof clipToFrame>[1]|undefined, frame:Parameters<typeof clipToFrame>[2],fit:Fit|undefined) {
+  if(!clip || ![clip.width,clip.height].every(v=>Number.isFinite(v)&&v>0))throw new Error(ref+": recorded size required");
+  if(!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isFinite))throw new Error(ref+": invalid recording area");
+  const area=clipToFrame(rect,clip,frame,fit);
+  if (!area.every(Number.isFinite) || area[2]<=0 || area[3]<=0) {
+    throw new Error(`${ref}: recorded target outside frame after fitting`);
+  }
+  return area;
 }

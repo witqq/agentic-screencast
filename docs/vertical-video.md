@@ -69,8 +69,7 @@ Two conservative zones for one master, each margin the worst of all platforms on
 
 The bottom-right corner is covered on every platform, so both zones lean left [2][9][10][30].
 Check the applicable zone using the layout and report warnings. Before an authorized publication,
-the owner can check the platform's presentation [2][3][4]. Agent preview follows the
-[media permissions](workflows.md#technical-verification-and-handoff).
+the owner can check the platform's presentation [2][3][4]. Check the [local preview](workflows.md#technical-verification-and-handoff) at phone size.
 
 **These zones are for a feed only.** A vertical film sent in a messenger, shown to colleagues on a
 phone or embedded in a page has no buttons over it, and the feed's zone only shrinks the text and

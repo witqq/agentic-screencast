@@ -992,9 +992,7 @@ window.__stage = (() => {
     // Не затираем её, а вызываем вместе со своей: иначе элементы слайда
     // никогда не появятся — они ждут именно её.
     const pageRenderAt = typeof window.renderAt === "function" ? window.renderAt : null;
-    const pageTimeline: AuthoredPageTimeline | undefined = own && pageRenderAt ? {
-      duration: s.duration,
-      moment(name: string) {
+    const pageTimeline: AuthoredPageTimeline | undefined = own && pageRenderAt ? createPageTimeline(s.duration, (name: string) => {
         const names = s.beatMoments ?? [];
         const index = names.indexOf(name);
         if (!name || index < 0 || names.lastIndexOf(name) !== index) {
@@ -1002,8 +1000,7 @@ window.__stage = (() => {
         }
         const beat = `b${index + 1}`;
         return { start: at(beat), end: at(`${beat}.end`) };
-      },
-    } : undefined;
+    }) : undefined;
     window.renderAt = (t: number): void => {
       if (pageTimeline) pageRenderAt?.(t, pageTimeline);
       else pageRenderAt?.(t);
@@ -3582,7 +3579,12 @@ window.__stage = (() => {
     return y;
   }
 
-  return { mount, renderAt, inspectFocus, observeFocus, targetRect, moving, focusX: () => focusPoint, rectOf, fontPx, cutText, smallText, floor,
+  function moments() {
+    return (scene?.beatMoments ?? []).flatMap((name, i) => name
+      ? [{name, start: at(`b${i + 1}`), end: at(`b${i + 1}.end`)}] : []);
+  }
+
+  return { mount, moments, renderAt, inspectFocus, observeFocus, targetRect, moving, focusX: () => focusPoint, rectOf, fontPx, cutText, smallText, floor,
     materialRects: () => sourceMaterialRects(parseFloat(getComputedStyle(document.documentElement).zoom) || 1),
     captionLines: () => captionMost, outsideSafe, visibleText, shown, get scene() { return scene; } };
 })();

@@ -39,6 +39,7 @@ if (candidate?.name !== "agentic-screencast" || candidate?.version !== readManif
 
 const files = candidate.files.map(({ path, mode }) => ({ path, mode }));
 const paths = files.map(({ path }) => path);
+if (paths.includes("src/page.js")) throw new Error("Page helper emitted outside dist");
 const required = [
   "package.json",
   "README.md",
@@ -60,6 +61,8 @@ const required = [
   "dist/agentic-screencast.js",
   "dist/capture.js",
   "dist/capture.d.ts",
+  "dist/page.d.ts",
+  "dist/page.js",
   "dist/record-ui/index.html",
   "dist/record-ui/index.js",
   "example/story.md",
@@ -109,6 +112,11 @@ try {
     'import { recordTake, capturePage } from "agentic-screencast/capture"; console.log(typeof recordTake, typeof capturePage)'],
   { cwd: consumer, encoding: "utf8" }).trim();
   if (capture !== "function function") throw new Error("installed capture API is unavailable");
+  writeFileSync(resolve(consumer, "page.mts"), `import { createPageTimeline, type AuthoredPageTimeline } from "agentic-screencast/page";
+const page: AuthoredPageTimeline = createPageTimeline(8);
+if (page.progress(4, 2, 6) !== 0.5) throw Error("Page timing unavailable");`);
+  execFileSync(process.execPath, [resolve(root, "node_modules/typescript/bin/tsc"), "--target", "ES2022", "--module", "NodeNext", "--strict", "page.mts"], { cwd: consumer });
+  execFileSync(process.execPath, ["page.mjs"], { cwd: consumer });
   JSON.parse(execFileSync(binary, ["schema"], { cwd: consumer, encoding: "utf8" }));
   const atlas = JSON.parse(execFileSync(binary, ["atlas", "--json"], { cwd: consumer, encoding: "utf8" }));
   if (!atlas.kinds.some((kind) => kind.name === "slides.perspective") || !atlas.commands.includes("atlas")) {

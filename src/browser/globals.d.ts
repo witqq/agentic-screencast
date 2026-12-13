@@ -167,6 +167,7 @@ interface StageClip { x: number; y: number; width: number; height: number }
 declare function intersectsVisibleRect(rect: DOMRect, element: Element, clip?: StageClip, includeOwnClip?: boolean, entire?: boolean): boolean;
 
 interface StageApi {
+  moments(): Array<{name:string; start:number; end:number}>;
   mount(scene: StageScene): void;
   inspectFocus(authoredMotion?: boolean): StageFocusInspection[];
   observeFocus(clip?: StageClip): StageFocusState;
@@ -195,15 +196,19 @@ interface StageApi {
 
 interface ClockApi {
   seek(tSeconds: number): void;
+  settle(render: () => unknown): Promise<void>;
   hasAnimations(): boolean;
   now(): number;
   realNow(): number;
 }
 
+// The stage only passes this opaque value through. Do not import node-side modules
+// here: the standalone browser compiler would emit them into the source directory.
 interface AuthoredPageTimeline {
   readonly duration: number;
   moment(name: string): { start: number; end: number };
 }
+declare function createPageTimeline(duration: number, resolve: AuthoredPageTimeline["moment"]): AuthoredPageTimeline;
 
 interface Window {
   __scOverviewPhase?: (time: number, duration: number, firstFocus?: number) => number;

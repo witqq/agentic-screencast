@@ -23,8 +23,21 @@
     }
   };
 
+  // A sampled model may wait for more than one layout pass. Drain requests
+  // only while its promise is pending, keeping the scene timestamp fixed.
+  let settling = false;
+  let queued = false;
+  function schedulePass(): void {
+    if (!settling || queued || !rafQueue.length) return;
+    queued = true;
+    window.setTimeout(() => {
+      queued = false;
+      if (settling) flushRaf(now);
+    }, 0);
+  }
   window.requestAnimationFrame = (cb: FrameRequestCallback): number => {
     rafQueue.push({ id: ++rafId, cb });
+    schedulePass();
     return rafId;
   };
   window.cancelAnimationFrame = (id: number): void => {
@@ -98,6 +111,18 @@
 
       // 4. Отложенные колбэки анимации.
       flushRaf(now);
+    },
+    async settle(render) {
+      if (settling) throw new Error("Overlapping model renders");
+      settling = true;
+      const limit = window.setTimeout(() => { settling = false; }, 3000);
+      try {
+        schedulePass();
+        await render();
+      } finally {
+        settling = false;
+        window.clearTimeout(limit);
+      }
     },
     now: () => now,
     realNow: realPerfNow,

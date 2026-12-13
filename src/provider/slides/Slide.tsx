@@ -255,10 +255,13 @@ function Chapter({ s, w }: Props): JSX.Element {
 /** Сравнение в две колонки: слева «без», справа «с». */
 function Compare({ s, w }: Props): JSX.Element {
   const n = s.note ? 3 : 2;
+  // Only short measurements share display type. Prose and mixed lists keep their reading measure.
+  const measurements = [s.left, s.right].every(col => col?.text && !col.items?.length &&
+    col.text.length <= 8 && col.title.length <= 24 && numberParts(col.text) !== null);
   return (
     <>
       <Head s={s} kicker={s.kicker ?? w.compare} title={s.title} />
-      <div className="cols">
+      <div className="cols" data-measures={measurements ? "" : undefined}>
         <Reveal at={at(s, 0, n)} enter={enterOf(s, "left", 0)}><ColumnCard col={s.left!} dflt="bad" /></Reveal>
         <Reveal at={at(s, 1, n)} enter={enterOf(s, "right", 1)}><ColumnCard col={s.right!} dflt="good" /></Reveal>
       </div>

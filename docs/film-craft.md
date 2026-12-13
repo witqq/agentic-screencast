@@ -3,7 +3,7 @@
 Consult a rule when it helps you decide or repair something. Keep its condition with the advice. A counterexample explains one failure. Borrow a technique only when its purpose fits the viewer and the available evidence. For exact fields use `agentic-screencast help <topic>`. For alternative ways to develop a story see the [scenario playbook](scenario-playbook.md). Start from [the skill](../skills/agentic-screencast/SKILL.md) for a new assignment.
 
 Use the authored scene, current build report and measured observations to apply checks in this guide.
-Opening rendered media for an agent review follows the [media permissions](workflows.md#technical-verification-and-handoff).
+Follow the [local review guidance](workflows.md#technical-verification-and-handoff) when inspecting rendered media.
 
 ## 1. Choose the form for the viewer
 
@@ -97,7 +97,7 @@ Check motion during the interval that carries the action. Two frames half a seco
 
 Use the build report to check the export duration, frame size and audio streams. Check the planned interval and the recorded observations for each claim about motion or readability. A motion probe can compare two frames 0.4–0.5 seconds apart in the intended interval. Check that orientation and reading holds keep a readable state. Match captions and card changes to their authored moments and verify overlap and numerical claims using the relevant evidence.
 
-**Counter-example.** A promised spring that never moves or an unintentionally static slide can pass a scenario review. Check the measured interval and authored target where the action should happen. Use an agent preview only as permitted by the [production route](workflows.md#technical-verification-and-handoff).
+**Counter-example.** A promised spring that never moves or an unintentionally static slide can pass a scenario review. Check the measured interval and authored target where the action should happen. Watch that interval at playback speed.
 
 ## 15. Resolve only consequential unknowns
 
@@ -240,7 +240,7 @@ without them, or replace them with something the product would really contain.
 
 ## 31. Check captions against the actual moment
 
-When a caption describes an action, compare it with the actual frame at that cue. Use the source, measured beat timing and target observations. If those leave a doubt, inspect the relevant frame within the permitted review scope. If it shows a different state, move the cue or correct the words (rule 16).
+When a caption describes an action, check the state at that cue. Use the source, measured beat timing and target observations. If those leave a doubt, inspect the relevant frame. If it shows a different state, move the cue or correct the words (rule 16).
 
 **Counter-example.** A caption about an image entering from beyond the slide edge is false if that image is absent from the current document. Check the corresponding observation and caption against the current scene.
 
@@ -293,7 +293,7 @@ say what is wrong.
 The author knows where a card must read, a loupe must sit over its subject, a subtitle must stay off
 a slide. Write those moments into the scene (`stills: b2+0.3 :: the card is readable`); the build
 writes them to files beside the film. The build report names the actual time for each moment.
-Target any permitted preview at that time.
+Preview that moment.
 
 ## 38. A change of look rebuilds what the look is baked into
 
@@ -377,14 +377,14 @@ to the story, the genre and the material. Read the source and staged changes aga
 
 ## 49. The quality bar depends on the audience
 
-Watch at the size and in the conditions the audience will experience. Colleagues may need a precise reproducible step. A first-time visitor may need the situation explained without sound. An expert may need a caveat more than another introduction. See [voice and permissions](workflows.md#voice-and-permissions).
+Start with the source and build observations. Inspect the export under the audience's viewing conditions. Colleagues may need a precise reproducible step. A first-time visitor may need the situation explained without sound. An expert may need a caveat more than another introduction. See [voice and permissions](workflows.md#voice-and-permissions).
 
 **Counter-example.** An internal introductory player may be inadequate for an external audience. Choose the player for the stated audience; obtain the voice choice independently.
 
 ## 50. Camera moves need time — lint estimates it, the build measures it
 
 A camera move needs time to arrive, hold and leave; `help overlay` gives the minimum hold and gap.
-`lint` estimates the timing from the beats. The build measures the actual move. Stills are available for approved visual inspection.
+`lint` estimates the timing from the beats. The build measures the actual move. Inspect the stills to confirm that the intended action is visible.
 
 **Counter-example.** Focus moves that collide with an overlay can appear valid at estimated narration times. Inspect their positions using the final measured speech.
 
@@ -435,8 +435,7 @@ Seconds counted by hand from a mark go stale the moment the take is recorded aga
 
 When resolution or layout is uncertain, record three seconds with the intended viewport, scale and
 theme. Check the physical recording dimensions, source layout and font sizes against the export.
-If the numbers leave a question about full-size clarity, use a human check or a preview authorized
-under the [media permissions](workflows.md#technical-verification-and-handoff).
+If the numbers leave a question about full-size clarity, inspect the local frame at the intended size.
 `help capture` explains how the tool sizes the recording.
 
 **Counter-example.** A 432×768 CSS viewport recorded with device scale factor 2.5 can produce a small picture in a 1080×1920 output when recording scale is misconfigured. Verify viewport, output scale and font size on a short probe before the whole take.

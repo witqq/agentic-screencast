@@ -108,6 +108,7 @@ export function loupeGraph(items: LoupeAt[], frame: { width: number; height: num
  * теряла бы поколение качества — ровно там, где она обязана остаться прежней.
  */
 export function withLoupes(filter: string[], items: LoupeAt[], frame: { width: number; height: number }, theme?: ThemeVars): string[] {
+  items=items.filter(({rect})=>loupeVisible(rect,frame));
   if (!items.length) return filter;
   if (filter[0] === "-vf") return ["-filter_complex", `[0:v]${filter[1]}[pre];${loupeGraph(items, frame, theme, "[pre]")}`, "-map", "[v]"];
   if (filter[0] === "-filter_complex") {
@@ -115,4 +116,12 @@ export function withLoupes(filter: string[], items: LoupeAt[], frame: { width: n
     return ["-filter_complex", `${graph};${loupeGraph(items, frame, theme, "[pre]")}`, "-map", "[v]"];
   }
   return ["-filter_complex", loupeGraph(items, frame, theme), "-map", "[v]"];
+}
+
+/** Test the same support for reporting and compositing. A point on an edge is
+ * a valid anchor, but an area that merely touches the edge has no pixels. */
+export function loupeVisible(rect:LoupeAt["rect"], frame:{width:number;height:number}) {
+  const within=(start:number,length:number,limit:number)=>length===0
+    ? start>=0 && start<=limit : length>0 && start<limit && start+length>0;
+  return within(rect.left,rect.width,frame.width) && within(rect.top,rect.height,frame.height);
 }

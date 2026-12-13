@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { DEVICE_CSS, deviceMarkup, deviceScene, type Device } from "./device.js";
+import { DEVICE_CSS, deviceMarkup, deviceProjection, deviceScene, type Device } from "./device.js";
 import { clipToFrame, type Fit } from "./fit.js";
 import { trimMarks, type TakeMarks, type Trim } from "./marks.js";
 import { msg } from "./msg.js";
@@ -88,10 +88,26 @@ function videoSize(file: string) {
   return { width, height };
 }
 
+/** Fractional locator coordinates describe a viewport. Padded recordings need
+ * an explicit placement that capture metadata does not supply. */
+export function recordingSize(file:string, viewport?: {width:number;height:number}) {
+  const size=videoSize(file);
+  if (viewport && (!(viewport.width>0 && viewport.height>0)
+    || size.width * viewport.height !== size.height * viewport.width)) {
+    throw new Error(`Recorded viewport and video aspect ratios differ: ${file}`);
+  }
+  return size;
+}
+
 /** Explicit recording marks take precedence over names from the capture sidecar. */
 export function clipMarks(capture: TakeMarks | undefined, extra?: Record<string, number>): TakeMarks | undefined {
   if (!extra) return capture;
   return { trimmed: 0, clicks: [], ...capture, marks: { ...capture?.marks, ...extra } };
+}
+
+/** Time marks and an explicit numeric camera do not require pointer geometry. */
+export function needsTakeGeometry(autoZoom: unknown, overlay?:SceneOverlay): boolean {
+  return Boolean(autoZoom || overlay?.camera?.some(c=>c.follow));
 }
 
 /** Place recorded interactions in the unzoomed frame at their actual playback times.
@@ -102,10 +118,19 @@ export function cameraTake(file: string, capture: TakeMarks | undefined,
   if (!take) return undefined;
   const steps = scene.speed ?? [];
   const at = (t: number) => filmTimeOf(steps, t);
-  const size = scene.device || !(take.clicks.length || take.actions?.length || take.path?.length) ? frame : videoSize(file);
-  const project = (point: { t: number; x: number; y: number }) => {
+  const recorded = take.clicks.length || take.actions?.length || take.path?.length ? recordingSize(file,take.size) : frame;
+  // Cues are built in clip fractions, and then moved by deviceScene. The path
+  // goes directly to the camera and must already be in frame fractions.
+  const size = scene.device ? frame : recorded;
+  const device = scene.device && deviceProjection(scene.device,recorded.width/recorded.height,frame.width,frame.height);
+  const pointInFrame = (point: { t: number; x: number; y: number }) => {
     const [x, y] = clipToFrame([point.x, point.y, 0, 0], size, frame, scene.fit);
-    return { t: at(point.t), x: Math.min(1, x), y: Math.min(1, y) };
+    return {t:at(point.t),x,y};
+  };
+  const clamp=(n:number)=>Math.round(Math.max(0,Math.min(1,n))*10000)/10000;
+  const project = (point: { t: number; x: number; y: number }) => {
+    const {t,x,y}=pointInFrame(point);
+    return {t,x:clamp(x),y:clamp(y)};
   };
   // Insert the cursor position at a change of rate, and again at the end of a hold.
   // Otherwise linear interpolation moves the cursor while the source image is frozen.
@@ -121,11 +146,18 @@ export function cameraTake(file: string, capture: TakeMarks | undefined,
     }
     path.sort((a, b) => a.t - b.t);
   }
-  return { ...take, clicks: take.clicks.map(project), path,
-    actions: take.actions?.map(action => ({
-      ...action, t: at(action.t), end: at(action.end),
-      ...(action.rect ? { rect: clipToFrame(action.rect, size, frame, scene.fit) } : {}),
-    })) };
+  if(device && path) for(const p of path) {
+    [p.x,p.y]=device.map([p.x,p.y,0,0]);
+  }
+  return { ...take, clicks: take.clicks.filter(point=>{
+      const {x,y}=pointInFrame(point);
+      return [point.x,point.y,x,y].every(n=>n>=0&&n<=1);
+    }).map(project), path,
+    actions: take.actions?.flatMap(action => {
+      const rect=action.rect && clipToFrame(action.rect, size, frame, scene.fit);
+      if (rect && !(rect[2]>0 && rect[3]>0)) return [];
+      return [{...action, t:at(action.t), end:at(action.end), ...(rect ? {rect} : {})}];
+    }) };
 }
 
 export function clipDevice(file: string, device: Device | undefined, frame: { width: number; height: number },

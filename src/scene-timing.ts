@@ -1,6 +1,6 @@
 import { parseOverlay, type SceneOverlay } from "./overlay.js";
 import { anchorSeconds, estimateBeats, spotlightOverlay, type Spotlight } from "./spotlight.js";
-import type { SpeedStep } from "./speed.js";
+import { filmTimeOf, type SpeedStep } from "./speed.js";
 
 type BeatText = { text: string; speech?: string };
 export type SpeechTiming = { starts: number[]; ends: number[]; spoken: number };
@@ -15,18 +15,39 @@ export function tailForTransition(tail: number | undefined, incoming?: { duratio
   return Math.max(tail ?? 0.4, incoming ? incoming.duration + 0.15 : 0);
 }
 
+/** Numeric stops already use playback seconds. Only a recording mark follows an edit. */
+export function freezeSecond(scene: { freezeAt?: number; freezeMark?: string }, speed?: SpeedStep[]) {
+  return scene.freezeMark && scene.freezeAt !== undefined && speed?.length
+    ? filmTimeOf(speed, scene.freezeAt) : scene.freezeAt;
+}
+
+/** A moving clip includes its closing boundary. A still has only the displayed instant. */
+export function visibleMarkSecond(scene: {freezeAt?: number; speed?: SpeedStep[]}, clip: number, duration: number) {
+  const local = filmTimeOf(scene.speed ?? [], clip);
+  if (scene.freezeAt !== undefined) return Math.abs(scene.freezeAt - local) < 1e-8 ? 0 : undefined;
+  return local >= 0 && local <= duration ? local : undefined;
+}
+
 /** Resolve both forms of scene overlay against one speech timeline. */
 export function timedOverlay(scene: {
-  duration?: number; video?: unknown; overlayRaw?: unknown; overlay?: SceneOverlay; spotlight?: Spotlight[]; speed?: SpeedStep[];
+  freezeAt?: number; freezeMark?: string;
+  duration?: number; video?: unknown; overlayRaw?: import("./source.js").PitchScene["overlayRaw"]; overlay?: SceneOverlay; spotlight?: Spotlight[]; speed?: SpeedStep[];
 }, timing: SpeechTiming, materialDuration = 0) {
   const { starts, ends, spoken } = timing;
   const duration = Math.max(spoken, scene.duration ?? 0, materialDuration);
-  const overlay = scene.overlayRaw
-    ? parseOverlay(String(scene.overlayRaw), anchor => anchorSeconds(anchor, starts, duration, ends)) : scene.overlay;
+  const overlayAt = (speed: SpeedStep[]) => {
+    const raw = scene.overlayRaw;
+    if (!raw) return scene.overlay;
+    const json = typeof raw === "string" ? raw : JSON.stringify(JSON.parse(raw.json, (key, value) =>
+      key === "at" && typeof value === "string" && Object.hasOwn(raw.marks, value)
+        ? filmTimeOf(speed, raw.marks[value]!) : value));
+    return parseOverlay(json, anchor => anchorSeconds(anchor, starts, duration, ends));
+  };
   const resolved = scene.spotlight?.length
-    ? spotlightOverlay(scene.spotlight, overlay, { starts, ends, duration, video: Boolean(scene.video) })
-    : { overlay, compiled: undefined };
-  return { ...resolved, speed: resolved.compiled?.speed.length ? resolved.compiled.speed : scene.speed };
+    ? spotlightOverlay(scene.spotlight, overlayAt, { starts, ends, duration, video: Boolean(scene.video) })
+    : { overlay: overlayAt([]), compiled: undefined };
+  const speed = resolved.compiled?.speed.length ? resolved.compiled.speed : scene.speed;
+  return { ...resolved, speed, freezeAt: freezeSecond(scene, speed) };
 }
 
 /** An unvoiced, unfrozen take supplies its own duration unless the author gives one. */

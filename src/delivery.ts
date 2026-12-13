@@ -5,7 +5,13 @@ import { dirname, relative, resolve } from "node:path";
 import { recordingPath } from "./voice/recorded.js";
 import type { VoiceData } from "./voice/types.js";
 import { speechPlan } from "./speech-plan.js";
-import { materialFileOf, parseSceneMusic, parseSfx, parseSource, specOf, speechLeadOf, type Source } from "./source.js";
+import { existsSync } from "node:fs";
+import { emojiFile, emojiIn } from "./emoji.js";
+import { emojiTexts } from "./stage-assets.js";
+import { slideDestination } from "./generate.js";
+import { toPitch } from "./source.js";
+import { parseOverlay } from "./overlay.js";
+import { materialFileOf, overlayMoment, parseSceneMusic, parseSfx, parseSource, specOf, speechLeadOf, type Source } from "./source.js";
 import { parseTransition } from "./transition.js";
 import { hasCompleteFilmAudit, type FilmAudit } from "./film-audit.js";
 
@@ -21,6 +27,11 @@ function materialInputs(source: Source): Set<string> {
   for (const [index, scene] of source.scenes.entries()) {
     const spec = specOf(scene, source.providers);
     if (spec.fileField) files.add(materialFileOf(source, scene, spec).file);
+    if (scene.fields.overlay) {
+      // Sticker bytes are embedded by the stage before the browser observes requests.
+      const overlay = parseOverlay(scene.fields.overlay, overlayMoment(scene.beats,scene.fields,source.voice));
+      for (const sticker of overlay.stickers ?? []) if (sticker.image) files.add(sticker.image);
+    }
     if (scene.provider === "slides") {
       for (const field of ["file", "image", "fill", "after", "data"]) {
         const path = scene.fields[field];
@@ -41,6 +52,20 @@ function materialInputs(source: Source): Set<string> {
   return files;
 }
 
+// Preserve failed lookups as well: a new local glyph takes precedence over a bundled fallback.
+function customGlyphs(source: Source) {
+  const files = new Set<string>();
+  if (source.emoji) {
+    const dirs = [resolve(source.dir,source.emoji.dir)];
+    for (const scene of toPitch(source,slideDestination(source).generated).scenes) {
+      const texts = emojiTexts(scene,source.dir);
+      for (const item of scene.spotlight ?? []) if (item.card) texts.push(item.card.title,item.card.body ?? "");
+      for (const glyph of new Set(texts.flatMap(emojiIn))) emojiFile(glyph,dirs,file=>files.add(file));
+    }
+  }
+  return files;
+}
+
 export async function sceneSourceInputs(source: Source, compilerFiles: string[], voice: VoiceData) {
   const files = materialInputs(source);
   // Report's compiler lists its source entries and partials independently of the direct materials.
@@ -52,7 +77,10 @@ export async function sceneSourceInputs(source: Source, compilerFiles: string[],
     for (const scene of speechPlan(source,voice).scenes) for (const beat of scene.beats) files.add(relative(source.dir,recordingPath(beat.speech,voice)));
   }
   const required = await Promise.all([...files].map(async path => ({path, digest: await fileDigest(resolve(source.dir, path))})));
-  return [...required, ...(source.resolvedInputs ?? []).map(input => ({path:relative(source.dir,input.path), digest:input.digest, optional:true}))];
+  const glyphs=await Promise.all([...customGlyphs(source)].map(async file=>({
+    path:relative(source.dir,file),digest:existsSync(file)?await fileDigest(file):null,optional:true,
+  })));
+  return [...required, ...glyphs, ...(source.resolvedInputs ?? []).map(input => ({path:relative(source.dir,input.path), digest:input.digest, optional:true}))];
 }
 
 export async function verifyDelivery(sourcePath: string, film: string) {
@@ -108,15 +136,23 @@ export async function verifyDeliveryReport(sourcePath: string, film: string, rep
       !Array.isArray(report.scenes) || report.scenes.length !== source.scenes.length) throw new Error("Incomplete scene or narration evidence.");
   if (source.scenes.some((scene, index) => report.scenes[index]?.id !== scene.id)) throw new Error("Scene evidence differs from the story.");
   if (!validSceneTimeline(report.scenes, report.audit.expected)) throw new Error("Scene durations differ from the audited timeline.");
+  const glyphs=customGlyphs(source);
   const inputs = new Map<string,string>();
   for (const input of [...report.sourceInputs, ...report.scenes.flatMap((s: {inputs?: unknown[]}) => s.inputs ?? [])]) {
     if (input.optional && input.digest === null) {
       // Only an absent optional source observation can verify absence.
+      if (glyphs.has(resolve(root,input.path)) && !existsSync(resolve(root,input.path))) continue;
       if (!(source.resolvedInputs ?? []).some(item => item.path === resolve(root,input.path) && item.digest === null)) throw new Error("Changed optional input: "+input.path);
       continue;
     }
     if (!input.digest || (inputs.has(input.path) && inputs.get(input.path) !== input.digest)) throw new Error("Conflicting input: "+input.path);
     inputs.set(input.path,input.digest);
+  }
+  for (const file of glyphs) {
+    if (!report.sourceInputs.some((input:{path:string;optional?:boolean;digest:string|null}) =>
+        input.optional && resolve(root,input.path)===file && (input.digest!==null)===existsSync(file))) {
+      throw new Error("Unbound emoji input: "+relative(root,file));
+    }
   }
   for (const path of materialInputs(source)) if (!inputs.has(path)) throw new Error("Unbound scene input: "+path);
   for (const [path,digest] of inputs) if (digest !== await fileDigest(resolve(root,path))) throw new Error("Changed scene input: "+path);

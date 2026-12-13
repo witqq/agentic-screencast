@@ -25,7 +25,7 @@ const fail = (why: string): never => {
 
 const voiceData = (): VoiceData => {
   const raw = arg("voice-json");
-  if (!raw) return { engine: arg("engine") ?? "stub", name: arg("voice") ?? "" };
+  if (!raw) return fail(msg("build.voiceObject"));
   return JSON.parse(raw) as VoiceData;
 };
 
@@ -47,7 +47,7 @@ const requireKnownVoice = async (engine: (typeof BUILTIN)[string], voice: VoiceD
 
 switch (cmd) {
   case "voices": {
-    const voice = voiceData();
+    const voice = rest.includes("--voice-json") ? voiceData() : { engine: arg("engine") ?? "stub" };
     console.log(JSON.stringify(await engineOf(voice).voices()));
     break;
   }
