@@ -70,6 +70,8 @@ const required = [
   "example/kinetic-video.md",
   "example/live-capture.mjs",
   "skills/agentic-screencast/SKILL.md",
+  "skills/agentic-screencast/check-workflow.mjs",
+  "skills/agentic-screencast/agentic-screencast-video.json",
   "assets/palettes/shared-palettes.json",
 ];
 for (const path of required) {
@@ -100,6 +102,15 @@ try {
     stdio: "pipe",
     env: { ...process.env, npm_config_cache: consumerCache },
   });
+  const installed = resolve(consumer, "node_modules/agentic-screencast");
+  const graphPath = "skills/agentic-screencast/agentic-screencast-video.json";
+  const repositoryGraph = resolve(root, graphPath);
+  const bundledGraph = resolve(installed, graphPath);
+  const checker = resolve(installed, "skills/agentic-screencast/check-workflow.mjs");
+  const checkedWorkflow = JSON.parse(execFileSync(process.execPath, [checker, bundledGraph, repositoryGraph], {
+    cwd: consumer, encoding: "utf8",
+  }));
+  if (!checkedWorkflow.matches) throw new Error("Installed workflow differs from the release source");
   const binary = resolve(consumer, "node_modules/.bin/agentic-screencast");
   chmodSync(binary, 0o755);
   const version = execFileSync(binary, ["--version"], { cwd: consumer, encoding: "utf8" }).trim();

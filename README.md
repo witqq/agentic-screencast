@@ -14,6 +14,8 @@ Start with the [Agentic Screencast skill](skills/agentic-screencast/SKILL.md), t
 
 The skill points to the [production route](docs/workflows.md) for a standalone or delegated film, a revision, or verification. You can ask Claude Code or Codex to install it and make a one-minute film about your export feature.
 
+With Moira connected, the skill [checks the workflow against this repository](docs/workflows.md#use-moira-when-connected) and runs `moira/agentic-screencast-video`. The npm package includes the [definition](skills/agentic-screencast/agentic-screencast-video.json) and its version check. Standalone production is available without Moira.
+
 ## Install
 
 You need Node.js 20 or newer. Install the package and the pinned Chromium browser:

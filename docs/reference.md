@@ -34,6 +34,8 @@ The skill selects the [production route](workflows.md) and points to the knowled
 so simply ask the agent, for example: *"Install the Agentic Screencast skill from
 skills/agentic-screencast in this repository and make a one-minute film about our export with it."*
 
+With Moira connected, the agent [verifies the workflow](workflows.md#use-moira-when-connected) and uses `moira/agentic-screencast-video`. The npm package includes the [definition](../skills/agentic-screencast/agentic-screencast-video.json) and its checker. Standalone production is available without Moira.
+
 The universal core lives in `src/`. The scenarios, snapshots, recordings and commands of a
 particular film belong to the external consumer project; this repository does not store them.
 
