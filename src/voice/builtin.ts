@@ -1,7 +1,7 @@
 // Поставляемые движки голоса. Питон не нужен ни одному: сеть, системная
 // команда и ffmpeg покрывают всё.
 //
-// Четверо синтезируют, пятый — `recorded` — не синтезирует, а находит
+// Движок `recorded` не синтезирует, а находит
 // записанное человеком. Он живёт в соседнем файле, потому что у него
 // своё устройство: хранилище, адресация по тексту реплики и настоящий
 // отпечаток. Договор при этом один на всех, и сборщик их не различает.
@@ -12,10 +12,11 @@
 import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { durationOf, ff, FFMPEG, FFPROBE } from "./audio.js";
-import { envKey } from "./env.js";
+import { personalKeyFile, providerKey } from "./credentials.js";
+import { openai } from "./openai.js";
 import { createSpeechKitRequest, speechkitPolicy } from "./speechkit-request.js";
 import { recorded } from "./recorded.js";
-import { msg } from "../msg.js";
+import { langOf, msg } from "../msg.js";
 import { CHANNELS, SAMPLE_RATE, type SynthResult, type VoiceData, type VoiceEngine } from "./types.js";
 
 export { durationOf };
@@ -34,18 +35,38 @@ const SPEECHKIT_URL = "https://tts.api.cloud.yandex.net/speech/v1/tts:synthesize
 const SPEECHKIT_VOICES = ["kuznetsov", "filipp", "ermil", "zahar", "john", "madi_ru",
   "alena", "jane", "marina", "omazh", "oksana", "sasha", "nastya"];
 
-export function speechkitVoiceSettings(voice: VoiceData) {
+function speechkitVoiceSettings(voice: VoiceData) {
   if (typeof voice.name !== "string" || !voice.name.trim()) throw new Error(msg("build.speechkitVoice"));
+  if (voice.key_env !== undefined) {
+    if (typeof voice.key_env !== "string" || !/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(voice.key_env)) {
+      throw new Error(langOf() === "ru" ? "SpeechKit: укажите имя переменной в key_env."
+        : "SpeechKit: key_env must name an environment variable.");
+    }
+    const variable = voice.key_env.toUpperCase();
+    if (Object.values(BUILTIN).some(e => e !== speechkit && e.credential?.env.toUpperCase() === variable)) {
+      throw new Error(langOf() === "ru" ? "SpeechKit: key_env зарезервирована для другого провайдера."
+        : "SpeechKit: key_env is reserved for another provider.");
+    }
+  }
   return { name: voice.name, lang: String(voice.lang ?? "ru-RU"), speed: String(voice.speed ?? 1) };
 }
 
-export function systemVoiceName(voice: VoiceData): string {
+function systemVoiceName(voice: VoiceData): string {
   return String(voice.name ?? "Milena");
 }
 
 /** Yandex SpeechKit: синтез по сети. Отвечает сырым потоком — заворачиваем. */
 const speechkit: VoiceEngine = {
   name: "speechkit",
+  credential: {
+    label: "Yandex SpeechKit", env: "CLOUD_KEY",
+    url: "https://yandex.cloud/en/docs/iam/operations/authentication/manage-api-keys",
+    guide: {
+      ru: "Создайте API-ключ сервисного аккаунта с ролью ai.speechkit-tts.user в нужном каталоге Yandex Cloud.",
+      en: "Create an API key for a service account with the ai.speechkit-tts.user role in your Yandex Cloud folder.",
+    },
+  },
+  settings: speechkitVoiceSettings,
   voices: () => SPEECHKIT_VOICES,
   async synth(text, voice, out) {
     const { name, lang, speed } = speechkitVoiceSettings(voice);
@@ -57,7 +78,7 @@ const speechkit: VoiceEngine = {
       format: "lpcm",
       sampleRateHertz: String(SAMPLE_RATE),
     });
-    const key = envKey(String(voice.key_env ?? "CLOUD_KEY"));
+    const key = providerKey(speechkit, voice.key_env == null ? undefined : String(voice.key_env));
     const audio = await speechkitRequest(SPEECHKIT_URL, {
       method: "POST",
       headers: { Authorization: `Api-Key ${key}`, "Content-Type": "application/x-www-form-urlencoded" },
@@ -88,7 +109,15 @@ const stub: VoiceEngine = {
 /** Системный синтез macOS: точка отсчёта, доступная без всего. */
 const say: VoiceEngine = {
   name: "say",
-  voices: () => [],
+  settings: voice => ({ name: systemVoiceName(voice) }),
+  voices() {
+    if (process.platform !== "darwin") return [];
+    const lines = execFileSync("/usr/bin/say", ["-v", "?"], { encoding: "utf8" });
+    return lines.split("\n").flatMap(line => {
+      const match = /^(.+?)\s+\S+\s+#/.exec(line);
+      return match ? [match[1]] : [];
+    });
+  },
   synth(text, voice, out) {
     const aiff = `${out}.aiff`;
     execFileSync("/usr/bin/say", ["-v", systemVoiceName(voice), "-o", aiff, text]);
@@ -110,6 +139,7 @@ const piper: VoiceEngine = {
 
 export const BUILTIN: Record<string, VoiceEngine> = {
   [speechkit.name]: speechkit,
+  [openai.name]: openai,
   [stub.name]: stub,
   [say.name]: say,
   [piper.name]: piper,
@@ -118,6 +148,18 @@ export const BUILTIN: Record<string, VoiceEngine> = {
 
 /** Есть ли поставляемый движок с таким именем. */
 export const isBuiltin = (name: string): boolean => Object.hasOwn(BUILTIN, name);
+
+export function executionOf(name: string) {
+  if (!isBuiltin(name)) return "external";
+  return BUILTIN[name].credential ? "network" : "local";
+}
+
+export async function voiceCatalog() {
+  return Promise.all(Object.values(BUILTIN).map(async engine => ({
+    engine: engine.name, voices: await engine.voices(), execution: executionOf(engine.name),
+    setup: !!engine.credential && process.platform !== "win32",
+  })));
+}
 
 /**
  * Ресурсы, которые поставляемые движки разрешают САМИ при нынешнем
@@ -131,6 +173,9 @@ export const isBuiltin = (name: string): boolean => Object.hasOwn(BUILTIN, name)
  */
 export function builtinPaths(): Record<string, string> {
   const out: Record<string, string> = { ffmpeg: FFMPEG, ffprobe: FFPROBE };
-  for (const e of Object.values(BUILTIN)) Object.assign(out, e.paths?.() ?? {});
+  for (const e of Object.values(BUILTIN)) {
+    Object.assign(out, e.paths?.() ?? {});
+    if (e.credential && process.platform !== "win32") out[`${e.name}KeyFile`] = personalKeyFile(e);
+  }
   return out;
 }

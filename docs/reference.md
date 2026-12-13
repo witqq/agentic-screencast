@@ -110,7 +110,8 @@ an unchanged camera does not re-record. The conditions and the fallback are in
 |---|---|---|
 | `AGENTIC_SCREENCAST_HOME` | data directory: sound and frame cache, voice recordings, default output | `./.agentic-screencast` |
 | `FFMPEG` | path to ffmpeg, if the one shipped as a dependency does not suit you | from `node_modules` |
-| `CLOUD_KEY` | Yandex SpeechKit key; read from the environment or from `.env` | — |
+| `OPENAI_API_KEY` | OpenAI project key with Realtime API access | — |
+| `CLOUD_KEY` | Yandex SpeechKit service account API key | — |
 | `SPEECHKIT_REQUEST_INTERVAL_MS` | minimum pause after a SpeechKit response body completes, milliseconds, integer 0–60000; environment or `.env` | `0` |
 | `SPEECHKIT_MAX_ATTEMPTS` | total attempts for transient SpeechKit HTTP/transport failures, integer 1–5; environment or `.env` | `3` |
 | `AGENTIC_SCREENCAST_LANG` | the language in which the tool talks to the person | from `LANG`, otherwise `en` |
@@ -125,7 +126,8 @@ an unchanged camera does not re-record. The conditions and the fallback are in
 | `AGENTIC_SCREENCAST_DEBUG` | `1` — a build failure is printed with the Node stack; without it, as one line `build failed: …` that names the scene and the reason | one line |
 | `AGENTIC_SCREENCAST_EMOJI_SET` | directory of an emoji image set instead of the shipped `assets/emoji` (Noto Emoji); an empty directory makes the build fail on the first emoji | the package's `assets/emoji` |
 
-The name of the key variable (`CLOUD_KEY`) is overridden by data: `key_env` in the voice.
+See [provider keys](#provider-keys) for lookup order, local storage and the SpeechKit `key_env` override.
+
 Snapshot capture has no variables of its own at all: the names are given by the consumer's
 settings as strings of the form `${NAME}`. An external voice engine may have as many
 variables of its own as it likes — it declares them itself;
@@ -199,7 +201,7 @@ Run `agentic-screencast plan --source story.md` with the intended build options 
 
 Use `captions: {"style":"none"}` to leave both the scene-caption bar and timed subtitles out of the picture. Add `"srt":true` to export the timed subtitle file independently. The report lists its path and SHA-256. For timed subtitles on pages and slides, use `"style":"subtitle"` or `"style":"karaoke"` with `"everywhere":true`.
 
-SpeechKit requires a voice name. Its plan includes the synthesis language and speed sent to the provider and the configured pitch shift, if used. The system `say` engine reports its effective name. For `recorded`, preparation checks the presence of the files located by the selected prepared beats. The build decodes the files.
+OpenAI and SpeechKit require a voice name. The plan reports `execution: "network"` for both, the model for OpenAI, the synthesis language and speed for SpeechKit, and any local pitch shift. Planning requires no API key and cannot confirm account access. The system `say` engine reports its effective name. For `recorded`, preparation checks the presence of the files located by the selected prepared beats. The build decodes the files.
 
 The `--out` path is resolved from the current directory; without it the file goes
 into the data directory (`$AGENTIC_SCREENCAST_HOME/pitch.mp4`). Build progress goes to the
@@ -777,20 +779,18 @@ remain blocking.
 
 ## The voice-engine contract
 
-Producing sound is placed outside the tool's boundary. An engine is an **ordinary
-program** that the tool runs; the tool knows nothing about its internals
-and never branches on its name. So an implementation can be
-written in any language without reading the tool's source.
-
-The engine is named in the voice data. If the name matches a shipped one,
-the shipped one runs; otherwise the name is treated as a command (a path or a name
-in `PATH`), and it may be given together with what to run it with.
+The film's `voice.engine` selects a built-in engine or an external program written in any language.
+For an external engine, give a path or a command in `PATH`, optionally with an interpreter.
+A complete `--voice-json` object replaces the film's voice for one command.
+These examples list names and check settings without synthesis.
 
 ```bash
+npx agentic-screencast voices --all
+npx agentic-screencast voices --engine openai
 npx agentic-screencast voices --engine speechkit
-npx agentic-screencast build --voice-json '{"engine":"speechkit","name":"kuznetsov","speed":1.2}'
-npx agentic-screencast build --voice-json '{"engine":"/path/python /path/voice.py","name":"baya","rules":"ru-latin"}'
-npx agentic-screencast voice-check
+npx agentic-screencast plan --source story.md --voice-json '{"engine":"openai","name":"marin"}'
+npx agentic-screencast plan --source story.md --voice-json '{"engine":"speechkit","name":"kuznetsov","speed":1.2}'
+npx agentic-screencast plan --source story.md --voice-json '{"engine":"/path/python /path/voice.py","name":"baya","rules":"ru-latin"}'
 ```
 
 ### What an engine must support
@@ -810,29 +810,97 @@ Requirements that must not be violated:
 - **The sound is WAV 48 kHz mono.** The tool derives the scene duration from its
   length; a compressed format or another sample rate gives a wrong number, and the picture
   drifts apart from the sound.
-- **The engine takes the access key from the environment.** It must not be put into
-  the voice data: the whole voice object goes into the cache key and into the build report.
-- **The fingerprint** (`probe`) is a string that changes if and only if
-  the sound would change for the same text and voice data. Synthesis
-  answers with an empty string: for it, the text and data determine the sound
-  completely. A non-empty one is returned by an engine whose sound comes from outside —
-  for example a voice recorded by a person: on re-recording it gives different sound
-  for the same text and data, and without a fingerprint the build would return the old
-  recording from the cache while looking successful.
+- **Keep credentials outside voice data.** External engines can read their keys from the
+  environment. Voice settings travel in command arguments and contribute to the cache key.
+- **The fingerprint** (`probe`) identifies an external source of sound such as a human recording.
+  Replacing a recording must change its fingerprint so the build picks up the new take.
+  A synthesizer returns an empty string to reuse a take for the same prepared text and
+  voice settings. A fresh synthesis can still sound different.
 
 The fingerprint is mixed into the cache key **only when it is non-empty**. So
 an empty fingerprint preserves the key of already synthesised lines.
 
-Conformance to the contract is checked by a program, not taken on trust:
-`agentic-screencast voice-check <command>` runs eight requirements against someone else's
-engine and names each violation individually.
+`agentic-screencast voice-check` exercises the built-in stub. To check an external engine,
+run `agentic-screencast voice-check <command>`. This check includes synthesis.
 
 ### Shipped engines
 
-Which engines are shipped, what each one needs and how to choose a voice is printed by
-`agentic-screencast help voice`; the engine's list of voices by `agentic-screencast
-voices`. The system voice (`say`) goes into a film only with the explicit permission
-of the owner. See [voice and permissions](workflows.md#voice-and-permissions).
+`agentic-screencast voices --all` lists built-in engines offline without keys. Each entry gives
+`engine`, voice names (`voices`), `execution` (`local` or `network`) and whether the key form is
+available on this system (`setup`). The catalog does not check credentials. Plain `voices`
+lists SpeechKit names. With an external command, `voices --engine` runs that program.
+The SpeechKit engine lists `kuznetsov`, a voice accepted by the API even though it is
+absent from the [published voice table](https://aistudio.yandex.ru/en/docs/speechkit/tts/voices).
+
+Use `stub` for drafts and automated checks, `recorded` for a human reading or `piper` with
+a local installation and model. The macOS `say` list depends on installed voices.
+Use a system voice only with the owner's explicit permission. See `agentic-screencast help voice`
+and [voice and permissions](workflows.md#voice-and-permissions).
+
+For OpenAI or SpeechKit, check the prepared words with `script --source story.md --speech --audience`
+using the same voice as the plan. Get the owner's permission to send those words to the
+chosen provider and incur charges. Even `build --keys-only` can incur charges for missing takes.
+Once the [provider key](#provider-keys) is available, use the authorized voice with `build`.
+For example, run `agentic-screencast build --source story.md --narration spoken --voice-json '{"engine":"openai","name":"marin"}'`
+for OpenAI or the following command for SpeechKit.
+
+```bash
+npx agentic-screencast build --voice-json '{"engine":"speechkit","name":"kuznetsov","speed":1.2}'
+```
+
+### Provider keys
+
+- **OpenAI.** In the intended API organization, [create a secret project key](https://platform.openai.com/api-keys)
+  with Realtime access. [API credits from an eligible ChatGPT subscription](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions)
+  can cover Realtime. Check activation, balance and expiration under Billing → Credit grants
+  in the linked API organization. Further usage may draw on purchased credits.
+- **Yandex SpeechKit.** Give a service account in your Yandex Cloud folder the
+  [`ai.speechkit-tts.user` role](https://aistudio.yandex.ru/en/docs/ai-studio/security/).
+  [Create its API key](https://yandex.cloud/en/docs/iam/operations/authentication/manage-api-keys).
+  The engine needs no separate folder ID.
+
+On macOS or Linux, run `agentic-screencast voices --setup openai` or
+`agentic-screencast voices --setup speechkit` on the owner's computer. The owner opens the
+printed one-time URL there and enters the key privately. The server listens on
+`127.0.0.1:3727` by default. Append `--port 0` to choose a free port. It stops on save,
+cancel or 15 minutes after launch. Saving makes no API call and grants no permission to spend.
+On Windows, set the provider's environment variable.
+
+Only a missing take needs a key. OpenAI looks for `OPENAI_API_KEY` and SpeechKit for
+`CLOUD_KEY` in the process environment, then in `.env` files up from the working directory and
+then up from the installation. Finally it checks its own personal file on macOS and Linux.
+An explicit SpeechKit `key_env` restricts lookup to that variable in the environment or
+`.env`, even for `"key_env":"CLOUD_KEY"`. An absent variable causes an error. Start the name
+with an ASCII letter or underscore, then use ASCII letters, digits, underscores, dots or
+hyphens. `OPENAI_API_KEY` is reserved for OpenAI regardless of case.
+
+`agentic-screencast paths` shows `openaiKeyFile` and `speechkitKeyFile` where supported,
+even before setup. The files `~/.config/agentic-screencast/openai.key` and
+`~/.config/agentic-screencast/speechkit.key` are shared across projects, independent of
+`AGENTIC_SCREENCAST_HOME`. They contain plain text (file mode `0600`, directory `0700`,
+no symlinks). Programs running as the owner can read them. The engine does not export
+saved values to child processes. To replace a saved key, rerun setup and confirm replacement.
+Check higher-priority sources if the account stays the same. Keep secrets out of chat,
+command arguments, scenarios, logs, Git and deployments.
+
+### OpenAI Realtime
+
+Set `voice: {"engine":"openai","name":"marin"}` in Markdown or use the same object
+as `voice` in Cinematic JSON. Pick a name from `voices --engine openai`. Only `pitch` and
+`rules` are optional. The model is [`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
+
+The engine sends each uncached beat separately. Spell out numbers in the spoken variant
+(`~` or `speech`) while keeping digits on screen. The engine compares the returned transcript
+with the prepared words, ignoring case, spacing, punctuation and Russian ё/е differences.
+Missing or changed words, a missing transcript or an incomplete stream stop the build
+without caching that take or retrying automatically. A rejected take may still cost money.
+Check the wording, access and quota before retrying. Listen for pronunciation and pauses
+even when the transcript matches. [Tell listeners clearly that the voice is AI-generated](https://developers.openai.com/api/docs/guides/text-to-speech).
+
+When the provider supplies token counts, the cached take's `.wav.json` includes `usage`
+with `inputText`, `cachedText`, `outputText` and `outputAudio`. Count each original
+synthesis once when estimating cost. A local `pitch` change reuses the original recording
+and copies its metadata. Check actual charges in the provider account.
 
 ### A film voiced with your own voice
 
@@ -944,22 +1012,6 @@ voice one scene with the final voice using `build --only <scene> --keys-only
 --voice-json '<voice>'`, divide its spoken-character count by its beats'
 `spoken` seconds in the report, and use the result as `cps`. The sound is
 cached for the final build.
-
-### SpeechKit access key
-
-The key is read **from the environment** (`CLOUD_KEY`), and if it is not there, from `.env`
-in the project root.
-
-Where to get it:
-
-1. In the Yandex Cloud console, create a **service account** in the required folder.
-2. Grant it the **`ai.speechkit-tts.user`** role (or higher).
-3. Create an **API key** for this account — that is the `CLOUD_KEY`.
-4. The folder identifier is **not needed**: with API-key authorisation the service
-   uses the service account's folder.
-
-The `kuznetsov` voice is not listed in the documentation's voice table, but the API
-accepts it. The shipped engine lists its supported voices; use `voices` for that list.
 
 ### SpeechKit request pacing and recovery
 

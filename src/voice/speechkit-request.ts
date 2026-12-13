@@ -47,8 +47,10 @@ export function createSpeechKitRequest(deps: Transport = {
           const response = await deps.request(url, init);
           if (response.ok) return await response.arrayBuffer();
           retryable = transient.has(response.status);
-          const detail = (await response.text()).slice(0, 300);
-          const requestId = response.headers.get("x-request-id");
+          const key = new Headers(init.headers).get("authorization")?.replace(/^Api-Key\s+/i, "");
+          const redact = (value: string) => key ? value.replaceAll(key, "[redacted]") : value;
+          const detail = redact(await response.text()).slice(0, 300);
+          const requestId = redact(response.headers.get("x-request-id") ?? "");
           const error = new Error(msg("speechkit.refused", { status: response.status,
             detail: `${detail}${requestId ? `; request-id ${requestId.slice(0, 128)}` : ""}` }));
           if (!retryable || attempt === policy.maxAttempts) throw error;

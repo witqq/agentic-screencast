@@ -42,7 +42,9 @@ Write the source directly or use `new <genre> --title "Your title"` for one edit
 
 ## Use the smallest useful preview
 
-For a new build, use `agentic-screencast plan --source <file>` to see effective settings. For cinematic scenes check where the direction came from. Override only what the material requires. For a local edit, inspect the affected scene and its joins. Use `script --visual --scene <id>` for framing, `--audience` for what the viewer receives or `script --speech` for pronunciation. Check the [voice and cost](../../docs/workflows.md#voice-and-permissions) before synthesis. A local stub provides timing without narration.
+For a new build, use `agentic-screencast plan --source <file>` to see effective settings. For cinematic scenes check where the direction came from. Override only what the material requires. For a local edit, inspect the affected scene and its joins. Use `script --visual --scene <id>` for framing, `--audience` for what the viewer receives or `script --speech` for pronunciation.
+
+When the film needs narration, follow [voice selection, provider setup and permission](../../docs/workflows.md#voice-and-permissions) before synthesis. Use `voices --all` to offer choices and `help voice` for connection details. A local stub provides timing without narration.
 
 Use `frames` for composition or `animatic` for cinematic motion. Build the requested file. [Review the local result](../../docs/workflows.md#technical-verification-and-handoff) at viewing size. Check the opening, decisive actions and joins, including the sound where present. Respect explicit limits and say what you could not assess. Use `handover` for technical findings. A passing measurement cannot tell whether a viewer understood the argument. Repair the responsible passage, source, framing or mix and check the affected result.
 

@@ -37,7 +37,7 @@ A parent workflow can supply the audience, format, approved narration and subjec
 
 Use `plan` to resolve the actual build settings before rendering. Keep the approved scenario, language, frame and voice settings aligned with the build. Communicate a missing source or a mismatch from the compact reports, naming the affected scene and beat. Return the final file, full build report and technical receipt to the parent for its delivery step.
 
-Compare the effective voice with the caller's approved choice. For SpeechKit, confirm the language and speed shown in the plan as well as the name. For a recording, resolve a detected missing beat before production.
+Compare the effective voice with the caller's approved choice. Check the model for OpenAI or the language and speed for SpeechKit. If setup is missing, follow [voice and permissions](#voice-and-permissions) through the caller. For a recording, resolve a detected missing beat before production.
 
 ## Existing material and revisions
 
@@ -92,7 +92,10 @@ Keep only the dimensions that matter to the film. Prefer evidence and inexpensiv
 
 Resolve whether the film should speak, which voice is authorized and which language is intended. Use the owner's current request or accepted choice for this work. An unattended draft can use the local stub with captions. An explicitly silent export uses `--narration silent` and contains no audio stream. An explicitly spoken export uses `--narration spoken` and requires an authorized real voice. Check actual settings with `plan` before production.
 
-- For synthesis, see `help voice` and `voices`. Keep credentials in the environment or a local `.env` and outside the scenario, command arguments and report. Network engines can charge per beat. Request authorization before first use where it is missing.
+- For synthesis, run `agentic-screencast voices --all` offline and offer a short list suited to the language and delivery. Keep an approved choice. The catalog describes supported voices. Access to a particular account still needs verification.
+- If a network provider needs a key and the catalog shows `setup: true`, offer to connect it on the owner's machine. Explain which service receives the script, where the key will be stored and how existing settings take precedence. Run `agentic-screencast voices --setup openai` or substitute the selected engine. Give the owner the one-time local link privately and let them enter the key. Keep it out of chat, recordings, command arguments, scenarios and reports. For remote sessions or machines without local setup, point the owner to the environment settings in `help voice`.
+- Check that setup reported a save and exited. Cancellation or expiry leaves the prior key in place. Offer a fresh link if needed. Saving confirms storage only. Before sending any text, establish permission for the provider and cost, including a sample or `build --keys-only`. If permission is missing, keep the draft on `stub`.
+- For OpenAI, spell out numbers in the spoken variant. If the returned words differ, inspect the prepared text before authorizing another paid take. Listen to the result for pronunciation and disclose the AI-generated voice to the audience.
 - For the owner's voice, `record --source story.md` opens a loopback recorder and stores samples by beat text. It can start when footage or pages are still pending. The `recorded` engine reuses the saved beats.
 - Use an operating system voice such as macOS `say` only with specific permission. Explain its sound before asking. An engine being present or inexpensive does not authorize its use.
 

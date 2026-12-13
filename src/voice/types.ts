@@ -34,13 +34,24 @@ export interface SynthResult {
  * от «не смог сказать».
  *
  * `voices` возвращает пустой список, если голоса не перечисляются
- * (так у `piper` и системного синтеза). Отсутствующий `probe` читается
+ * (например, у `piper`). Отсутствующий `probe` читается
  * как «звук зависит только от текста и данных голоса» — так и есть
  * у всякого настоящего синтеза.
  */
 export interface VoiceEngine {
   /** Имя движка в данных голоса. */
   readonly name: string;
+
+  /** Сетевой движок объявляет подключение один раз для плана, каталога и формы. */
+  readonly credential?: {
+    env: string;
+    label: string;
+    url: string;
+    guide: { ru: string; en: string };
+  };
+
+  /** Проверка без ввода-вывода. В план попадают только открытые параметры. */
+  settings?(voice: VoiceData): { name: string } & Record<string, string>;
 
   /** Список голосов; пустой — если движок их не перечисляет. */
   voices(): Promise<string[]> | string[];

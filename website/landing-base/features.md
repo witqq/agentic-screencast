@@ -12,6 +12,7 @@ feature:
 - **stale** — shown with an older look or behaviour;
 - **text** — mentioned in words only;
 - **no** — absent.
+- **outside audit** — the dated audit did not cover this feature.
 
 Which chapter of the overview film (`website/overview/`) shows each feature, and which clip of it
 becomes the landing example, is listed in `clips.md`.
@@ -172,6 +173,9 @@ build.
 |---|---|---|---|
 | Free silent drafts of the right length | `engine: stub` | the draft and the final side by side | yes |
 | Yandex SpeechKit synthesis | `engine: speechkit` | the engine's voice list and an optional voiced film | no |
+| OpenAI Realtime narration | `voice: {"engine":"openai","name":"marin"}` | the selected voice in `plan` beside the prepared narration in `script --speech --audience` | outside audit |
+| Offline catalogue of built-in voices by engine | `voices --all` | compare voice names, network use and setup options | outside audit |
+| Local API key entry on macOS and Linux | `voices --setup openai` or `voices --setup speechkit` | the empty form with instructions, leaving the one-time URL out of frame | outside audit |
 | A person reads the beats in a browser UI | `record`, `engine: recorded` | the recording page | yes |
 | Local synthesis offline (Piper) and the macOS voice with permission | `engine: piper`, `say` | — | no |
 | Your own engine by a contract | any command; `voice-check`, `voices` | — | no |

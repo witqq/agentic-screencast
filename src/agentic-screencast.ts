@@ -11,7 +11,8 @@
 //   agentic-screencast script [--source story.md]     — печатает читаемый сценарий
 //   agentic-screencast scenes [--source story.md]     — сцены источника как JSON
 //   agentic-screencast verify [--scene scene.json]    — четыре проверки ядра рендера
-//   agentic-screencast voices [--voice-json '{…}']    — голоса движка
+//   agentic-screencast voices --all                   — каталог встроенных голосов
+//   agentic-screencast voices --setup openai          — локальная страница ввода ключа
 //   agentic-screencast voice-check [<программа>]      — движок голоса против договора
 //   agentic-screencast provider-check <программа>     — поставщик материала против договора
 //   agentic-screencast schema                         — описание входного формата
@@ -23,8 +24,8 @@
 // переменными окружения, поэтому инструмент запускается в изоляции:
 //   AGENTIC_SCREENCAST_HOME — каталог кэша и вывода (по умолчанию ./.agentic-screencast)
 //
-// Голос порождает движок — обычная программа, названная данными голоса.
-// Свои переменные окружения объявляет он сам; инструмент о них не знает.
+// Данные голоса выбирают встроенный движок или внешнюю программу.
+// Доступ к ключу для синтеза запрашивает сам движок.
 import { preparedScenes } from "./preparation.js";
 import { visualScript } from "./visual-script.js";
 import { createHash } from "node:crypto";
@@ -35,7 +36,7 @@ import { parseSource, toPitch, toScript } from "./source.js";
 import { generate as generateSlides } from "./generate.js";
 import type { Captions, Source, SourceReadOptions } from "./source.js";
 import { engineFor } from "./voice/index.js";
-import { builtinPaths } from "./voice/builtin.js";
+import { BUILTIN, builtinPaths, isBuiltin, voiceCatalog } from "./voice/builtin.js";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { msg, useLang } from "./msg.js";
@@ -92,6 +93,9 @@ const rest = process.argv.slice(3);
 const VERSION = String((JSON.parse(readFileSync(resolve(HERE, "..", "package.json"), "utf8")) as {
   version: string;
 }).version);
+const VOICES_USAGE = `  agentic-screencast voices [--engine <name> | --voice-json '{...}']
+  agentic-screencast voices --all
+  agentic-screencast voices --setup <openai|speechkit> [--port 3727]`;
 const HELP = `Agentic Screencast ${VERSION}
 
 Build reproducible videos from one declarative scenario.
@@ -118,7 +122,7 @@ Usage:
   agentic-screencast sheet <clip> [--count 12 | --every 2] [--from s --to s] [--out sheet.png]
   agentic-screencast theme --from logo.png [--base neutral] | --colors "#a,#b"
   agentic-screencast web <film.mp4> [--out web] [--formats av1,vp9,h264] [--width 1280] [--quality high|balanced|small] [--mute] [--captions film.srt|film.vtt] [--thumbs 2] [--gif 2-8]
-  agentic-screencast voices [--engine <name> | --voice-json '{...}']
+${VOICES_USAGE}
   agentic-screencast voice-check [command]
   agentic-screencast provider-check <command>
   agentic-screencast check-code-page --file page.html
@@ -319,8 +323,8 @@ Checking:
   order              the order in which a page's elements appear, against
                      their declared moments (beats estimated from the text)
   verify             four checks of the render core on a scene JSON
-  voices, voice-check the voices an engine offers; an external engine
-                     against the contract (help voice)
+  voices             list voices or set up a provider key (help voice)
+  voice-check        check an external engine against the contract
   paths              where this installation reads and writes, and the
                      bundled ffmpeg and ffprobe
   version            the installed version of the tool
@@ -1599,10 +1603,47 @@ Long fields may span lines:
 A typo in a field or a header name gets "did you mean «title»?".`;
 const VOICE_HELP = `Narration modes: synthesis, a recorded human, or silence
 
+${VOICES_USAGE}
+
+voices prints a JSON array of names for one engine (default speechkit).
+Use --all to compare built-in engines offline, without keys. Each entry
+gives engine, voices, execution (local or network) and setup (whether the
+engine offers key setup). An empty list means no names are available here.
+
+Choose one voice in the film header. For a single run, pass a full
+voice object with --voice-json. It replaces the scenario's voice.
+
+voice: {"engine":"openai","name":"marin"}
 voice: {"engine":"speechkit","name":"kuznetsov","speed":1.2}
 
-Use voices --engine speechkit to list names. For a single run, pass a full
-voice object with --voice-json. It replaces the scenario's voice.
+Before using a network voice, get the owner's permission to send narration
+to the provider and incur API charges. Check plan for the effective voice
+and script --speech --audience for the words. Even build --keys-only can
+cost money. Use stub for drafts.
+
+On macOS or Linux, run voices --setup openai or voices --setup speechkit
+on the owner's machine. Have the owner open the printed one-time local URL
+and enter the key there. On Windows, use an environment variable.
+Keep keys out of chat, command arguments, scenarios and version control.
+The page explains where to get the key. Its server stops on save, cancel
+or after 15 minutes. The default port is 3727. Use --port 0 for a free port.
+
+On a cache miss, OpenAI looks for OPENAI_API_KEY and SpeechKit for CLOUD_KEY.
+The environment takes precedence over .env (searched upwards from the
+working directory, then from the installation). Last comes the key saved
+by setup in ~/.config/agentic-screencast/<engine>.key (plain text, POSIX
+mode 0600 in a 0700 directory). Run setup again to replace that key.
+An explicit SpeechKit key_env names a variable to read only from the
+environment or .env.
+
+OpenAI Realtime uses gpt-realtime-2.1-mini. The only voice fields are
+engine and name (required), plus optional pitch and rules. Pick a name
+from voices --engine openai. Spell out numbers in the spoken variant.
+Before caching a take the engine compares its transcript with the prepared
+words. It ignores case, spacing, punctuation and ё/е. A missing transcript
+or changed words stop the build without an automatic paid retry. Listen
+for pronunciation errors even when the words match. Tell listeners clearly
+that the voice is AI-generated.
 
 SpeechKit transport settings are read from the environment or .env:
   SPEECHKIT_REQUEST_INTERVAL_MS  0 by default, integer 0–60000; a minimum
@@ -1620,13 +1661,14 @@ with the same account when diagnosing service failures.
 Shipped engines:
 
   stub       silence of the right length; free, for drafts and checks
-  speechkit  Yandex SpeechKit; needs credentials in the environment; the voice
+  openai     OpenAI Realtime synthesis over the network
+  speechkit  Yandex SpeechKit synthesis over the network. The voice
              data's lang defaults to ru-RU, so an English voice needs
              "lang":"en-US" or it reads the English text as Russian
-  say        the macOS built-in synthesizer, offline; "name" is a macOS voice
-             (say -v '?' lists them, e.g. Samantha for English; the default
-             is Milena), speed is not applied. A system voice is used
-             only with the owner's explicit permission (see Voice and permissions
+  say        the offline macOS synthesizer. voices --all lists installed
+             voices on macOS. Set "name" to one of them, e.g. Samantha for
+             English. The default is Milena. Speed is not applied. Use a
+             system voice only with the owner's explicit permission (see Voice and permissions
              in help workflows). Inside a beat's spoken variant (~),
              [[rate 140]] sets words per minute and [[slnc 300]]
              inserts 300 ms of silence —
@@ -1697,6 +1739,27 @@ function arg(k: string, d: string): string;
 function arg(k: string, d?: string): string | undefined {
   const i = rest.indexOf(`--${k}`);
   return i >= 0 ? rest[i + 1] : d;
+}
+
+// Не передавать имя внешней программы в engineFor, пока не проверен весь вызов.
+function voiceCommand(args: readonly string[]) {
+  if (!args.length) return { kind: "list", engine: "speechkit" } as const;
+  if (args.length === 1 && args[0] === "--all") return { kind: "catalog" } as const;
+  const setup = readBuildFlag(args, "setup");
+  if (setup !== undefined) {
+    const port = readBuildFlag(args, "port");
+    if (args.length !== (port === undefined ? 2 : 4) || !isBuiltin(setup)) {
+      throw new Error(VOICES_USAGE);
+    }
+    if (port !== undefined && (!/^\d+$/.test(port) || Number(port) > 65535)) {
+      throw new Error("--port expects an integer from 0 to 65535");
+    }
+    return { kind: "setup", engine: BUILTIN[setup]!, port: port === undefined ? undefined : Number(port) } as const;
+  }
+  if (args.length !== 2) throw new Error(VOICES_USAGE);
+  const engine = readBuildFlag(args, "engine") ?? readVoiceOverride(readBuildFlag(args, "voice-json"))?.engine;
+  if (typeof engine !== "string" || !engine.trim()) throw new Error(VOICES_USAGE);
+  return { kind: "list", engine } as const;
 }
 
 /**
@@ -2307,12 +2370,17 @@ switch (cmd) {
     break;
   }
   case "voices": {
-    // Список голосов спрашивается у движка, названного данными голоса.
-    // Поставляемый отвечает сам, посторонний — своей подкомандой.
-    const voiceJson = arg("voice-json");
-    const voice = voiceJson ? JSON.parse(voiceJson) : { engine: arg("engine", "speechkit") };
+    let action;
+    try { action = voiceCommand(rest); }
+    catch (error) { console.error((error as Error).message); process.exit(2); }
     try {
-      console.log(JSON.stringify(await engineFor(voice).voices(), null, 1));
+      if (action.kind === "setup") {
+        const { setupVoice } = await import("./voice/setup.js");
+        await setupVoice(action.engine, action.port);
+      } else {
+        const voices = action.kind === "catalog" ? await voiceCatalog() : await engineFor({ engine: action.engine }).voices();
+        console.log(JSON.stringify(voices, null, 1));
+      }
     } catch (e) {
       console.error(String((e as Error).message));
       process.exit(1);

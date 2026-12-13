@@ -2,7 +2,7 @@ import { validSceneId } from "./scene-id.js";
 import { msg } from "./msg.js";
 import { FORMATS } from "./format.js";
 import type { NarrationMode } from "./narration.js";
-import { isBuiltin, speechkitVoiceSettings, systemVoiceName } from "./voice/builtin.js";
+import { BUILTIN, executionOf, isBuiltin } from "./voice/builtin.js";
 import { requireRecording } from "./voice/recorded.js";
 import type { VoiceData } from "./voice/types.js";
 import type { Beat } from "./source.js";
@@ -46,19 +46,18 @@ export function resolveBuildVoice(
   if (narration === "silent" && voice.engine !== "stub") {
     throw new Error(msg("build.silentNeedsStub"));
   }
-  if (voice.engine === "speechkit") speechkitVoiceSettings(voice);
+  if (isBuiltin(voice.engine)) BUILTIN[voice.engine].settings?.(voice);
   return voice;
 }
 
 export function describeBuildVoice(voice: VoiceData) {
   const engine = voice.engine!;
-  const name = engine === "say" ? systemVoiceName(voice) : voice.name;
+  const settings = isBuiltin(engine) ? BUILTIN[engine].settings?.(voice) : undefined;
   return {
     engine,
-    ...(typeof name === "string" ? { name } : {}),
-    ...(engine === "speechkit" ? speechkitVoiceSettings(voice) : {}),
+    ...(settings ?? (typeof voice.name === "string" ? { name: voice.name } : {})),
     ...(typeof voice.pitch === "number" ? { pitch: voice.pitch } : {}),
-    execution: engine === "speechkit" ? "network" : isBuiltin(engine) ? "local" : "external",
+    execution: executionOf(engine),
   };
 }
 
