@@ -77,6 +77,7 @@ build.
 | `page` | any HTML page: saved, generated, or your own with its animations on the scene clock; `target`, `mustRead`, `zoom`, `spotFrom`, `focus` | a diagram page drawn beat by beat | yes |
 | `report` | a report, presentation or landing built by agentic-report from `report`, rebuilt for every scene; the camera frames its sections by id | the landing's own source filmed section by section | no |
 | `page` drawing by the narration | `window.renderAt(t)` and `data-at` anchors | a diagram whose boxes appear as they are named | no |
+| Syntax-highlighted HTML from selected source lines | `code-fragment --file source.ts --lines 4-9` | show lines 4–9 in the editor beside the fragment rendered on a page | outside audit |
 | `video` | a finished clip or a live take: `from`/`to` piece, `fit` contain or cover, `freezeAt`, `duration` | a live take in several scenes | yes |
 | Slide options on the kinds that accept them (`schema <kind>`) | `text`, `enter`, `move` drift/push/still/dolly/pan/orbit3d/handheld, `background`, `align`, `at`, `count`, `note` | one slide rebuilt with three entrance and camera choices | text |
 | Order, curves and tempo of item entrances | `wave`, `stagger`, `ease`, `pace` | a grid assembling from the centre on a spring | no |
@@ -112,6 +113,7 @@ build.
 | Spotlight options: `until`, `scale`, `shape` circle, `blur`, `desaturate`, `card`, `ring`, `dim`, `keep`, `style` gentle/snappy, `pan`, `slow`/`stop` on video, `el3` on slides, mixed chain | spotlight JSON | the same subject in three looks | text |
 | Reading a wide subject: `pan` pushes in until legible and reads along it | `"pan": true` | a long table row read on a phone | no |
 | A highlight without a push-in | `"scale": 1` | the whole screen stays, one control lit | no |
+| Scope the search for `@focus` and `@hold` to one element independently of the camera target | `focusRoot: #right` | frame both panels and use `@focus total` to select the right panel’s total when both use the same name | outside audit |
 | Hand-written camera moves over a page or a clip | `overlay.camera` (area/target, move, hold, return) | — | text |
 | Time inside a shot: slow motion, ramps, interpolation, holds | `speed` (`rate`, `ramp`, `interpolate`, `{at,hold}`), `freezeAt` | a result held while the camera pushes in | yes |
 | Motion blur on camera moves, holds stay sharp | `motionBlur` | a fast push-in frame, blurred vs sharp | no |
@@ -215,6 +217,8 @@ build.
 | Signs of a template film counted, not failed: hit-outside-trailer, grain, many-sparkles, transition-kinds, decorative-background, placeholder-address, kicker-caps, emoji-icons, same-entrance; four or more — the film is average | `lint` (`cliches`) | a template scenario scoring eight, a considered one zero | no |
 | A drawn frame with an empty third is named | `frames` (`empty`) | — | no |
 | A frame of every scene without a build, at any moment including a beat | `frames [--at b2+0.5]` | the labelled sheet | yes |
+| Short video preview of a cinematic scene’s action and its joins with neighbouring scenes | `animatic --source film.cinematic.json --scene reveal` | play the cut into the reveal, the action and the cut out with speech timing estimated by `stub` | outside audit |
+| Check visible code blocks for distinct syntax colours and contrast | `check-code-page --file page.html` | show the page and its reported minimum contrast before and after darkening a pale token on white | outside audit |
 | A contact sheet of a raw clip or the finished film, a frame a second | `sheet` | picking a piece of a take | no |
 | Control frames of the finished film with notes | `stills:` (`every 1s`) | the stills folder | no |
 | Readability of built pages (body text 4.5:1, title-sized 3:1), element order, reproducibility of the render core | `check`, `order`, `verify` | — | text |
@@ -229,6 +233,7 @@ build.
 | A web package: AV1, VP9, H.264, poster, chapters, seek thumbnails, a checked `<video>` tag | `web` (`--formats`, `--width`, `--quality`, `--mute`, `--poster`, `--chapters`, `--thumbs`) | the file sizes of the three codecs | yes |
 | A looping GIF for a README or a chat | `web --gif 2-8` | the GIF itself | no |
 | Chapters (WebVTT) and subtitles (SRT) beside the film | automatic with parts; `captions.srt` | — | no |
+| Verify the scenario, inputs and exported MP4 against the full build report | `delivery --source story.md --out video.mp4` | show `verified`, then edit the scenario and show why the same export fails verification | outside audit |
 
 ## 13. The agent's path
 
@@ -239,6 +244,7 @@ build.
 | Genre skeletons: pitch, product-demo, trailer, explainer, release, reel | `new <genre> [--lang] [--format]` | a skeleton built in one command | yes |
 | A film checklist with evidence per item | `checklist.md` from `new` | the ticked checklist | no |
 | The film-craft rules for the decision at hand: a scene kind, a technique, a genre or a finding | `craft <topic>` | the rules for spotlight printed beside the scene being written | no |
+| Search the catalogue of scene kinds and effects and explore local previews | `atlas --find loupe`, `atlas --out ./atlas` | open `index.html` in the generated directory, pause the loupe example and show its settings | outside audit |
 | One gate before the handover: lint, a non-empty MP4 and its full-film report built after the last edit, stills and the checklist | `handover` (a `build --only` report fails) | the verdict JSON beside the finished film | no |
 | Motion principles, effect vocabulary and composition recipes for genres and scene kinds | `docs/motion-design.md`; the playbook's Motion paragraph | a recipe's devices working together with one lead movement | no |
 | A knowledge base: directing rules, genre playbook, vertical video, visual assets, sound and motion design — with sources | `docs/` | see `knowledge.md` | no |
