@@ -120,12 +120,9 @@ A named composition uses the same caption-free viewport for its overview, automa
 
 ### Choose the Report compiler
 
-Every `report` scene needs Agentic Report 0.22.0 or newer. This includes ordinary Markdown pages and composition review with `script --visual`. For the packaged composition examples, use Node.js 24.18 or newer and run `npm install --save-dev agentic-report@0.24.1` in the film project. The compiler in that project takes priority over one installed alongside Screencast. From a Screencast source checkout, run `node <checkout>/dist/agentic-screencast.js`.
+For the packaged examples, source contract 2 and precise timing of isolated models through `sample`, use Node.js 24.18 or newer. Run `npm install --save-dev agentic-report@0.25.0` in the film project. Its compiler takes priority over one installed alongside Screencast. Ordinary `report` scenes and composition review with `script --visual` require Report 0.22.0 or newer.
 
-**Isolated models with precise timing and Report source files using `contractVersion: 2` require a different build.** Report 0.24.1 lacks the `sample` interface that lets a model confirm its state at a requested frame. Use a local Report checkout that supports source contract 2 and `sample`. Choose one of these paths.
-
-- To rebuild Markdown in a `report` scene, run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm pack` in the Report checkout. In the film project, run `npm install --save-dev "/absolute/path/to/agentic-report-<version>.tgz"` with the actual archive path printed by `pnpm pack`.
-- If that compiler already produced a self-contained HTML file, use a `page` scene with `page: model.html`. This uses the model runtime embedded in the HTML without installing Report in the film project. Rebuild the HTML when its source changes. The `script --visual` inventory of Report cues requires a `report` scene.
+Use a `report` scene to rebuild the Markdown when the source changes and inspect its cues with `script --visual`. If you already have self-contained HTML from that compiler, use `page: model.html` in a `page` scene. The model runtime travels inside the HTML. Rebuild the HTML after changing the source.
 
 ## Show the operation in the real code
 
