@@ -21,13 +21,13 @@ Never pass a mockup off as a real run: a prototype, a drawn interface or an unte
 
 ## 3. Parts follow a meaningful order and preserve context
 
-When moving from an example back to the wider question, say what it changes for the viewer. Carry a recognisable detail across the cut. When one scene raises a question, let the next answer it or show why the answer is uncertain. Use an overview if viewers would lose their bearings. For a feature walkthrough see [the playbook](scenario-playbook.md#a-branch-result-or-a-new-feature).
+Before a conclusion, ask what the audience can already infer. Supply the missing comparison, reason or condition. A repeated image, a new heading or a connective alone cannot explain a jump. Let the next passage address a limitation or consequence of what came before. For alternatives see [the playbook](scenario-playbook.md#build-the-argument-before-the-shots).
 
 **Counter-example.** Alternating capability demos, an admin panel and a diagnostic report by recording convenience obscures their relationship. Order them by the viewer's question and preserve a shared object or landmark.
 
 ## 4. Write connected narration before dividing it into beats
 
-When speech carries the thought, write it as a connected passage. Give each new term a referent. If the next sentence changes the conclusion, say what changed. Split into beats where the meaning or action turns. For existing footage, work from what actually happens. Preserve intentional pauses, dialogue and silence.
+Write the connected thought before assigning shots. In an explanatory voice-over, start with the subject and action. Drop announcements of what the narrator will discuss and questions that only introduce the next line. Allow a presenter, dialogue or first-person account when the work calls for it. Preserve the reasoning when changing the pace. For existing footage, work from what actually happens.
 
 **Counter-example.** Isolated labels such as "Trajectory", "Entry" and "Loop closed" do not form an explanation. Write connected narration before assigning its sentences to shots.
 

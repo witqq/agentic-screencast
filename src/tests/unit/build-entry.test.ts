@@ -44,12 +44,15 @@ test("plan resolves the localized voice and an explicit override without produci
   assert.equal(localized.status, 0, localized.stderr);
   const plan = JSON.parse(localized.stdout);
   assert.equal(plan.lang, "en");
+  assert.match(plan.storyReview, /script --speech --audience/);
+  assert.ok(!localized.stdout.includes("One result."), "a plan must not echo the narration");
   assert.equal(plan.format, "vertical");
   assert.deepEqual(plan.voice, { engine: "speechkit", name: "john", lang: "ru-RU", speed: "1", execution: "network" });
   assert.deepEqual(plan.scenes, [{ id: "overview", provider: "slides", kind: "number", beats: 1 }]);
   const overridden = w.run("plan", "story.md", "--lang", "en", "--narration", "silent",
     "--voice-json", '{"engine":"stub","name":"explicit"}');
   assert.equal(overridden.status, 0, overridden.stderr);
+  assert.equal(JSON.parse(overridden.stdout).storyReview, undefined);
   assert.deepEqual(JSON.parse(overridden.stdout).voice, { engine: "stub", name: "explicit", execution: "local" });
   assert.deepEqual(w.files(), ["story.md"]);
 });

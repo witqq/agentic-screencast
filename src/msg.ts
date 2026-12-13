@@ -17,6 +17,8 @@ export type Lang = "en" | "ru";
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "cli.aroundSpeech": "--around requires script --speech --audience",
+  "plan.storyReview": "Read script --speech --audience with the same source, language and voice rules. Check the original brief, then explain any missing step between a fact and its conclusion. Use --around id for a local edit.",
   "device.form": "device: expected «browser [url]», «phone» or JSON",
   "device.kind": "device.kind: expected {kinds}",
   "device.url": "device.url: expected text",
@@ -349,7 +351,7 @@ const en: Dict = {
   "lint.typingNoTime": "no time is left",
   "lint.typingRate": "{rate} characters per second, faster than can be read",
   "lint.numberSource": "the {kind} slide shows numbers with no source and date under them; write note: <where the numbers come from>, <date or month and year> (film craft 12, 56)",
-  "lint.longScene": "about {duration}s in one scene; split it into shots of one idea each (over {limit}s the viewer loses the thread)",
+  "lint.longScene": "this scene lasts about {duration}s. Check whether the image still supports the explanation.",
   "lint.clicheHit": "flash or shake outside a trailer: check that the impact expresses this subject and preserves readability (film craft 63)",
   "lint.clicheGrain": "grain outside a trailer: check that the texture suits this visual world; it increases file size (film craft 63)",
   "lint.clicheSparkles": "{count} bursts and glints: check whether repeated accents express distinct events or become mechanical",
@@ -496,7 +498,7 @@ const en: Dict = {
   "hint.piece-crosses-mark": "End the piece at the mark, or name the mark in stills: if the scene passes it on purpose.",
   "hint.scene-jump": "Cut the piece at the screen change and start a new scene there.",
   "hint.empty-area": "Look for unintended padding or cropping. Keep deliberate space for reading, movement or emphasis.",
-  "hint.long-scene": "Split the scene: one subject per scene, under 25 s.",
+  "hint.long-scene": "Keep a continuous demonstration or argument intact. When attention shifts, update the picture or move the cut to a natural pause.",
   "hint.first-transition": "Remove the transition from the first scene: there is nothing to come from.",
   "hint.push-crop": "Lower scale to what the subject fits, or pan along a wide subject.",
   "hint.motion-stack": "Coordinate movements around one clear focus; if they compete, settle the camera before the title or simplify the background move.",
@@ -515,7 +517,7 @@ const en: Dict = {
   "build.pushCrop": "scene {id}: the push-in at {at}s scales ×{scale}, but its subject stays whole only up to ×{fit}: the frame cuts it",
   "build.loupeScale": "scene {id}: the loupe at {at}s magnifies ×{actual} instead of ×{asked}, or its subject is outside the frame",
   "build.captionLines": "scene {id}: a subtitle took {lines} lines in the frame: «{text}»",
-  "hint.caption-lines": "Split the beat or shorten it: two subtitle lines at most in this format and font.",
+  "hint.caption-lines": "Inspect the sampled words and caption width. Adjust the visible text or layout while preserving the spoken meaning and transcript.",
   "build.safeZone": "scene {id}: at {at}s «{text}» goes past the feed's safe zone on the {side}, under the platform's buttons or caption",
   "build.safeZoneBars": "scene {id}: at {at}s «{text}» goes past the letterbox bars on the {side} and is cut by them: the frame between the bars is lower, so the slide needs less text or a look without bars",
   "hint.safe-zone": "Keep the text inside the safe zone: lay the page out narrower, move the element, or aim the camera so it stays in the zone.",
@@ -557,6 +559,8 @@ const en: Dict = {
 };
 
 const ru: Dict = {
+  "cli.aroundSpeech": "Используйте --around вместе с script --speech --audience",
+  "plan.storyReview": "Прочитайте script --speech --audience с тем же источником, языком и правилами произношения. Сверьте с исходной задачей и восстановите пропущенные объяснения между фактами и выводами. Для локальной правки добавьте --around id.",
   "device.form": "device: ожидается «browser [url]», «phone» или JSON",
   "device.kind": "device.kind: выберите {kinds}",
   "device.url": "device.url: ожидается текст",
@@ -889,7 +893,7 @@ const ru: Dict = {
   "lint.typingNoTime": "времени не осталось",
   "lint.typingRate": "{rate} знаков в секунду — слишком быстро для чтения",
   "lint.numberSource": "слайд {kind} показывает числа без источника и даты; добавьте note: <источник>, <дата или месяц и год> (правила 12 и 56)",
-  "lint.longScene": "около {duration} с в одной сцене; разделите её на планы с одной мыслью каждый (после {limit} с нить объяснения теряется)",
+  "lint.longScene": "сцена длится около {duration} с. Проверьте, помогает ли изображение следить за рассказом.",
   "lint.clicheHit": "вспышка или встряска вне трейлера: проверьте, выражает ли удар этот предмет и сохраняется ли читаемость (правило 63)",
   "lint.clicheGrain": "зерно вне трейлера: проверьте, подходит ли фактура визуальному миру; она увеличивает размер файла (правило 63)",
   "lint.clicheSparkles": "{count} всплесков и бликов: проверьте, обозначают ли повторные акценты разные события или повторяются механически",
@@ -1036,7 +1040,7 @@ const ru: Dict = {
   "hint.piece-crosses-mark": "Кончите кусок на отметке или назовите её в stills:, если сцена проходит её намеренно.",
   "hint.scene-jump": "Разрежьте кусок на смене экрана и начните там новую сцену.",
   "hint.empty-area": "Проверьте лишние отступы и обрезку. Сохраните место для чтения, движения или акцента.",
-  "hint.long-scene": "Разбейте сцену: один предмет на сцену, до 25 с.",
+  "hint.long-scene": "Сохраните непрерывный показ или объяснение. Если предмет разговора меняется, смените изображение или перенесите склейку на естественную паузу.",
   "hint.first-transition": "Уберите переход у первой сцены: переходить не из чего.",
   "hint.push-crop": "Уменьшите scale до того, что вмещает предмет, или ведите камеру вдоль широкого предмета (pan).",
   "hint.motion-stack": "Согласуйте движения вокруг одного понятного фокуса; если они конкурируют, дождитесь остановки камеры перед титром или упростите фоновое движение.",
@@ -1055,7 +1059,7 @@ const ru: Dict = {
   "build.pushCrop": "сцена {id}: наезд на {at} с увеличивает ×{scale}, а предмет цел только до ×{fit}: кадр его режет",
   "build.loupeScale": "сцена {id}: лупа на {at} с увеличивает ×{actual} вместо ×{asked} или её предмет вне кадра",
   "build.captionLines": "сцена {id}: субтитр лёг в {lines} строки: «{text}»",
-  "hint.caption-lines": "Разбейте или сократите такт: не больше двух строк субтитра в этом формате и шрифте.",
+  "hint.caption-lines": "Проверьте фрагмент и ширину полосы субтитров. Поправьте видимый текст или вёрстку, сохранив смысл речи и точность расшифровки.",
   "build.safeZone": "сцена {id}: на {at} с «{text}» заходит за безопасную зону ленты ({side}), под кнопки или подпись площадки",
   "build.safeZoneBars": "сцена {id}: на {at} с «{text}» заходит за полосы каше ({side}) и срезается ими: кадр между полосами ниже, слайду нужно меньше текста или вид без полос",
   "hint.safe-zone": "Держите текст в безопасной зоне: сверстайте страницу уже, сдвиньте элемент или наведите камеру так, чтобы он остался в зоне.",

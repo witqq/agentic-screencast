@@ -77,6 +77,24 @@ test("CLI speech preview needs no engine and writes no paid cache", () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("a local edit includes the nearest spoken neighbours and respects silent scenes", t => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-speech-context-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "draft.md");
+  const parts = ["Before", "Start", "", "Changed", "End", "After"];
+  writeFileSync(file, ["# Script", "lang: en", ...parts.map((part, i) =>
+    "\n## s" + i + " · page\npage: later.html\n" + (part ? "\n" + part : "duration: 2"))].join("\n"));
+  const run = (...args: string[]) => spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/agentic-screencast.js"),
+    "script", file, "--speech", "--audience", "--json", "--around", ...args], { cwd: dir, encoding: "utf8" });
+  const result = run("s3");
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), ["Start", "Changed", "End"]);
+  assert.deepEqual(JSON.parse(run("s2").stdout), ["Start", "Changed"]);
+  assert.deepEqual(JSON.parse(run("s0").stdout), ["Before", "Start"]);
+  assert.equal(run("unknown").status, 2);
+  assert.equal(run().status, 2);
+});
+
 test("pronunciation schema accepts dictionaries and regex pairs with comment metadata", () => {
   const accepts = new Ajv2020({ strict: false }).compile(pronunciationSchema());
   assert.ok(accepts({ ...rules, _: "domain choices", cleanup: [[" +", " "]], order: ["say", "cleanup"] }));
