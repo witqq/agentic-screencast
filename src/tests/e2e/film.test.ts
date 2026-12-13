@@ -70,6 +70,9 @@ Go.
   const result = run("script","--visual","--around","before","--timing-from","join.mp4");
   assert.deepEqual(result.joins[0].transition,{kind:"leak",seconds:2,filmStart:2});
   assert.deepEqual(result.joins[0].review,{start:0,nextSceneStart:3,end:4});
+  const local = run("review", "--film", "join.mp4", "--around", "before", "--json");
+  assert.deepEqual(local.entries.find((e: { channel: string }) => e.channel === "edit"),
+    { at: 2, until: 4, channel: "edit", text: "leak" });
 });
 
 test("a film carries SRT subtitles, a chapter progress bar and a presenter circle", async () => {

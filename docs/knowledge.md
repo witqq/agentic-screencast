@@ -15,6 +15,8 @@ When purposes overlap, let the main one guide the opening and ending. A clip mad
 
 ## During production
 
+For a draft or export, [read the cut in time order](workflows.md#read-the-cut-as-text). Compare a first retelling with the assignment before diagnosing a gap. A timeline may miss a gesture that carries the point.
+
 For a custom map, interactive model or animation, use `craft page` and the [scene clock](directed-scenes.md#javascript-on-the-scene-clock). Keep positions stable while values change. Use `craft product-demo` when you need evidence of an actual interaction. For atmosphere or a silent poster, try `craft story`. A held image can earn more time than another effect.
 
 | Creative question | Read | What you get |
@@ -24,7 +26,7 @@ For a custom map, interactive model or animation, use `craft page` and the [scen
 | The prose sounds synthetic or the reasoning jumps | [Write the argument](scenario-playbook.md#build-the-argument-before-the-shots), `craft language`, `craft coherence` | Read `script --speech --audience` across the film. Add `--around id` for a local edit. Name the missing premise or replace the presenter’s announcement with the actual subject. |
 | Should the page introduce a story or show a process? | [Page handoff](workflows.md#video-for-a-page), [silent short](../example/storytelling/story.md) | Choose a film by what the viewer needs from it. Supply a portable result. |
 | A film feels like separate blocks | [Shape the whole film](scenario-playbook.md#shape-the-whole-film), `craft story`, `craft chapter` | Choose the organising idea, where to establish a new situation and what earns the ending. |
-| A cut feels abrupt or an important change goes unnoticed | [Edit across a change](directing.md#edit-across-a-change), `craft editing`, `craft emphasis` | Follow the outgoing action into the next shot. Inspect timing with `script --visual --around id`, then watch where attention moves. |
+| A cut feels abrupt or an important change goes unnoticed | [Edit across a change](directing.md#edit-across-a-change), `craft editing`, `craft emphasis` | Follow the outgoing action into the next shot. Inspect timing with `script --visual --around id`, then compare the [export timeline](workflows.md#read-the-cut-as-text) with the intended change of focus. |
 | Everything sounds equally important | [Shape a spoken passage](sound.md#shape-a-spoken-passage), `craft phrasing`, `craft rhythm` | Distinguish a breath, a change of subject and time to read. Decide what to hear before the image changes and what can wait. |
 | How can I direct a sequence without hand-timing each move? | [Cinematic](cinematic.md), [transformation](../example/motion/transformation-continuity.cinematic.json) | Name the subject, beats and action. Preview and override a staging choice. |
 | Which visual relation will the viewer need to follow? | [Visual questions](directing.md#choose-a-picture-by-the-question) | A choice of display, the detail it protects and an error it prevents. |

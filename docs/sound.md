@@ -11,8 +11,7 @@ practice: music sits 18–25 dB under the voice and louder in the pauses, and a 
 normalised to −14 LUFS with a −1 dBTP ceiling [77]. The build applies normalization when the signal
 can be measured and needs adjustment, including films with narration alone.
 Check `audio.music`, `audio.sfx[].underSpeech` and `audio.loudness`
-in the build report. Listening can answer a remaining question about the mix.
-Listen across the affected join during [local review](workflows.md#technical-verification-and-handoff).
+in the build report. In [local review](workflows.md#read-the-cut-as-text), compare recording intervals with quiet passages in the mixed soundtrack. Music can continue through a voice pause. Neither signal strength nor a transcript can establish how a word sounded.
 The build measures the finished AAC after encoding; `audio.encoded.truePeak` is
 its decoded peak in dBTP and `audio.encoded.corrected` says whether an audio-only
 correction was needed. A peak that remains above −1 dBTP fails the build.
@@ -27,7 +26,7 @@ credit them.
 
 Decide which thought is still developing and which word changes the meaning. Speak connected words together. Put the key contrast where it can be heard clearly, then leave room for the listener to take it in. Write for the chosen voice. A short breath inside a thought, a wait for a visible result and the start of a new subject have different purposes. Vary their treatment with the material. [Research on reading aloud](https://doi.org/10.1016/j.lingua.2013.04.005) relates discourse structure to pause length, pitch, intensity and rate. It does not prescribe a duration or a voice setting.
 
-**Place the pause.** If the listener is still comparing the old picture, leave time at its end with `tail`. If the new image needs orientation, let it arrive before the first word with `speechAt` on the incoming Markdown scene. Redistribute time before lengthening the piece. An overlapping transition consumes some of the outgoing margin. A voice recording may already contain silence. Inspect [both sides](reference.md#review-a-join) and listen to the result where possible.
+**Place the pause.** If the listener is still comparing the old picture, leave time at its end with `tail`. If the new image needs orientation, let it arrive before the first word with `speechAt` on the incoming Markdown scene. Redistribute time before lengthening the piece. An overlapping transition consumes some of the outgoing margin. A voice recording may already contain silence. Inspect [both sides](reference.md#review-a-join) against the exported timeline.
 
 **Let sound lead or follow.** A sound from the next place can arrive under the old view. A sentence can also finish over a new image. These are familiar [split edits](https://helpx.adobe.com/premiere/desktop/edit-projects/trim-clips/perform-j-cuts-and-l-cuts.html). Use `transition.sound` for an advance cue or a timed `sfx` for an accent. To carry a sentence across a picture change, keep the sentence together and change the picture inside its scene. Separate narration files stay within their scenes. For a quiet explanation a clean pause may do more than another sound.
 

@@ -41,7 +41,7 @@ For a change of visual subject inside a sentence, compare the spoken parts and a
 
 ## 7. Final
 
-- [ ] The production build and delivery checks passed for the current source, voice and export. The report confirms each required focus or hold and lists the actual audio, caption, stream and size measurements. Diagnose discrepancies using source and JSON. Inspect the local picture and sound within the review limits set by the user or parent workflow. State any limits on review.
+- [ ] The production build and delivery checks passed for the current source, voice and export. The report confirms each required focus or hold and lists the actual audio, caption, stream and size measurements. Diagnose discrepancies using source and JSON. Compare the local review timeline with the assignment. Separate observed gaps from missing evidence and state any limits on review.
 
 ## 8. Handoff after the checks
 

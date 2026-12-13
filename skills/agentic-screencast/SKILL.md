@@ -5,7 +5,7 @@ description: Create, revise or verify a video, MP4, screencast, narrated pitch, 
 
 # Agentic Screencast
 
-Build a local MP4 from one scenario. Use Markdown for slides, recordings, pages, Report and precise camera control. Use [cinematic JSON](../../docs/cinematic.md) for named subjects and actions. The tool coordinates timing, framing, captions, sound and export. You own the story, evidence and final judgement.
+Build a local MP4 from one scenario. Use Markdown for slides, recordings, pages, Report and precise camera control. Use [cinematic JSON](../../docs/cinematic.md) for named subjects and actions. The tool coordinates timing, framing, captions, sound and export. Choose the form that serves the audience. A genre, sample or template is optional. You own the story, evidence and final judgement.
 
 ## Choose the workflow first
 
@@ -52,6 +52,8 @@ For a new build, use `agentic-screencast plan --source <file>` to see effective 
 
 When the film needs narration, follow [voice selection, provider setup and permission](../../docs/workflows.md#voice-and-permissions) before synthesis. Use `voices --all` to offer choices and `help voice` for connection details. A local stub provides timing without narration.
 
-Use `frames` for composition or `animatic` for cinematic motion. Build the requested file. [Review the local result](../../docs/workflows.md#technical-verification-and-handoff) at viewing size. Check the opening, decisive actions and joins, including the sound where present. Respect explicit limits and say what you could not assess. Use `handover` for technical findings. A passing measurement cannot tell whether a viewer understood the argument. Repair the responsible passage, source, framing or mix and check the affected result.
+Use `frames` or `animatic` for a specific staging question. After a full build, read `agentic-screencast review --source story.md --film film.mp4`. For a repair add `--around id`. Match what the audience gets to the brief. Use [the review guide](../../docs/workflows.md#read-the-cut-as-text) for gaps and `handover` for technical checks. Routine review uses local text. Report anything the evidence cannot establish.
+
+**Only for a blind retelling**, prefer a simpler model in a fresh context. Give it just `review --audience` output and ask what it understood, without hints or a verdict. If model choice is unavailable, use a fresh context on the main model and say so. Use the main model for every check, comparison, repair and decision. Follow the workflow's independence requirements.
 
 Use `agentic-screencast build --source <file> --out film.mp4` to export. In a built checkout the CLI is `node <checkout>/dist/agentic-screencast.js`.

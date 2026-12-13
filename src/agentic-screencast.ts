@@ -110,6 +110,12 @@ Usage:
   agentic-screencast plan [--source story.md] [--only scene] [--narration spoken|silent] [--voice-json '{...}']
   agentic-screencast build [--source story.md] [--code-style] [--summary] [--narration spoken|silent] [--voice-json '{...}'] [--out video.mp4] [--only scene] [--keys-only] [--lang ru] [--format vertical]
   agentic-screencast delivery --source story.md --out video.mp4
+  agentic-screencast review [--source story.md] --film film.mp4 [--scene id | --around id] [--audience] [--json]
+     Read a verified local export in film time. Keep the full build report,
+     source and assets together. --around includes both neighbouring shots.
+     --audience omits production hints for an independent first retelling.
+     Layout samples precede encoding. Voice text is a script with a signal
+     probe, not speech recognition. Use handover for technical acceptance.
   agentic-screencast record [--source story.md]
   agentic-screencast check|order|script|scenes [--source story.md]
   agentic-screencast script [--source story.md] --visual [--scene id | --around id] [--audience] [--timing-from film.mp4] | --speech [--audience [--around id]] [--json] [--voice-json '{...}']
@@ -141,7 +147,7 @@ or calling a provider. Use script --visual for the scene-local timeline and
 --audience for speech and caption channels. Add --around id to inspect both
 joins with the adjacent shots, including silent ones. With --timing-from
 film.mp4 each join includes a review window in verified film seconds.
-Beat boundaries describe the recording intervals. Listen for pauses inside them.
+Beat boundaries describe recording intervals. Use review for quiet in the mix.
 Use script --speech --audience to read just the prepared
 narration across scenes before paying for voice. Add --around id to read a
 passage with its nearest spoken neighbours. A source plan with narration
@@ -1641,8 +1647,8 @@ engine and name (required), plus optional pitch and rules. Pick a name
 from voices --engine openai. Spell out numbers in the spoken variant.
 Before caching a take the engine compares its transcript with the prepared
 words. It ignores case, spacing, punctuation and ё/е. A missing transcript
-or changed words stop the build without an automatic paid retry. Listen
-for pronunciation errors even when the words match. Tell listeners clearly
+or changed words stop the build without an automatic paid retry. A match
+cannot establish pronunciation. Tell listeners clearly
 that the voice is AI-generated.
 
 SpeechKit transport settings are read from the environment or .env:
@@ -1886,7 +1892,8 @@ switch (cmd) {
   case "--help":
   case "-h": {
     const topic = cmd === "help" ? rest[0] : undefined;
-    if (topic === "video") console.log(VIDEO_HELP);
+    if (topic === "review") console.log(commandHelp("review"));
+    else if (topic === "video") console.log(VIDEO_HELP);
     else if (topic === "capture") console.log(CAPTURE_HELP);
     else if (topic === "overlay") console.log(OVERLAY_HELP);
     else if (topic === "themes") console.log(`${THEMES_HELP}\n${THEME_GROUPS.map(([title, keys]) => `\n  ${title}:\n${wrapTokens(keys)}`).join("")}`);
@@ -1936,6 +1943,16 @@ switch (cmd) {
     if (!file) throw new Error("code-fragment requires --file");
     const { codeFragment } = await import("./provider/slides/code.js");
     console.log(codeFragment(readFileSync(file,"utf8"),arg("lines")));
+    break;
+  }
+  case "review": {
+    try {
+      const { reviewFilm } = await import("./film-review.js");
+      console.log(await reviewFilm(rest, sourceArg()));
+    } catch (error) {
+      console.error((error as Error).message);
+      process.exitCode = 2;
+    }
     break;
   }
   case "handover": {

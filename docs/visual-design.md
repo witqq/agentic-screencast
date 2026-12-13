@@ -1,6 +1,6 @@
 # Visual design: a film that does not look generated
 
-Look at the frame at viewing size. What does the eye meet first? If the answer is a badge, decoration or caption rather than the intended subject, change the hierarchy. If the scene already reads well, keep its design. Repeat a stable frame when viewers need to compare two states.
+Identify the most prominent element at the intended size from framing, scale and contrast. If the answer is a badge, decoration or caption rather than the intended subject, change the hierarchy. If the scene already reads well, keep its design. Repeat a stable frame when viewers need to compare two states.
 
 Use `agentic-screencast help themes` for controls and [visual assets](visual-assets.md) for material. The references distinguish web measurements from film guidance.
 
@@ -247,9 +247,9 @@ only (`theme: {"preset":"terminal","scheme":"dark"}`).
 ## Before the final build: the look questions
 
 Answer these questions from the current scenes, captions, timing and legibility observations. If a
-question about the rendered appearance remains, name the exact scene and moment. Inspect the still
-at viewing size during [local review](workflows.md#technical-verification-and-handoff).
-For an independent review use the same source, observations and local preview.
+question about the rendered appearance remains, name the exact scene and moment. Use
+[local review](workflows.md#read-the-cut-as-text) to separate evidence from intent and
+reserve unresolved questions of appearance for targeted feedback.
 
 1. Could the first three seconds belong to another product?
 2. How many signs from the catalogue above does the film carry, and is each one a decision?

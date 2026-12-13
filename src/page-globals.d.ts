@@ -50,7 +50,7 @@ interface Window {
     /** текст страницы за безопасной зоной ленты в кадре как есть */
     outsideSafe(safe: { top: number; bottom: number; left: number; right: number }): Array<{ text: string; side: string }>;
     /** текст, видимый в кадре сейчас: страница и слой */
-    visibleText(): string;
+    visibleText(clip?: import("./dom-visibility.js").CaptureRect): string;
     floor(): number;
     readonly scene: { __compositionFrame?: boolean; __cropWidth?: number; target?: string; mustRead?: string; duration?: number } | null;
   };

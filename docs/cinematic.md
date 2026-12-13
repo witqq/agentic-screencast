@@ -100,10 +100,10 @@ Use WebM, MP4, MOV or MKV. List marks in recording order. The builder aligns the
 ```sh
 agentic-screencast build --source film.cinematic.json --narration silent --out bakery.mp4
 agentic-screencast script --source film.cinematic.json --visual --audience --timing-from bakery.mp4
-agentic-screencast frames --source film.cinematic.json --scene value --at b2 --timing-from bakery.mp4 --out total.png
+agentic-screencast review --source film.cinematic.json --film bakery.mp4 --around value
 agentic-screencast handover film.cinematic.json --film bakery.mp4 --narration silent
 ```
 
-`build --only value` lets you iterate on one scene while keeping the timing allowance for its neighbours. Use a full build for delivery. Keep its report, source pages, referenced assets and mark files intact. `--timing-from` verifies the export and inputs before returning measured timing or the actual frame. Watch the change and its joins at viewing size. Does the viewer get time to work out why four loaves are enough?
+`build --only value` lets you iterate on one scene while keeping the timing allowance for its neighbours. Use a full build for delivery. Keep its report, source pages, referenced assets and mark files intact. `--timing-from` verifies the export and inputs before returning measured timing or the actual frame. Read [the timeline](workflows.md#read-the-cut-as-text) across the change. Check how long the viewer has to understand why four loaves are enough. State any missing visual evidence.
 
 For other ways to stage a change, open the editable [type](../example/motion/kinetic-typography.cinematic.json), [mask](../example/motion/masked-reveal.cinematic.json), [mechanism](../example/motion/mechanism-data.cinematic.json), [continuity](../example/motion/transformation-continuity.cinematic.json) and [portrait](../example/motion/vertical-reel.cinematic.json) examples with their sibling `pages/` folder.

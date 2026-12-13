@@ -91,13 +91,13 @@ When a claim depends on capacity, show the workload, the relevant measurement an
 
 Check motion during the interval that carries the action. Two frames half a second apart can reveal a stalled animation. Judge amplitude at viewing size, keep text upright and avoid obscuring important details. Hold steady for orientation, reading or a deliberate pause. Verify playback before recording.
 
-**Counter-example.** A spring that settles in 0.5 s without visible overshoot can look inert; a slide whose show is never started does not animate. Endless 1.5° rotations read as jitter, a 180° turn makes text upside down, and a weak orbit makes small loops unreadable. Overlapping springs, chart columns crossing a title and intersecting orbit items obscure their subjects. Confirm playback, separation and useful amplitude at the actual viewing size.
+**Counter-example.** A spring that settles in 0.5 s without visible overshoot can look inert; a slide whose show is never started does not animate. Endless 1.5° rotations read as jitter, a 180° turn makes text upside down, and a weak orbit makes small loops unreadable. Overlapping springs, chart columns crossing a title and intersecting orbit items obscure their subjects. Compare motion evidence with the intended separation and amplitude at the delivery size.
 
 ## 14. Verify by measurement, not impression
 
 Use the build report to check the export duration, frame size and audio streams. Check the planned interval and the recorded observations for each claim about motion or readability. A motion probe can compare two frames 0.4–0.5 seconds apart in the intended interval. Check that orientation and reading holds keep a readable state. Match captions and card changes to their authored moments and verify overlap and numerical claims using the relevant evidence.
 
-**Counter-example.** A promised spring that never moves or an unintentionally static slide can pass a scenario review. Check the measured interval and authored target where the action should happen. Watch that interval at playback speed.
+**Counter-example.** A promised spring that never moves or an unintentionally static slide can pass a scenario review. Check the measured interval and authored target where the action should happen. Use [the export timeline](workflows.md#read-the-cut-as-text) to locate movement and still intervals. A change in the frame alone cannot identify the moving subject.
 
 ## 15. Resolve only consequential unknowns
 
@@ -377,14 +377,14 @@ to the story, the genre and the material. Read the source and staged changes aga
 
 ## 49. The quality bar depends on the audience
 
-Start with the source and build observations. Inspect the export under the audience's viewing conditions. Colleagues may need a precise reproducible step. A first-time visitor may need the situation explained without sound. An expert may need a caveat more than another introduction. See [voice and permissions](workflows.md#voice-and-permissions).
+Start with the source and build observations. Read the export timeline with the audience's viewing conditions in mind. Colleagues may need a precise reproducible step. A first-time visitor may need the situation explained without sound. An expert may need a caveat more than another introduction. See [voice and permissions](workflows.md#voice-and-permissions).
 
 **Counter-example.** An internal introductory player may be inadequate for an external audience. Choose the player for the stated audience; obtain the voice choice independently.
 
 ## 50. Camera moves need time — lint estimates it, the build measures it
 
 A camera move needs time to arrive, hold and leave; `help overlay` gives the minimum hold and gap.
-`lint` estimates the timing from the beats. The build measures the actual move. Inspect the stills to confirm that the intended action is visible.
+`lint` estimates the timing from the beats. The build measures the actual move. Compare the measured arrival with the action and available focus observations. Flag any remaining visibility question.
 
 **Counter-example.** Focus moves that collide with an overlay can appear valid at estimated narration times. Inspect their positions using the final measured speech.
 
