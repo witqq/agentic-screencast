@@ -157,6 +157,10 @@ npx agentic-screencast \
 It records browsers driven by Playwright, not arbitrary desktop applications. It does not choose a voice, decide whether a script persuades or publish a film on your behalf.
 :::
 
+:::disclosure{title="Can I record a page that is already open?" open="false"}
+Yes. Prepare the tab first, for example in a [virtual browser with a saved profile](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation). Connect Playwright, select that tab, and use `capturePage`. Pass `size` if the attached page has no Playwright viewport. Finish the take before disconnecting so the WebM and its marks are written. See `agentic-screencast help capture`.
+:::
+
 :::disclosure{title="Where credentials belong" open="false"}
 Voice and capture credentials come from environment variables or an ignored `.env`, never from scenario voice data that can enter cache identity and build reports.
 :::

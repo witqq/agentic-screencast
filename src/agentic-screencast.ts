@@ -433,7 +433,9 @@ instead of recording a frozen screen.
 The output is WebM. Use it as file: captures/run.webm in a video scene;
 then build the scenario to MP4. A runnable local example is packaged at
 example/live-capture.mjs. capturePage(page, { output }) also attaches to an
-existing Playwright page without owning its browser.
+existing Playwright page without owning its browser. For an attached page
+with no Playwright viewport, pass size: { width, height }. Finish the take
+with await take.finish() before disconnecting so it saves the WebM and marks.
 
 A take is recorded at the page's viewport size in CSS pixels. A phone
 layout needs its small CSS width, so give recordTake a scale — device pixels
