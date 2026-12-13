@@ -366,7 +366,7 @@ In the scene heading the provider comes before the dot and its kind after it:
 `## e1 · slides.compare`. A provider with a single kind is written without
 a dot: `## s09 · page`.
 
-Only the `report` provider needs Agentic Report. Install version 0.22.0 or newer in the film project. The packaged composition examples use 0.24.1. For Report source contract 2 or precise timing of isolated models via `sample`, [install the local Report build](directed-scenes.md#choose-the-report-compiler) or use its self-contained HTML in a `page` scene.
+Only the `report` provider needs Agentic Report. Ordinary pages require version 0.22.0 or newer. For source contract 2 and precise timing of isolated models via `sample`, [install 0.25.0](directed-scenes.md#choose-the-report-compiler) in the film project or use its self-contained HTML in a `page` scene.
 
 | Kind | What for | Required fields |
 |---|---|---|

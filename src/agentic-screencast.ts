@@ -189,9 +189,9 @@ agentic-screencast schema <kind> prints a kind's fields.
   report  report: page.md — a report, presentation or landing written for
           agentic-report, rebuilt from its source for every scene, so the
           film shows the latest edit. All report scenes need agentic-report
-          >=0.22.0 and the Node version it requires. Use 0.24.1 for the packaged
-          composition examples. For contractVersion: 2 or isolated model
-          timing via sample, install the local Report build in the film project
+          >=0.22.0 and the Node version it requires. For the packaged examples,
+          contractVersion: 2 or isolated model timing via sample, install
+          Agentic Report 0.25.0 in the film project
           or use its single-file HTML as a page. See help composition. The
           camera frames its blocks by id (#section-id) or
           [data-review-target=…]; target, mustRead, zoom, spotFrom and focus
