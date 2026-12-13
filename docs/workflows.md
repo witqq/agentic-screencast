@@ -2,6 +2,26 @@
 
 Use the caller's request to decide which work is needed. The [knowledge map](knowledge.md) points to craft and examples. The [reference](reference.md) and CLI help describe the callable interface.
 
+## Use Moira when connected
+
+For a film, revision or export check, use the public `moira/agentic-screencast-video` workflow when the host has access. Respect an explicit request to work without it. Without Moira use the applicable local route below. The CLI works locally and never contacts Moira on its own.
+
+**Before starting or resuming** find that exact owner and slug via Moira `workflow` action `list`. Keep the resolved ID. Use `workflow` action `download` for that ID, save the full export privately and keep the temporary URL out of output. Run the checker next to the active SKILL.md, using its absolute path for a standalone skill copy. From the package root, run
+
+```sh
+node skills/agentic-screencast/check-workflow.mjs /path/to/server-export.json
+```
+
+This reads the [bundled definition](../skills/agentic-screencast/agentic-screencast-video.json), the export and the same path on the official Screencast main branch. Only the public file is fetched. Nothing from the job or Moira is sent to GitHub. If direct GitHub access fails, supply the file from a freshly verified origin/main as the second argument. A working branch or a second copy of the package cannot establish freshness.
+
+- Exit 0 means the workflow versions and executable definitions match. Moira assigns installation-specific UUIDs. Check the discovered owner and slug independently. Use the workflow version from `metadata.version`, separate from the CLI version and Moira save revision.
+- Exit 1 means drift, including changed instructions under the same version. Refresh an outdated skill from the matching release. For an older, missing or divergent server copy, follow [maintenance](../AGENTS.md#moira) only with permission to update that installation. Preserve newer changes and resolve conflicts first. Recheck before starting.
+- Exit 2 means verification failed. Resolve the cause. Never claim a match or launch an unverified workflow. If a verified process is unavailable, state why and use the local route only when the caller permits it. When Moira is required, report the blocker.
+
+**Run once.** For a new job, use `execution` action `prepare` with the discovered workflow ID and the running parent's ID as `parentExecutionId`, or `none` for standalone work. Use `execute` with the returned start attempt. Follow each directive and submit `step` with its process and attempt IDs. If already inside this video workflow, continue the current step. Resume via `current_step` on the same execution. If an earlier definition no longer continues, use `diagnose`, then `recover` only for a blocking diagnosis. Reconcile the brief, prior approvals, charges and delivery receipts before continuing at `commission`. Never replay an uncertain effect.
+
+The workflow directs the agent to the appropriate sections here. A complex film needs independent comprehension of the whole draft before paid speech. A local change keeps the approved material and checks its joins. An export inspection does not authorize a rebuild. A parent can reserve editorial or delivery decisions. Avoid sending private materials to Moira.
+
 ## Standalone production
 
 Use the request and supplied material to infer what the audience will recognise, decide or feel. Carry forward agreed choices. Ask only for a consequential gap or missing permission. If the user expects collaboration, settle the disputed choice before an expensive production step. For autonomous work, resolve routine choices yourself. Disclose assumptions that change the meaning or cost.

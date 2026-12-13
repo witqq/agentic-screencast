@@ -1,6 +1,6 @@
 {
   "name": "agentic-screencast",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "type": "module",
   "description": "A video-building CLI for AI agents: declarative scenarios, narration, reproducible frames and MP4 output.",
   "author": {
@@ -128,6 +128,8 @@
     "example/pages/prototype.html",
     "example/live-capture.mjs",
     "skills/agentic-screencast/SKILL.md",
+    "skills/agentic-screencast/check-workflow.mjs",
+    "skills/agentic-screencast/agentic-screencast-video.json",
     "README.md",
     "README.ru.md",
     "docs/reference.md",

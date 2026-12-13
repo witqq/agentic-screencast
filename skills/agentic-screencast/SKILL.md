@@ -7,9 +7,15 @@ description: Create, revise or verify a video, MP4, screencast, narrated pitch, 
 
 Build a local MP4 from one scenario. Use Markdown for slides, recordings, pages, Report and precise camera control. Use [cinematic JSON](../../docs/cinematic.md) for named subjects and actions. The tool coordinates timing, framing, captions, sound and export. You own the story, evidence and final judgement.
 
+## Choose the workflow first
+
+When Moira is available, **use `moira/agentic-screencast-video`** for production, revisions and export checks unless the caller explicitly opts out. Before starting or resuming, [verify the server export against repository main and the installed definition](../../docs/workflows.md#use-moira-when-connected). Run it once, as a child when delegated. Inside this workflow follow its current step. Without access, follow the applicable local route below. Do not start a film workflow for tool help or maintenance.
+
+The [checker](check-workflow.mjs) and [workflow](agentic-screencast-video.json) travel with this skill. For a copied skill without the repository, read `agentic-screencast help workflows` and run `node <skill-directory>/check-workflow.mjs <server-export.json>`. Use the matching npm installation for the linked guides. Resolve its root with `npm root -g` plus `/agentic-screencast` for a global install or locate `agentic-screencast/package.json` in the project.
+
 ## Start with the assignment
 
-If another workflow commissions the film, follow [delegated production](../../docs/workflows.md#delegated-production) before any standalone advice. Reuse its goals, scope and permissions.
+If another workflow commissions the film, respect its scope and follow [delegated production](../../docs/workflows.md#delegated-production) before any standalone advice. Reuse its goals, scope and permissions.
 
 - **New film.** Identify who is watching, where, what they already know and what should change for them by the end. Before choosing a starter, match the request to the first table in the [navigator](../../docs/knowledge.md). For an analysis, account for the owner's ideas alongside other options. A sample can deserve analysis without becoming the selected answer. If a requested survey has support for only one case, report the gap to the lead agent, who owns research and concept development. Follow [standalone production](../../docs/workflows.md#standalone-production). Ask only about consequential gaps or missing permission.
 - **Revision.** [Edit the affected passage](../../docs/workflows.md#existing-material-and-revisions) and its joins. Preserve approved speech, assets and series style. In delegated work [inherit the caller's decisions](../../docs/workflows.md#delegated-production).

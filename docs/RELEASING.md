@@ -43,6 +43,10 @@ gh release create landing-media-20260928 agent_temp_files_local/landing-media-pu
 
 Check the published asset names and digests against the manifest. Then run `npm run site:static` from a clean checkout of the pushed branch with no local media cache: `build-site.mjs` must download and verify every exact asset. A local cached build alone does not prove public reproducibility. Do not replace a published media tag or asset; change the manifest URL to a new media tag when bytes change.
 
+## Keep the video workflow in sync
+
+Follow the [workflow maintenance contract](../AGENTS.md#moira) for changes that affect video production. Before release, compare the accepted workflow to the current server download and the merged source. Run the [same check](workflows.md#use-moira-when-connected) from the installed tarball after publication. The offline package gate compares to the checkout only. It cannot certify the connected server.
+
 ## Prepare a release
 
 Use Node.js 24.20.0 or a compatible newer supported release on a clean feature branch. Update `package.json.version`; it is the only version source. Then run:
