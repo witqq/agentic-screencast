@@ -21,7 +21,7 @@ Never pass a mockup off as a real run: a prototype, a drawn interface or an unte
 
 ## 3. Parts follow a meaningful order and preserve context
 
-Carry a recognisable detail across the cut. When one scene raises a question, let the next answer it or show why the answer is uncertain. Use an overview if viewers would lose their bearings. For a feature walkthrough see [the playbook](scenario-playbook.md#a-branch-result-or-a-new-feature).
+When moving from an example back to the wider question, say what it changes for the viewer. Carry a recognisable detail across the cut. When one scene raises a question, let the next answer it or show why the answer is uncertain. Use an overview if viewers would lose their bearings. For a feature walkthrough see [the playbook](scenario-playbook.md#a-branch-result-or-a-new-feature).
 
 **Counter-example.** Alternating capability demos, an admin panel and a diagnostic report by recording convenience obscures their relationship. Order them by the viewer's question and preserve a shared object or landmark.
 
@@ -511,7 +511,7 @@ confetti on every card. A clean digital frame looks raw in a trailer and honest 
 
 ## 64. Give the opening distinctive evidence
 
-In a short product demo or release, show the product or its result in the first few seconds. A title can name the product's mechanism. Use `stills` at 0.5, 1.5 and 3 s to mark useful checks for that kind of opening. Ask whether the source and its first visible state identify this product. A tutorial can begin with the problem or a map of the relevant entities. When the material needs the interface to establish the problem, set the
+For a briefing, give the audience a reason to care about the first example. Establish the question in words or in the scene itself. A clip that draws in an end user may leave a decision maker wondering why it matters. In a short product demo or release, show the product or its result in the first few seconds. A title can name the product's mechanism. Use `stills` at 0.5, 1.5 and 3 s to mark useful checks for that kind of opening. Ask whether the source and its first visible state identify this product. A tutorial can begin with the problem or a map of the relevant entities. When the material needs the interface to establish the problem, set the
 problem over a real frame of the product (`slides.hero` with the screen as its `image`) or after a
 one-second teaser of the result. The playbook records how the sources disagree on the length of the
 opening window.
@@ -520,7 +520,7 @@ opening window.
 
 ## 65. The film ends on its result
 
-Close on the result, implication or synthesis the audience came to understand. Use one short next step when the audience needs one. A trailer can end on one title card and a short vertical film can lead its last frame back into its first.
+Close on the result, implication or synthesis the audience came to understand. If the choice remains open, show what evidence would distinguish the paths. Keep a request inside an illustrative clip separate from the film’s own ending. Use one short next step when the audience needs one. A trailer can end on one title card and a short vertical film can lead its last frame back into its first.
 
 **Counter-example.** Several end titles or an empty box with two buttons weakens the close. End over the promised result with one next step, or one title card for a trailer.
 

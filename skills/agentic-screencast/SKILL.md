@@ -9,14 +9,14 @@ Build a local MP4 from one scenario. Use Markdown for slides, recordings, pages,
 
 ## Start with the assignment
 
-- **New film.** Identify the audience, viewing context and what should change for them. Before drafting, match that purpose to the first table in the [navigator](../../docs/knowledge.md). Read the relevant passage. Find the strongest moment in the supplied material and decide what the viewer needs before it and what it resolves. Follow [standalone production](../../docs/workflows.md#standalone-production). Ask only about consequential gaps or missing permission.
+- **New film.** Identify who is watching, where and what they came to understand, decide or feel. Before choosing a starter, match the request to the first table in the [navigator](../../docs/knowledge.md). An open question can need several directions in one film. If a requested survey has support for only one case, report the gap to the lead agent, who owns research and concept development. Follow [standalone production](../../docs/workflows.md#standalone-production). Ask only about consequential gaps or missing permission.
 - **Revision.** [Edit the affected passage](../../docs/workflows.md#existing-material-and-revisions) and its joins. Preserve approved speech, assets and series style. In delegated work [inherit the caller's decisions](../../docs/workflows.md#delegated-production).
 - **Page film.** Take its purpose and available material from the brief or [Agentic Report](https://github.com/witqq/agentic-report/blob/main/skills/agentic-report/SKILL.md). A story, atmosphere, evidence or demonstration can fit. Return the MP4 and [web bundle](../../docs/workflows.md#video-for-a-page) with poster and appropriate captions. Report owns the page.
 - **Existing export.** Go directly to [technical verification](../../docs/workflows.md#technical-verification-and-handoff) with the source and build report.
 
 ## While directing
 
-For speech, [write a connected thought](../../docs/scenario-playbook.md#write-for-a-listener) before dividing it into beats. Supply context the viewer lacks. Separate evidence from forecasts. Pay off the opening. A gesture or silence can carry a turn.
+For speech, [write a connected thought](../../docs/scenario-playbook.md#write-for-a-listener) before dividing it into beats. Before synthesis, follow the opening, turns and ending without the chat. Would a viewer know why the first example matters and what it establishes? Keep the ending addressed to that viewer. Separate evidence from forecasts. A gesture or silence can carry a turn.
 
 Use `agentic-screencast craft <topic>` for a decision, `craft --find "phrase"` to locate a passage or `atlas --find <name>` to find a technique. Check fields with `schema <kind>` and options with `help <topic>`. For code follow an actual input through [architecture](../../docs/architecture-films.md) and [directed scenes](../../docs/directed-scenes.md).
 

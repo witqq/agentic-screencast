@@ -4,13 +4,14 @@ For a new film, choose by viewer purpose before selecting a genre, shape or effe
 
 | Viewer needs to | Read before drafting | Apply to this material |
 | --- | --- | --- |
+| Explore possibilities or compare directions | [Open questions](scenario-playbook.md#present-an-open-question), `craft overview` | Frame the shared question for the actual viewer. Show the difference between paths and what remains uncertain. |
 | Decide or back an idea | [Pitch](scenario-playbook.md#business-presentation-and-pitch), [experiment](scenario-playbook.md#pitch-an-experiment), `craft pitch` | Compare options on the same basis. Distinguish observed results from forecasts and name what would change the decision. |
 | Learn an operation or see a change | [Walkthrough](scenario-playbook.md#product-demo-walkthrough-saas-explainer), `craft product-demo` | Connect the starting state, action and observable result. Use `craft capacity` for measured load claims and `craft coverage` for a requested inventory. |
 | Understand a cause or idea | [Explainer](scenario-playbook.md#explaining-an-idea-or-a-concept), `craft explainer` | Follow one example through the change. Reveal the step a newcomer cannot infer. For code use [architecture films](architecture-films.md). |
 | Feel, anticipate or remember | [Story](scenario-playbook.md#a-film-without-a-product), `craft story` or `craft trailer` | Find a turning point in the material. Choose what to withhold, when to reveal it and what the viewer needs time to notice. |
 | Use a page with a film | [Page handoff](workflows.md#video-for-a-page), `craft landing` | Identify what time, performance or atmosphere contributes to the page. Make the first frame meaningful even before playback. |
 
-When purposes overlap, let the main one guide the opening and ending. Format constrains staging. For other tasks use the closest creative question below.
+When purposes overlap, let the main one guide the opening and ending. A clip made for a different audience needs a reason to appear in this film. Format constrains staging. For other tasks use the closest creative question below.
 
 ## During production
 

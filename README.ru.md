@@ -43,6 +43,8 @@ agentic-screencast atlas --find slides.hero
 agentic-screencast atlas --json
 agentic-screencast help directing
 agentic-screencast help combinations
+agentic-screencast craft overview
+agentic-screencast craft pitch
 agentic-screencast craft opening
 agentic-screencast craft --find "continuity"
 ```

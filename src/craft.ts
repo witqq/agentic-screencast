@@ -14,6 +14,7 @@ import { msg } from "./msg.js";
 const aliases = new Map<string, string>(Object.entries({
   opening: ["как начать", "как начать ролик", "с чего начать", "начало", "вступление", "вводные", "intro", "how to start", "introduction"],
   hook: ["хук", "зацепка", "как заинтересовать"],
+  overview: ["обзор", "обзор возможностей", "обзор направлений", "сравнение вариантов", "концепции", "explore options", "compare options"],
   pitch: ["питч", "презентация идеи", "обоснование"],
   coherence: ["связность", "связность повествования", "связность текста", "логика рассказа", "flow", "cohesion"],
   language: ["стиль речи", "естественный язык", "формулировки"],
@@ -91,7 +92,8 @@ export const TOPICS: Record<string, number[]> = {
   // жанры
   "product-demo": [40, 41, 64, 65],
   explainer: [3, 4, 41, 13, 65],
-  pitch: [4, 56, 49, 40, 65, 2],
+  overview: [49, 3, 2, 65],
+  pitch: [49, 4, 56, 40, 65, 2],
   brief: [26, 15, 49, 11],
   audience: [49, 26, 3, 57],
   opening: [64, 3, 40, 49],
@@ -119,12 +121,13 @@ export const TOPICS: Record<string, number[]> = {
 };
 
 const routes: Record<string, [decision: string, file?: string, syntax?: string, fullOnly?: boolean]> = {
-  opening: ["Give the viewer enough context to recognise the change. For a lookup, open with the answer.", "example/idea-video.md", "help video", true],
+  opening: ["What question does the viewer bring? Establish the missing context before the first example needs it. In a lookup the answer itself can open.", "example/idea-video.md", "help video", true],
   hook: ["Set up a question, image or sound that the film can pay off. A direct answer can be enough.", "example/idea-video.md", "help slides", true],
   coherence: ["Follow the thought across cuts. Supply the event or assumption that makes the next fact relevant.", "example/technical-views/cycle-story.md", "help composition", true],
   language: ["Restore the actor and action. Preserve qualifications, voice and exact terms.", "example/technical-views/policy-story.md", "help voice", true],
   narration: ["Read the passage without pictures. Clarify a pronoun or supply the missing premise before changing timing.", "example/technical-views/light/story.md", "help voice", true],
-  pitch: ["Name the decision and compare alternatives on the same evidence. Distinguish a forecast from an observation. What would change the recommendation?", "example/idea-video.md", "help slides", true],
+  pitch: ["Is the audience exploring, choosing, backing a proposal or learning a product? Use craft overview for open choices. For a proposal name the commitment, supporting evidence and what would change the recommendation.", "example/idea-video.md", "help slides", true],
+  overview: ["Open with the shared question. Give each direction its strongest evidence and limit. Return from the example to the comparison. If material is missing, flag the gap to the lead agent. See docs/scenario-playbook.md under Present an open question."],
   research: ["Keep the source and uncertainty with the claim. Show which observation would reverse the recommendation.", "example/idea-video.md", "help slides", true],
   "product-demo": ["Show one meaningful outcome. For measured performance use craft capacity. For an explicitly complete inventory use craft coverage."],
   technical: ["Follow one real input through its owner and receiver. Change just that input to expose the branch.", "example/technical-views/decision-story.md", "schema report"],
