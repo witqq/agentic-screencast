@@ -6,7 +6,6 @@ import {join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {chromium} from "playwright";
 import {generateFrom} from "../../generate.js";
-import {craftRoute} from "../../craft.js";
 
 test("the comparison shares one measure and holds its first subject while the next arrives",async()=>{
  const root=mkdtempSync(join(tmpdir(),"sc-surface-"));
@@ -78,8 +77,4 @@ The time includes both the walk and the wait.
  assert.notEqual(code.highlight,"none");
  assert.ok(code.limit<640 && code.bottom<code.limit && code.size>=18);
  } finally {await browser.close();rmSync(root,{recursive:true,force:true});}
-});
-test("a silent poster and a custom model have different starting points",()=>{
- assert.match(craftRoute("немая афиша")?.decision??"",/silent/i);
- assert.match(craftRoute("своя графика")?.decision??"",/renderAt/);
 });

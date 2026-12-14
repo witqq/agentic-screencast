@@ -49,7 +49,7 @@ transition: dots 0.5
 The last scene closes the film.
 `);
   const build = (jobs: number): { segments: Array<{ id: string; md5: string; seg: string }>; timing: { jobs: number; scenes: number } } => {
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", `film-${jobs}.mp4`], { cwd: dir, encoding: "utf8",
+    const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", `film-${jobs}.mp4`], { cwd: dir, encoding: "utf8",
       env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, `.home-${jobs}`), AGENTIC_SCREENCAST_JOBS: String(jobs) } });
     assert.equal(r.status, 0, r.stderr.slice(-600));
     return JSON.parse(r.stdout) as { segments: Array<{ id: string; md5: string; seg: string }>; timing: { jobs: number; scenes: number } };

@@ -19,7 +19,7 @@ function story(text: string): string {
   writeFileSync(file, text);
   return file;
 }
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 const HEAD = `# F\nvoice: {"engine":"stub","name":"silent","cps":15}\nlang: en\n`;
 const HERO = `\n## a · slides.hero\ntitle: Hi\nduration: 3\n`;
 
@@ -267,11 +267,15 @@ The second beat follows.
   // Язык шапки выбирается и явно — это тот же оригинал.
   assert.equal(parseSource(file, { lang: "en" }).scenes[0]!.fields.title, "The first part");
 
-  // Перевод речи обязан быть в каждой сцене с речью и такт в такт. Ошибка русской сборки — на
+  // Перевод сохраняет номера при позиционной привязке. Ошибка русской сборки — на
   // языке ролика.
   assert.throws(() => parseSource(story(BI.replace(/\[ru\][\s\S]*$/u, "")), { lang: "ru" }), /сцена a: нет реплики \[ru\]/u);
-  assert.throws(() => parseSource(story(BI.replace("\nВторой такт идёт следом.\n", "\n")), { lang: "ru" }),
+  const shorter = BI.replace("\nВторой такт идёт следом.\n", "\n");
+  assert.equal(parseSource(story(shorter),{lang:"ru"}).scenes[0]!.beats.length,1);
+  assert.throws(() => parseSource(story(shorter.replaceAll('"at":0.3','"at":"b2"')), { lang: "ru" }),
     /в \[ru\] тактов 1, в оригинале 2/u);
+  for (const field of ["music: stop b2","flash: b2","shake: b2","rgb: b2",'flash: {"at":"b2"}'])
+    assert.throws(() => parseSource(story(shorter.replace("kicker: CHAPTER ONE",field+"\nkicker: CHAPTER ONE")), {lang:"ru"}),/тактов 1/);
   assert.throws(() => parseSource(file, { lang: "de" }), /the scenario has no de text/);
   // Опечатка в поле чужого языка видна и в сборке оригинала.
   assert.throws(() => parseSource(story(BI.replace("kicker.ru:", "kikcer.ru:"))), /kikcer.*kicker/su);

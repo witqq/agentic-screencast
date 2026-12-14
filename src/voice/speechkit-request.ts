@@ -26,7 +26,9 @@ interface Transport {
   wait: (ms: number) => Promise<unknown>;
   now: () => number;
 }
-const transient = new Set([429, 500, 502, 503, 504]);
+export class SpeechKitResponseError extends Error {
+  constructor(readonly status:number, message:string) { super(message); }
+}
 
 /** One request, including its response body, finishes before the next starts. */
 export function createSpeechKitRequest(deps: Transport = {
@@ -46,12 +48,12 @@ export function createSpeechKitRequest(deps: Transport = {
         try {
           const response = await deps.request(url, init);
           if (response.ok) return await response.arrayBuffer();
-          retryable = transient.has(response.status);
+          retryable = response.status === 429;
           const key = new Headers(init.headers).get("authorization")?.replace(/^Api-Key\s+/i, "");
           const redact = (value: string) => key ? value.replaceAll(key, "[redacted]") : value;
           const detail = redact(await response.text()).slice(0, 300);
           const requestId = redact(response.headers.get("x-request-id") ?? "");
-          const error = new Error(msg("speechkit.refused", { status: response.status,
+          const error = new SpeechKitResponseError(response.status,msg("speechkit.refused", { status: response.status,
             detail: `${detail}${requestId ? `; request-id ${requestId.slice(0, 128)}` : ""}` }));
           if (!retryable || attempt === policy.maxAttempts) throw error;
           const header = response.headers.get("retry-after");
@@ -59,11 +61,6 @@ export function createSpeechKitRequest(deps: Transport = {
           const until = header === null ? NaN : Date.parse(header);
           const requested = Number.isFinite(seconds) ? seconds * 1000 : until - deps.now();
           retryDelay = Math.min(60000, Math.max(1500 * 2 ** (attempt - 1), Number.isFinite(requested) ? requested : 0));
-        } catch (error) {
-          // HTTP errors already carry their retry decision. Fetch transport or
-          // body-read failures are TypeErrors; caller cancellation is not retried.
-          if (!(error instanceof TypeError) || attempt === policy.maxAttempts) throw error;
-          retryDelay = 1500 * 2 ** (attempt - 1);
         } finally {
           finished = deps.now();
         }

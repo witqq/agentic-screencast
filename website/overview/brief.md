@@ -65,12 +65,12 @@ reason it is left out. Scene ids are the headings of `story.md`.
 | Cache | c02-cache | real rebuild output, "взята из кэша" |
 | One scene alone (`--only`) | c02-cache | |
 | Build report | c12-report | the vertical sample film's report with `legibility` and `cut` |
-| Parse errors suggest the nearest name | c02-typo | real `lint` output of a typo |
+| Parse errors suggest the nearest name | c02-typo | real `build --check` output of a typo |
 | Long fields over several lines | c02-scene (`code: \|`) | shown by use, not narrated: a working detail |
 | A silent tail (`tail`) | left out | a timing detail with no visible effect of its own |
 | Picture size, frame rate, encoding (`frame`, `encode`) | left out | the defaults serve the film; changing them shows nothing a viewer can see |
 | Translations in the same file | c02-langs (+ the whole film is bilingual) | the same scene's frame in both languages |
-| Untranslated fields are named | c02-untranslated | real `lint --lang en` output |
+| Untranslated fields are named | c02-untranslated | real `build --check --lang en` output |
 | `lang`, `pronounce` | c02-spoken (narrated); the film's header uses both | |
 
 ### 2. Scene kinds
@@ -219,13 +219,13 @@ reason it is left out. Scene ids are the headings of `story.md`.
 
 | Feature | Scene | Note |
 |---|---|---|
-| Director rules (`lint`) | c12-lint (seven rule ids on a flawed scenario, then the landscape source with no findings) | portrait lint still reports long-beat advisories |
+| Director rules (`build --check`) | c12-lint (rule IDs on a flawed scenario, then the sample source with no findings) | portrait lint still reports long-beat advisories |
 | `frames` | c12-frames (the sheet of this film) | |
 | `sheet` | c12-sheet (the board take) | |
 | Stills | c12-stills (the sample film's control frames with their notes) | |
-| `check`, `order`, `verify` | left out | internal checks of pages and the render core with no frame of their own |
+| `checkFrames`, `checkOrder`, renderer tests | left out | internal checks of pages and the render core with no frame of their own |
 | Build report checks | c12-report | |
-| `--help`, `scenes`, `script`, `schema`, `paths`, `version` | left out | inspection commands for the agent, nothing a viewer needs |
+| `--help`, `parseSource`, `speechPlan`, `sceneSchema` | left out | inspection tools for the agent, nothing a viewer needs |
 
 ### 12. Delivery
 
@@ -246,29 +246,21 @@ reason it is left out. Scene ids are the headings of `story.md`.
 | Scenario playbook (79 sources) | c13-count, c13-genres |
 | Vertical-video guide (64 sources) | c13-count, c11-zones, c11-legible |
 | Visual assets and sound guides | c13-credits |
-| Visual-design guide | c13-look (the signs of a template and their cure, lint's count); c01-steps2 (the look-review step) |
+| Visual-design guide | c13-look (whether movement helps the viewer) |
 
 The count of directing rules on screen (c13-count) is 65: film craft numbers its rules 1–66 and keeps
 rule 20 in `CONTRIBUTING.md` (`grep -c "^## [0-9]" docs/film-craft.md` → 65, checked 2026-09-27).
 
 ## Rebuilding the source material
 
-From the repository root, run `node website/overview/shoot.mjs` to regenerate the language-specific
-takes and marks, then `node website/overview/make-material.mjs` to regenerate the sample film,
-terminal pages and source images. The scripts keep heavy captures and generated media out of Git;
+From the repository root, run `npm run build` and `node website/overview/shoot.mjs` to prepare captures and marks. Next run `node website/overview/make-material.mjs --demo` to build the sample films and web packages. Then run `node website/overview/make-material.mjs` for terminal pages and source images. To update just the terminal examples from a clean build, record the board with `node website/overview/shoot.mjs board`, run the same `--demo` step, then `--outputs` and `--pages term-cache` or `--pages term-legibility`. The scripts keep heavy captures and generated media out of Git;
 the generated HTML pages are tracked alongside their authoring script. To check the authored source,
-run `node dist/agentic-screencast.js lint --source website/overview/story.md` and repeat with
+run `node dist/agentic-screencast.js build --check website/overview/story.md` and repeat with
 `--lang en`. Export only the excerpts selected by the landing; the landing clips have no audio track.
 
 ## Narration
 
-The narration was written as one continuous text chapter by chapter and cut into beats afterwards;
-`story.md` holds it, and `agentic-screencast script --source story.md` (and `--lang en`) prints it as
-one text. Every factual clause was checked against the code, the help or the output it shows
-(film craft 56): the counts (20 kinds, 14 phrase styles, 18 entrances, 6 backgrounds, 12 transitions,
-11 themes, 24 font families, 20 lint rules, nine skill steps, 65 film-craft rules, 79 and 64 sources) against `help` and the documents; the
-zone margins against `src/format.ts`; the ducking and loudness against `help sound`; every terminal
-line against the command that printed it (`make-material.mjs`).
+Read the narration in `story.md`. Check field names in `docs/atlas.md`, mobile margins in `src/format.ts` and the audio contract in `references/sound.md`. For pronunciation, use `speechPlan` from `agentic-screencast/compiler`. The terminal examples show selected lines from the actual CLI output in `make-material.mjs`.
 
 ## Decisions taken without the owner
 
@@ -280,9 +272,7 @@ line against the command that printed it (`make-material.mjs`).
 - `captions: auto` on the report-page scenes;
 - the stub pace follows the measured voices: 12 cps in Russian, 16 in English;
 - the sample app was restyled from a night palette to a light one when the film moved to `neutral`;
-- the two signs `lint` still counts are decisions: `transition-kinds` (the transitions chapter shows
-  all twelve kinds, by the brief; between chapters only `push`) and `emoji-icons` (`c05-kinds`, the
-  scene that shows the emoji feature itself);
+- the transitions chapter shows several effects. Between chapters the film uses `push`. The emoji example illustrates the feature.
 - `c09-button` keeps a sparse trailer-card frame under its two words; the trailer's cards are one
   to three words by genre, so judge their rhythm visually.
 

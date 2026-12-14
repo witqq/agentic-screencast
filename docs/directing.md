@@ -80,7 +80,7 @@ Take the last thing viewers noticed and the first thing they need next. A cut ca
 
 For a concrete edit, suppose an arrival board predicts a late train. Cut to the platform clock as the announcement continues. That keeps the passenger’s problem alive. If the next passage concerns the whole network, establish how many lines share the delay before opening the map. One train alone cannot support a claim about the network. Borrow the reasoning only when it fits the material.
 
-Use `script --visual --around id` to see neighbouring shots and the timing available on either side. Read the [playback ranges](reference.md#review-a-join) against the exported film. The command cannot see where a person looks or judge whether the link works.
+Use `review film.mp4 --around id` to see neighbouring shots and the timing available on either side. Read the [playback ranges](reference.md#review-a-join) against the exported film. The command cannot see where a person looks or judge whether the link works.
 
 ## Let time carry the explanation
 

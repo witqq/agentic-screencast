@@ -68,7 +68,7 @@ export const THEME_KEYS = [
   "--sc-ripple-shadow",
 ] as const;
 
-/** Токены договора по группам — для справки `help themes`. */
+/** Токены договора по группам — для справки `references/themes.md`. */
 export const THEME_GROUPS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["slide page: palette, fonts, live background", [
     "--bg", "--glow", "--ink", "--body", "--mut", "--line", "--card", "--node", "--node-line", "--acc",

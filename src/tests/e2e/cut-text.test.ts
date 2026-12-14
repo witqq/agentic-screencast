@@ -20,7 +20,7 @@ test("a push-in that cuts the target's lines names them whole in the build repor
       <p style="margin:0"><em>7</em> <b>l</b><b>a</b><b>n</b><b>g</b>: the highlighted setting of this story runs far right</p></div></body>`);
   const build = (scale: string): { cut?: Array<{ target: string; text: string[] }> } => {
     writeFileSync(join(dir, "story.md"), `# C\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n## a · page\npage: p.html\nduration: 3\noverlay: {"camera":[{"at":0.2,"hold":2,"target":"#t"${scale}}]}\n`);
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
+    const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr.slice(-500));
     return (JSON.parse(r.stdout) as { scenes: Array<{ cut?: Array<{ target: string; text: string[] }> }> }).scenes[0]!;
   };

@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { synthesizeOnce } from "../../voice/request.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSpeechKitRequest, speechkitPolicy } from "../../voice/speechkit-request.js";
@@ -65,16 +69,21 @@ test('response body remains inside serialized request', async () => {
   assert.equal(calls, 2);
 });
 
-test('transient 504 retries then succeeds, attempts are bounded', async () => {
-  const recovered = harness([504, 200]);
-  assert.equal(new TextDecoder().decode(await recovered.send()), 'audio');
-  assert.equal(recovered.starts.length, 2);
-  const failed = harness([504,504,504,200]);
-  await assert.rejects(failed.send(), /504/);
-  assert.equal(failed.starts.length, 3);
-  // A failed request must not poison the admission queue.
-  await failed.send();
-  assert.equal(failed.starts.length, 4);
+test("unknown gateway result and interrupted success body never send another POST",async()=>{
+  for (const code of [500,502,503,504]) {
+    const h = harness([code,200]);
+    await assert.rejects(h.send());
+    assert.equal(h.starts.length,1);
+    await h.send();
+    assert.equal(h.starts.length,2);
+  }
+  let posts = 0;
+  const send = createSpeechKitRequest({request:async()=>{
+    posts++;
+    return new Response(new ReadableStream({start(controller){controller.error(new TypeError("disconnected"));}}));
+  },now:Date.now,wait:async()=>{}});
+  await assert.rejects(send("https://example.test",{},policy),/disconnected/);
+  assert.equal(posts,1);
 });
 
 test('permanent auth and input failures are never retried', async () => {
@@ -121,18 +130,34 @@ test('transport settings validate without changing paid audio cache identity', (
     process.env.SPEECHKIT_REQUEST_INTERVAL_MS = '0';
     process.env.SPEECHKIT_MAX_ATTEMPTS = '0';
     assert.throws(speechkitPolicy, /SPEECHKIT_MAX_ATTEMPTS/);
+    assert.throws(()=>resolveBuildVoice(voice), /SPEECHKIT_MAX_ATTEMPTS/);
+    process.env.SPEECHKIT_MAX_ATTEMPTS = "1";
+    assert.deepEqual(resolveBuildVoice(voice),voice);
   } finally {
     names.forEach((name,i) => { const value=saved[i]; if(value===undefined) delete process.env[name]; else process.env[name]=value; });
   }
 });
 
 
-test('fetch failure retries within the bound and final HTTP failure preserves request id', async () => {
+test('transport loss is not retried and an explicit later HTTP failure preserves request id', async () => {
   let calls = 0, time = 0;
   const send = createSpeechKitRequest({ request: async () => {
     if (++calls === 1) throw new TypeError('fetch failed');
     return new Response('stream timeout', {status: 504, headers: {'x-request-id': 'trace-123'}});
   }, now: () => time, wait: async ms => {time += ms;} });
+  await assert.rejects(send('https://example.test',{},policy),/fetch failed/);
+  assert.equal(calls,1);
   await assert.rejects(send('https://example.test', {}, {intervalMs: 0, maxAttempts: 2}), /504.*request-id trace-123/);
   assert.equal(calls, 2);
+});
+
+test("SpeechKit refusal permits correction, uncertain delivery locks the same request",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"sc-speechkit-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const h=harness([401,504,200]);
+  const attempt=()=>synthesizeOnce(join(dir,"voice.wav"),{authorized:true},async()=>{await h.send();});
+  await assert.rejects(attempt(),/HTTP 401/);
+  await assert.rejects(attempt(),/HTTP 504.*--retry/);
+  await assert.rejects(attempt(),/--retry/);
+  assert.equal(h.starts.length,2);
 });

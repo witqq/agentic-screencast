@@ -62,16 +62,32 @@ test("a push-in over a live take is performed by the browser and stays sharp", (
     + `## clip · video\nfile: take.webm\nduration: 3\nfade: none\n`
     + `overlay: {"camera":[{"at":0.4,"area":[0.06,0.1,0.34,0.4],"scale":2.4,"move":0.5,"hold":2}]}\n`);
   const build = (out: string, env: Record<string, string> = {}): string => {
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", out], { cwd: dir, encoding: "utf8",
+    const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", out], { cwd: dir, encoding: "utf8",
       env: { ...clean, AGENTIC_SCREENCAST_HOME: join(dir, ".home"), ...env } });
     assert.equal(r.status, 0, r.stderr.slice(-600));
     return r.stderr;
   };
   const runs = (): number => readFileSync(join(dir, "runs.txt"), "utf8").length;
 
+  execFileSync(ffmpeg,["-nostdin","-loglevel","error","-f","lavfi","-i","sine=frequency=220:duration=6",join(dir,"music.wav")]);
+  writeFileSync(join(dir,"beat.html"),'<html data-sc-page><body><aside data-kinetic="beat" data-at="0">one two</aside></body></html>');
+  const source=join(dir,"story.md");
+  writeFileSync(source,readFileSync(source,"utf8").replace("lang: en",'lang: en\nmusic: {"file":"music.wav","bpm":60}')
+    + "\n## pulse · page\npage: beat.html\nduration: 2\n");
+  const inspect = () => JSON.parse(execFileSync(process.execPath,[ENTRY,"build","story.md","--keys-only"],
+    {cwd:dir,env:{...clean,AGENTIC_SCREENCAST_HOME:join(dir,".home")},encoding:"utf8"})).keys;
+  const [pending,pulse] = inspect();
+  assert.deepEqual([pulse.pending,pulse.key,pulse.cached,pulse.duration],["music-beats",null,null,2]);
+  assert.deepEqual([pending.pending,pending.key,pending.cached,pending.duration],["live-camera",null,null,null]);
+  assert.equal(runs(),1,"a timing inquiry must not rerun the recording program");
   const first = build("live.mp4");
   assert.equal(runs(), 2, "the build re-records the take once");
   assert.match(first, /re-recorded/u);
+  const [scene,measured]=JSON.parse(readFileSync(join(dir,"live.report.json"),"utf8")).scenes;
+  const [known,beat]=inspect();
+  assert.deepEqual([beat.key.slice(0,10),beat.cached,beat.duration],[measured.key,true,measured.frames/30]);
+  assert.deepEqual([known.key.slice(0,10),known.cached,known.duration],[scene.key,true,scene.frames/30]);
+  assert.equal(runs(),2);
   const cam = join(dir, "take.webm.clip.cam.webm");
   assert.ok(existsSync(cam), "the re-recorded take lies next to the take");
   const marks = JSON.parse(readFileSync(`${cam}.marks.json`, "utf8")) as { cameraPlan?: string; cameraMoves?: unknown[] };

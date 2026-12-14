@@ -2,9 +2,9 @@
 
 Decide what the viewer should follow. Name the subject in the source and attach the change to a word or action. For a continuing series, inherit its framing and style. Choose a different treatment only where the material needs it.
 
-Use a file ending in `.cinematic.json` to direct HTML or recorded video by naming what changes on each beat. For slides, Report, hand-drawn overlays or an explicit camera path, use the [Markdown grammar](reference.md#how-the-input-is-organised). Both inputs use the same build, preview, recording and verification commands.
+Use motion scenes inside the [same Markdown](reference.md#how-the-input-is-organised) as slides, Report and pages. An explicit seam joins adjacent motion scenes. A different provider in between breaks the join.
 
-For your own material, `new pitch --cinematic --title "Your title"` creates one four-second scene and a local `title.html` in a fresh directory. Replace the opening with your material as needed. Run `plan` to see each scene’s direction, `directionFrom` (scene, film, genre or default), theme, captions and effects. Set `direction` on just one scene for a local change. Sound is separate from effects.
+For your own material, `new pitch --cinematic --title "Your title"` creates one four-second scene and a local `title.html` in a fresh directory. Replace the opening with your material as needed. Run `build --check` to see each scene’s direction, `directionFrom` (scene, film, genre or default), theme, captions and effects. Set `direction` on just one scene for a local change. Sound is separate from effects.
 
 ## Try the bakery example
 
@@ -14,17 +14,14 @@ Run in an empty directory with Chromium installed. The starter includes local HT
 
 ```sh
 agentic-screencast new pitch --cinematic
-agentic-screencast schema cinematic
-agentic-screencast scenes --source film.cinematic.json
-agentic-screencast plan --source film.cinematic.json --only value
-agentic-screencast script --source film.cinematic.json --visual --scene value
-agentic-screencast frames --source film.cinematic.json --scene value --at result --out price.png
-agentic-screencast animatic --source film.cinematic.json --scene value
+agentic-screencast build --check story.md --only value
+agentic-screencast frames --source story.md --scene value --at result --out price.png
+agentic-screencast animatic --source story.md --scene value
 ```
 
-Open the file named in the animatic output. The sample combines the main action and nearby cuts in about six seconds. It uses the neighbouring scenes, a local timing voice and any enabled music and accents. Without `--scene`, it takes the first scene with `climax: true`, otherwise the one with the most beats. It reuses recorded clips. Add `--narration silent` for zero audio streams. Only `animatic --narration spoken` uses the film's real voice, which may incur charges.
+Read `target`, `scenes`, `windows`, `duration`, `voice`, `audio` and `approximate` in the JSON result for coverage and timing limits. The MP4 at `out` is a preview for a person. For text observations of the complete export, read the `timeline` file returned by `build`. The sample combines the main action and nearby cuts in about six seconds. It uses the neighbouring scenes, a local timing voice and any enabled music and accents. Without `--scene`, it takes the first scene with `climax: true`, otherwise the one with the most beats. It reuses recorded clips. Add `--narration silent` for zero audio streams. Only `animatic --narration spoken` uses the film's real voice, which may incur charges.
 
-`new pitch` normally creates `story.md`. Either `--cinematic` or `--out name.cinematic.json` selects JSON. Add `--format vertical` or `--format square` to create the corresponding frame. Use `--checklist` if you want a checklist. `--lang` sets the language tag. Translate the words in both the JSON and HTML for another audience.
+Choose a starter only if it matches the task. Use --cinematic for staged motion. All starters use story.md. Use --format vertical or --format square to set the frame, --lang for language. Localize both speech and the visible HTML.
 
 | Starter | Question or event | Default direction |
 |---|---|---|
@@ -37,49 +34,48 @@ Open the file named in the animatic output. The sample combines the main action 
 
 ## Write one scene
 
-Save this as `price.cinematic.json` beside the generated film. It uses the same price page and stylesheet. The first beat halves the price. The next one points out the matching total. Try `agentic-screencast frames --source price.cinematic.json --scene value --at @break-even --out total.png`.
+Save this as `price.md` beside the generated film. It uses the same price page and stylesheet. The first beat halves the price. The next one points out the matching total. Try `agentic-screencast frames --source price.md --scene value --at @change --out total.png`.
 
-```json
-{
-  "lang": "ru",
-  "sound": false,
-  "scenes": [{
-    "id": "value",
-    "kind": "transformation",
-    "material": {"source": "pages/pitch-discount.html"},
-    "beats": [
-      {"text": "После семи снижаем цену вдвое.", "target": "product", "motion": "still"},
-      {"text": "Четыре буханки по 60 рублей дадут те же 240.",
-       "moment": "break-even", "target": "benefit", "motion": "highlight"}
-    ]
-  }]
-}
+```md
+# Цена хлеба
+lang: ru
+sound: false
+
+## value · motion.transformation
+material:
+  source: pages/pitch-discount.html
+
+@cue {target: product, motion: still}
+После семи снижаем цену вдвое.
+
+@cue {moment: change, target: benefit, motion: highlight}
+Четыре буханки по 60 рублей дадут те же 240.
 ```
 
-Only `scenes` is required at film level. Give each scene a unique `id`, a `kind`, a `material.source` relative to the scenario, and `beats`. Use `schema cinematic` for the whole film's JSON Schema and `scenes` to inspect the parsed film. Run `plan` to resolve the selected settings, voice, pronunciation and references before rendering.
+Give each motion scene an id and kind in the heading, a material source relative to the scenario, and narration or a duration in seconds. Each @cue belongs directly above the phrase it accompanies.
 
 - Choose `reveal` to bring something into view, `transformation` for a change of state, `assembly` to join parts, `mechanism` to trace a cause, `contrast` to compare and `proof` for an observable result.
-- Each beat needs `text`. Optional `speech` overrides pronunciation for this beat, keeping caption text intact. A unique scene-local `moment` starts with a lowercase Latin letter and uses lowercase letters, digits and hyphens. A named moment travels with the words.
-- On HTML, set `data-cinematic-target="benefit"` on the element named by `target`. Subsequent beats inherit the target until you name another. Use `<html data-sc-page>` for `data-at="b2"` reveals. Scope styles to the material, for example `[data-cinematic-target="benefit"]`. Broad selectors like `div + div` can also paint over the camera and captions. For custom motion draw the current state from `window.renderAt(t, timeline)` on the [scene clock](directed-scenes.md#javascript-on-the-scene-clock).
+- Write each phrase directly below its cue. An optional line starting with `~ ` overrides pronunciation for this beat, keeping caption text intact. A unique scene-local `moment` starts with a lowercase Latin letter and uses lowercase letters, digits and hyphens. A named moment travels with the words.
+- On a page with `data-sc-page`, use `data-at="@change"` to bind an animation to the named phrase. For a cue that deliberately follows a position, use `data-at="b2"` with at least two beats. On HTML, set `data-cinematic-target="benefit"` on the element named by `target`. Subsequent beats inherit the target until you name another. Use `<html data-sc-page>` for `data-at="b2"` reveals. Scope styles to the material, for example `[data-cinematic-target="benefit"]`. Broad selectors like `div + div` can also paint over the camera and captions. For custom motion draw the current state from `window.renderAt(t, timeline)` on the [scene clock](directed-scenes.md#javascript-on-the-scene-clock).
 - Omit `motion` for automatic staging. Request `inspect` for a closer look, `highlight` to direct attention, `kinetic` for HTML lettering, or `still` to leave the beat free of added motion. A visible subject is required for the first three. Set `effects: false` on a scene or film to turn off automatic effects. Explicit motion, authored animation and sound have separate controls.
 - An explicit `inspect` takes priority over an automatic move. The plan reserves at least 0.35 seconds to move and 0.8 seconds to hold, even after measuring a short recording. Closer inspections share one view. Give the group either all HTML targets or all areas. To see the targets separately, leave at least 1.15 seconds between moves.
-- `script --visual` lists the planned events. `frames --at` accepts `intro`, `action`, `result`, `outro` for staged subjects, or a beat, named moment, fraction or time. A short scene can share an action and result. For precise selection use `b2+0.3` or `@break-even`.
-- With speech, `duration` is a minimum in seconds. For a pause, give the next scene `"beats": [], "duration": 2`. Duration must be positive and at most 600. You can hold a video frame with `"freezeAt": "@saved"` or a numeric second. Keep `mark` for moving takes.
+- `visualScript` lists the planned events. `frames --at` accepts `intro`, `action`, `result`, `outro` for staged subjects, or a beat, named moment, fraction or time. A short scene can share an action and result. For precise selection use `b2+0.3` or `@change`.
+- With speech, `duration` is a minimum in seconds. For a pause, give the next scene `duration: 2`. Duration must be positive and at most 600. You can hold a video frame with `freezeAt: @saved` or a numeric second. Keep `mark` for moving takes.
 
 ## Sync a recorded action
 
 Suppose `booking.webm.marks.json` names the moments `opened` and `saved` and contains rectangles for `counter` and `receipt`. Keep that file beside `booking.webm`. Insert the following scene into a film that has this recording.
 
-```json
-{
-  "id": "reserve",
-  "kind": "proof",
-  "material": {"source": "booking.webm"},
-  "beats": [
-    {"text": "Two seats left.", "mark": "@opened", "target": "counter"},
-    {"text": "We take both.", "mark": "@saved", "target": "receipt", "motion": "inspect"}
-  ]
-}
+```md
+## reserve · motion.proof
+material:
+  source: booking.webm
+
+@cue {mark: "@opened", target: counter}
+Two seats left.
+
+@cue {mark: "@saved", target: receipt, motion: inspect}
+We take both.
 ```
 
 `mark` selects **when** in the take. `target` selects **where** to look. A beat can use either independently. A capture rectangle is mapped into the centred cover crop. Inline `material.marks` such as `{"opened":0.5,"saved":3.2}` and `material.targets` such as `{"receipt":{"area":[0.2,0.3,0.4,0.15]}}` override matching sidecar entries. An area is left, top, width and height in fractions of the fitted frame. Keep the whole rectangle inside the frame.
@@ -90,20 +86,18 @@ Use WebM, MP4, MOV or MKV. List marks in recording order. The builder aligns the
 
 - A scene `direction` overrides film `direction`, then the genre default above. With neither, the default is `product-cinema`. Other directions are `kinetic-poster`, `warm-terminal` and `editorial`. A direction supplies defaults for staging, theme, captions, sound and the next join.
 - The **incoming** scene can set `seam` to `cut`, `continuity`, `reveal`, `scale`, `surge` or `dissolve`. For continuity, name the same HTML target at the end of one scene and the start of the next. Otherwise the transition uses a push. An outgoing scene with automatic effects disabled defaults to a cut.
-- Use `"frame":{"width":1080,"height":1920,"fps":30}` for a portrait film. Optional `scale` controls capture density. `zone` accepts `platform` for feed controls or `plain` for even margins. A film or scene `look` accepts a preset or a combination of `preset`, `grade`, `grain` and `vignette`. Letterbox `bars` belong to a wide film.
-- Captions default to `everywhere: true`. Set `captions.style` to `subtitle`, `karaoke`, `bar` or `none`. Use `position` (`auto`, `top`, `middle`, `bottom`), `size` (0.8–1.6) and `look` (`outline`, `plate`). For a separate subtitle file without burned text, set film `"captions":{"style":"none","srt":true}`.
-- `sound: false` disables generated music and accents. Tune them together or separately, for example `"sound":{"music":"room","accent":false,"level":-28,"duck":16}`. Music choices are `pulse`, `drive`, `groove`, `room` or `false`. Accents are `impact`, `hit`, `key`, `page` or `false`. Level ranges from −50 to −6 dB, ducking under speech from 6 to 40 dB. A scene can override film settings.
-- Omit `voice` for local stub timing or set `"voice":{"engine":"stub","cps":13}`. For speech, choose an authorized engine and name. Set `lang` and optional `pronounce` for [pronunciation](pronunciation.md). Preview with `script --speech --json`. A regular build can invoke a configured voice even with `audio: false` or `--keys-only` because timing uses the audio. For a silent build of a voiced film, add `--voice-json '{"engine":"stub"}' --narration silent`.
+- Use `frame: {"width":1080,"height":1920,"fps":30}` for a portrait film. Optional `scale` controls capture density. `zone` accepts `platform` for feed controls or `plain` for even margins. A film or scene `look` accepts a preset or a combination of `preset`, `grade`, `grain` and `vignette`. Letterbox `bars` belong to a wide film.
+- Captions default to `everywhere: true`. Set `captions.style` to `subtitle`, `karaoke`, `bar` or `none`. Use `position` (`auto`, `top`, `middle`, `bottom`), `size` (0.8–1.6) and `look` (`outline`, `plate`). For a separate subtitle file without burned text, set film `captions: {"style":"none","srt":true}`.
+- `sound: false` disables generated music and accents. Tune them together or separately, for example `sound: {"music":"room","accent":false,"level":-28,"duck":16}`. Music choices are `pulse`, `drive`, `groove`, `room` or `false`. Accents are `impact`, `hit`, `key`, `page` or `false`. Level ranges from −50 to −6 dB, ducking under speech from 6 to 40 dB. A scene can override film settings.
+- Omit `voice` for local stub timing or set `voice: {"engine":"stub","cps":13}`. For speech, choose an authorized engine and name. Set `lang` and optional `pronounce` for [pronunciation](pronunciation.md). Preview with `speechPlan`. A regular build can invoke a configured voice even with `audio: false` or `--keys-only` because timing uses the audio. For a silent build of a voiced film, add `--voice-json '{"engine":"stub"}' --narration silent`.
 
 ## Check the full film
 
 ```sh
-agentic-screencast build --source film.cinematic.json --narration silent --out bakery.mp4
-agentic-screencast script --source film.cinematic.json --visual --audience --timing-from bakery.mp4
-agentic-screencast review --source film.cinematic.json --film bakery.mp4 --around value
-agentic-screencast handover film.cinematic.json --film bakery.mp4 --narration silent
+agentic-screencast build --source story.md --narration silent --out bakery.mp4
+agentic-screencast review bakery.mp4 --around value
 ```
 
-`build --only value` lets you iterate on one scene while keeping the timing allowance for its neighbours. Use a full build for delivery. Keep its report, source pages, referenced assets and mark files intact. `--timing-from` verifies the export and inputs before returning measured timing or the actual frame. Read [the timeline](workflows.md#read-the-cut-as-text) across the change. Check how long the viewer has to understand why four loaves are enough. State any missing visual evidence.
+`build --only value` lets you iterate on one scene while keeping the timing allowance for its neighbours. Use a full build for delivery. Keep its report, source pages, referenced assets and mark files intact. `frames --timing-from film.mp4` verifies the export and inputs before extracting the frame. Read [the timeline](workflows.md#read-the-cut-as-text) across the change. Check how long the viewer has to understand why four loaves are enough. State any missing visual evidence.
 
-For other ways to stage a change, open the editable [type](../example/motion/kinetic-typography.cinematic.json), [mask](../example/motion/masked-reveal.cinematic.json), [mechanism](../example/motion/mechanism-data.cinematic.json), [continuity](../example/motion/transformation-continuity.cinematic.json) and [portrait](../example/motion/vertical-reel.cinematic.json) examples with their sibling `pages/` folder.
+For other ways to stage a change, open the editable [type](../example/motion/kinetic-typography.md), [mask](../example/motion/masked-reveal.md), [mechanism](../example/motion/mechanism-data.md), [continuity](../example/motion/transformation-continuity.md) and [portrait](../example/motion/vertical-reel.md) examples with their sibling `pages/` folder.

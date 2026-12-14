@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { allKinds, FIELD_FORMATS, FILM_FORMATS } from "../../schema.js";
 import { COMMON, FILM_FIELDS } from "../../source.js";
 
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 
 test("every scene field and every header field has a written form for the short schema", () => {
   const fields = new Set([...COMMON, ...allKinds().flatMap((e) => e.spec.fields)]);

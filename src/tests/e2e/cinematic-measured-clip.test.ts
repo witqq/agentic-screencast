@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -10,7 +11,7 @@ import { fingerprint, voiceKey } from "../../voice/index.js";
 
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
 const ffprobe = createRequire(import.meta.url)("@ffprobe-installer/ffprobe").path as string;
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "../../agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "../../tests/probe.js");
 
 function duration(path: string): number {
   return Number(execFileSync(ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], { encoding: "utf8" }).trim());
@@ -42,11 +43,11 @@ test("measured speech recompiles clip speed instead of retaining the draft timin
           mark: index === 0 ? "@opening" : "@finished", moment: index === 0 ? "begin" : "answer" })),
       }],
     };
-    const source = join(dir, "film.cinematic.json");
-    writeFileSync(source, JSON.stringify(film));
+    const source = join(dir, "film.md");
+    writeFileSync(source, filmMarkdown(film));
     const home = join(dir, ".home");
     const env = { ...process.env, AGENTIC_SCREENCAST_HOME: home };
-    const first = spawnSync("node", [ENTRY, "build", "--source", source, "--out", join(dir, "first.mp4")], { cwd: dir, env, encoding: "utf8" });
+    const first = spawnSync("node", [ENTRY, "build","--details", "--source", source, "--out", join(dir, "first.mp4")], { cwd: dir, env, encoding: "utf8" });
     assert.equal(first.status, 0, first.stderr);
     const cache = join(home, "cache");
     const spoken: number[] = [];
@@ -57,7 +58,7 @@ test("measured speech recompiles clip speed instead of retaining the draft timin
       spoken.push(duration(wav));
     }
     const before = new Set(readdirSync(cache).filter(name => name.startsWith("speed-") && name.endsWith(".mp4")));
-    const second = spawnSync("node", [ENTRY, "build", "--source", source, "--out", join(dir, "second.mp4")], { cwd: dir, env, encoding: "utf8" });
+    const second = spawnSync("node", [ENTRY, "build","--details", "--source", source, "--out", join(dir, "second.mp4")], { cwd: dir, env, encoding: "utf8" });
     assert.equal(second.status, 0, second.stderr);
     const after = readdirSync(cache).filter(name => name.startsWith("speed-") && name.endsWith(".mp4") && !before.has(name));
     assert.equal(after.length, 1, "the measured speech did not produce a new clip timing");
@@ -109,9 +110,9 @@ test("clip sequences build through default and explicit targeted seams", () => {
         scene("fifth", "technical"),
       ],
     };
-    const source = join(dir, "film.cinematic.json");
-    writeFileSync(source, JSON.stringify(film));
-    const result = spawnSync("node", [ENTRY, "build", "--source", source, "--out", join(dir, "delivery", "film.mp4")], {
+    const source = join(dir, "film.md");
+    writeFileSync(source, filmMarkdown(film));
+    const result = spawnSync("node", [ENTRY, "build","--details", "--source", source, "--out", join(dir, "delivery", "film.mp4")], {
       cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") },
     });
     assert.equal(result.status, 0, result.stderr.slice(-1200));

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { FFMPEG } from "../../voice/audio.js";
 import { recordingPath } from "../../voice/recorded.js";
 
-const cli = fileURLToPath(new URL("../../agentic-screencast.js", import.meta.url));
+const cli = fileURLToPath(new URL("../../tests/probe.js", import.meta.url));
 
 function tone(file: string, hz: number) {
   execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
@@ -36,9 +36,9 @@ test("delivery checks the transition recording and the page selected for this fo
     tone(join(dir, "music-ru.wav"), 440);
     writeFileSync(join(dir, "CREDITS.md"), "music.wav — fixture, Local test material, CC0\nhit.wav — fixture, Local test material, CC0\n");
     writeFileSync(join(dir, "checklist.md"), "- [x] Story\n");
-    const build = run("build", "--out", "demo.mp4");
+    const build = run("build","--details", "--out", "demo.mp4");
     assert.equal(build.status, 0, build.stderr);
-    const portrait = run("build", "--out", "portrait.mp4", "--format", "vertical", "--lang", "ru");
+    const portrait = run("build","--details", "--out", "portrait.mp4", "--format", "vertical", "--lang", "ru");
     assert.equal(portrait.status, 0, portrait.stderr);
     writeFileSync(join(dir, "phone.html"), "<h1>New phone page</h1>");
     const current = run("delivery", "--out", "demo.mp4");
@@ -71,12 +71,12 @@ test("a single-scene render and key preview need only that scene's recording", (
     writeFileSync(join(dir, "story.md"), `# Recording\nlang: en\nvoice: ${JSON.stringify(voice)}\nframe: {"width":320,"height":180,"fps":10}\n\n## ready · page\npage: page.html\n\nFirst beat.\n\n## later · page\npage: page.html\n\nSecond beat.\n`);
     writeFileSync(join(dir, "page.html"), "<h1>Demo</h1>");
     tone(recordingPath("First beat.", voice), 330);
-    const plan = spawnSync(process.execPath, [cli, "plan", "--only", "ready", "--narration", "spoken"],
+    const plan = spawnSync(process.execPath, [cli, "build","--check", "--only", "ready", "--narration", "spoken"],
       { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, "cache") } });
     assert.equal(plan.status, 0, plan.stderr);
     assert.deepEqual(JSON.parse(plan.stdout).scenes.map((scene: { id: string }) => scene.id), ["ready"]);
     for (const flags of [["--keys-only"], []]) {
-      const result = spawnSync(process.execPath, [cli, "build", "--only", "ready", "--out", "preview.mp4", ...flags],
+      const result = spawnSync(process.execPath, [cli, "build","--details", "--only", "ready", "--out", "preview.mp4", ...flags],
         { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, "cache") } });
       assert.equal(result.status, 0, result.stderr);
     }

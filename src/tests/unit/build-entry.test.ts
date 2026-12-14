@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 import assert from "node:assert/strict";
 import { clipToFrame } from "../../fit.js";
 import { selectBuildScenes } from "../../build-options.js";
@@ -14,7 +15,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const entry = fileURLToPath(new URL("../../agentic-screencast.js", import.meta.url));
+const entry = fileURLToPath(new URL("../../tests/probe.js", import.meta.url));
 
 function workspace(t: TestContext) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "sc-build-entry-")));
@@ -48,19 +49,19 @@ test("plan resolves the localized voice and an explicit override without produci
     'voice.en: {"engine":"speechkit","name":"john","key_env":"SC_TEST_KEY"}',
     "", scene,
   ].join("\n"));
-  const localized = w.run("plan", "story.md", "--lang", "en", "--format", "vertical", "--only", "overview", "--narration", "spoken");
+  const localized = w.run("build","--check", "story.md", "--lang", "en", "--format", "vertical", "--only", "overview", "--narration", "spoken");
   assert.equal(localized.status, 0, localized.stderr);
   const plan = JSON.parse(localized.stdout);
   assert.equal(plan.lang, "en");
-  assert.match(plan.storyReview, /script --speech --audience/);
+  assert.equal(plan.requiresPaidFlag,true);
   assert.ok(!localized.stdout.includes("One result."), "a plan must not echo the narration");
   assert.equal(plan.format, "vertical");
   assert.deepEqual(plan.voice, { engine: "speechkit", name: "john", lang: "ru-RU", speed: "1", execution: "network" });
   assert.deepEqual(plan.scenes, [{ id: "overview", provider: "slides", kind: "number", beats: 1 }]);
-  const overridden = w.run("plan", "story.md", "--lang", "en", "--narration", "silent",
+  const overridden = w.run("build","--check", "story.md", "--lang", "en", "--narration", "silent",
     "--voice-json", '{"engine":"stub","name":"explicit"}');
   assert.equal(overridden.status, 0, overridden.stderr);
-  assert.equal(JSON.parse(overridden.stdout).storyReview, undefined);
+  assert.equal(JSON.parse(overridden.stdout).requiresPaidFlag,false);
   assert.deepEqual(JSON.parse(overridden.stdout).voice, { engine: "stub", name: "explicit", execution: "local" });
   assert.deepEqual(w.files(), ["story.md"]);
 });
@@ -69,16 +70,16 @@ test("the spoken plan distinguishes effective voice settings and stops with unre
   const w = workspace(t);
   w.file("story.md", ["# Film", "", "## overview · slides.number", "values: 1 :: result", "", "One result."].join("\n"));
   const options = ["story.md", "--narration", "spoken", "--voice-json"];
-  const english = w.run("plan", ...options, '{"engine":"speechkit","name":"john","lang":"en-US","speed":0.65,"pitch":2}');
+  const english = w.run("build","--check", ...options, '{"engine":"speechkit","name":"john","lang":"en-US","speed":0.65,"pitch":2}');
   assert.equal(english.status, 0, english.stderr);
   assert.deepEqual(JSON.parse(english.stdout).voice,
     { engine: "speechkit", name: "john", lang: "en-US", speed: "0.65", pitch: 2, execution: "network" });
-  const system = w.run("plan", ...options, '{"engine":"say"}');
+  const system = w.run("build","--check", ...options, '{"engine":"say"}');
   assert.equal(system.status, 0, system.stderr);
   assert.deepEqual(JSON.parse(system.stdout).voice, { engine: "say", name: "Milena", execution: "local" });
-  for (const command of ["plan", "build"]) {
+  for (const command of [["build","--check"], ["build"]]) {
     for (const voice of [{ engine: "speechkit" }, { engine: "speechkit", name: 42 }, { engine: "recorded" }]) {
-      const result = w.run(command, ...options, JSON.stringify(voice));
+      const result = w.run(...command, ...options, JSON.stringify(voice));
       assert.equal(result.status, 2, result.stderr);
       assert.match(result.stderr, voice.engine === "recorded" ? /нет записи реплики «One result/ : /SpeechKit needs a non-empty voice name/);
       assert.deepEqual(w.files(), ["story.md"]);
@@ -93,7 +94,7 @@ test("plan with a used external provider stops without running its kinds command
     "# Summary", 'providers: {"custom":"node provider.mjs"}', "",
     "## overview · custom", "", "One result.",
   ].join("\n"));
-  const result = w.run("plan", "story.md");
+  const result = w.run("build","--check", "story.md");
   assert.equal(result.status, 2);
   assert.match(result.stderr, /read-only plan cannot inspect external scene provider custom/);
   assert.deepEqual(w.files(), ["provider.mjs", "story.md"]);
@@ -131,15 +132,15 @@ test("plans distinguish an export from a cache operation and include the actual 
   const w = workspace(t);
   w.file("story.md", ["# Film", "lang: en", 'frame: {"width":540,"height":960}', "",
     "## overview · page", "page: view.html", "duration: 1", "", "## details · page", "page: detail.html", "duration: 2"].join("\n"));
-  const render = w.run("plan", "--source", "story.md", "--only", "details", "--code-style", "--out", "selected.mp4");
+  const render = w.run("build","--check", "--source", "story.md", "--only", "details", "--code-style", "--out", "selected.mp4");
   assert.equal(render.status, 0, render.stderr);
   assert.deepEqual(JSON.parse(render.stdout), {
-    action: "export", out: join(w.dir, "selected.mp4"), codeStyle: true, source: join(w.dir, "story.md"),
+    action: "export", status:"preview", requiresPaidFlag:false, out: join(w.dir, "selected.mp4"), codeStyle: true, source: join(w.dir, "story.md"),
     lang: "en", width: 540, height: 960, format: "vertical", narration: null, audio: true,
     voice: {engine:"stub",name:"nullvoice",execution:"local"}, captions: {style:"bar",everywhere:false,srt:false},
     scenes: [{id:"details",provider:"page",kind:"page",beats:0}],
   });
-  const keys = w.run("plan", "story.md", "--keys-only", "--out", "selected.mp4");
+  const keys = w.run("build","--check", "story.md", "--keys-only", "--out", "selected.mp4");
   assert.equal(keys.status, 0, keys.stderr);
   assert.equal(JSON.parse(keys.stdout).action, "keys-only");
   assert.equal(JSON.parse(keys.stdout).out, null);
@@ -154,7 +155,7 @@ test("silent plans explicitly disable the exported audio even with authored musi
   const files = w.files();
   for (const story of [source, source.replace("values: 1 :: value", "values: 1 :: value\nmusic: stop")]) {
     w.file("story.md", story);
-    const result = w.run("plan", "story.md", "--narration", "silent");
+    const result = w.run("build","--check", "story.md", "--narration", "silent");
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(result.stdout).audio, false);
     assert.deepEqual(w.files(), files);
@@ -168,12 +169,13 @@ test("unsupported build inputs fail before using a default scenario or running i
   w.file("pitch.json", JSON.stringify({ scenes: [{ id: "old", beats: [] }] }));
   w.file("deck.json", JSON.stringify({ slides: [] }));
   const files = w.files();
-  for (const [command, flag, value] of [
-    ["build", "--deck", "deck.json"], ["plan", "--pitch", "pitch.json"], ["slides", "--deck", "deck.json"],
+  for (const params of [
+    ["build", "--deck", "deck.json"], ["build","--check", "--pitch", "pitch.json"], ["slides", "--deck", "deck.json"],
     ["check", "--pitch", "pitch.json"], ["order", "--pitch", "pitch.json"],
-    ["build", "--engine", "stub"], ["plan", "--voice", "silent"], ["build", "--pitch=pitch.json", "--keys-only"],
+    ["build", "--engine", "stub"], ["build","--check", "--voice", "silent"], ["build", "--pitch=pitch.json", "--keys-only"],
   ] as const) {
-    const result = w.run(command, flag, value);
+    const flag = params[1] === "--check" ? params[2] : params[1];
+    const result = w.run(...params);
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.includes(flag.split("=")[0]!));
     assert.match(result.stderr, flag === "--engine" || flag === "--voice" ? /--voice-json/ : /--source/);
@@ -209,18 +211,18 @@ test("spoken preparation checks the text after pronunciation rules before produc
     "", "## a · slides.number", "values: 1 :: value", "", "Drop me."].join("\n"));
   w.file("other.md", ["# Film", "", "## a · slides.number", "values: 1 :: value", "", "Drop me."].join("\n"));
   const files = w.files();
-  for (const command of ["plan", "build"]) {
+  for (const command of [["build","--check"], ["build"]]) {
     for (const input of [
       ["story.md"],
       ["other.md", "--voice-json", JSON.stringify({ ...voice, rules: rule })],
     ]) {
-      const result = w.run(command, ...input, "--narration", "spoken");
+      const result = w.run(...command, ...input, "--narration", "spoken");
       assert.equal(result.status, 2, result.stderr);
       assert.match(result.stderr, /scene.*a.*beat 1.*pronunciation rules leave no speech/);
       assert.deepEqual(w.files(), files);
     }
   }
-  const silent = w.run("plan", "story.md", "--narration", "silent", "--voice-json", '{"engine":"stub"}');
+  const silent = w.run("build","--check", "story.md", "--narration", "silent", "--voice-json", '{"engine":"stub"}');
   assert.equal(silent.status, 0, silent.stderr);
   assert.equal(JSON.parse(silent.stdout).audio, false);
 });
@@ -230,13 +232,13 @@ test("the plan and build resolve used pronunciation rules in silent and default 
   w.file("story.md", ["# Film", "pronounce: missing.json", "", scene.split("\n[en]")[0]].join("\n"));
   w.file("other.md", ["# Film", "", scene.split("\n[en]")[0]].join("\n"));
   const files = w.files();
-  for (const command of ["plan", "build"]) {
+  for (const command of [["build","--check"], ["build"]]) {
     for (const mode of [[], ["--narration", "silent"]]) {
       for (const inputs of [
         ["story.md"],
         ["other.md", "--voice-json", '{"engine":"stub","rules":"missing.json"}'],
       ]) {
-        const result = w.run(command, ...inputs, ...mode, "--keys-only");
+        const result = w.run(...command, ...inputs, ...mode, "--keys-only");
         assert.equal(result.status, 2, result.stderr);
         assert.match(result.stderr, /no speech rules.*missing\.json/);
         assert.deepEqual(w.files(), files);
@@ -265,7 +267,7 @@ test("a silent preparation leaves the shared pitch usable for a spoken export", 
   assert.equal(overridden.status, 0, overridden.stderr);
   assert.deepEqual(plans(), files);
   assert.equal(readFileSync(pitch, "utf8"), authored);
-  const spoken = w.run("plan", "story.md", "--narration", "spoken",
+  const spoken = w.run("build","--check", "story.md", "--narration", "spoken",
     "--only", "overview", "--voice-json", '{"engine":"say","name":"Samantha"}');
   assert.equal(spoken.status, 0, spoken.stderr);
   assert.equal(JSON.parse(spoken.stdout).audio, true);
@@ -297,16 +299,16 @@ test("building keys for a scenario without a voice uses local silence", t => {
 test("selected cinematic plan and visual script report the effective caption and speech choices", t => {
   const w = workspace(t);
   const scene = { kind:"proof", material:{source:"sample.html"}, beats:[{text:"Read", speech:"Twenty printed sheets."},{text:"Then read this."}] };
-  w.file("film.cinematic.json", JSON.stringify({voice:{engine:"stub",cps:10}, captions:{style:"karaoke",srt:true}, scenes:[
+  w.file("story.md", filmMarkdown({voice:{engine:"stub",cps:10}, captions:{style:"karaoke",srt:true}, scenes:[
     { ...scene, id:"first",direction:"pitch" }, { ...scene, id:"detail",direction:"technical", captions:{style:"none"} }
   ]}));
-  const plan = w.run("plan","--only","detail");
+  const plan = w.run("build","--check","--only","detail");
   assert.equal(plan.status,0,plan.stderr);
   assert.deepEqual(JSON.parse(plan.stdout).captions,{style:"none",everywhere:true,srt:true});
   const script = w.run("script","--scene","detail","--visual","--voice-json",'{"engine":"stub","cps":5}');
   assert.equal(script.status,0,script.stderr);
   assert.equal(JSON.parse(script.stdout).scenes[0].spans[1].start,scene.beats[0]!.speech!.length / 5);
-  assert.deepEqual(w.files(),["film.cinematic.json"]);
+  assert.deepEqual(w.files(),["story.md"]);
 });
 
 test("repeated scene names are ambiguous before a selection can write any material", t => {
@@ -322,9 +324,9 @@ test("repeated scene names are ambiguous before a selection can write any materi
 test("a later preview cannot overwrite the recorder or a generated full plan", async t => {
   const {generateFrom} = await import("../../generate.js");
   const w = workspace(t);
-  const story = join(w.dir,"film.cinematic.json");
+  const story = join(w.dir,"film.md");
   const scene = { kind:"proof", material:{source:"sample.html"}, beats:[], duration:2 };
-  w.file("film.cinematic.json", JSON.stringify({sound:false, scenes:[{...scene,id:"a"}, {...scene,id:"b"}]}));
+  w.file("film.md", filmMarkdown({sound:false, scenes:[{...scene,id:"a"}, {...scene,id:"b"}]}));
   const complete = generateFrom(story);
   const before = readFileSync(complete.pitchFile,"utf8");
   const subset = generateFrom(story,{onlyScene:"a"});
@@ -369,9 +371,9 @@ test("slides --json describes generated and authored materials without synthesiz
 test("cinematic preparation keeps authored targets separate from expression evidence", t => {
   const w = workspace(t);
   w.file("map.html","<main>Find the exit</main>");
-  w.file("film.cinematic.json",JSON.stringify({scenes:[{id:"find",kind:"mechanism",material:{source:"map.html"},
+  w.file("film.md",filmMarkdown({scenes:[{id:"find",kind:"mechanism",material:{source:"map.html"},
     beats:[{text:"Exit",target:"sign",motion:"still"}]}]}));
-  const result=w.run("slides","--source","film.cinematic.json","--json");
+  const result=w.run("slides","--source","film.md","--json");
   assert.equal(result.status,0,result.stderr);
   const manifest=JSON.parse(result.stdout);
   assert.equal(manifest.format,"cinematic");
@@ -387,12 +389,12 @@ test("the prepared beat distinguishes the clock mark from its visual target", t 
     marks:{open:1,saved:4,badge:2}, clicks:[],trimmed:0,
     size:{width:1000,height:1000}, rects:{badge:[.2,.3,.1,.2]},
   }));
-  w.file("film.cinematic.json",JSON.stringify({
+  w.file("film.md",filmMarkdown({
     frame:{width:160,height:100,fps:25},direction:"warm-terminal",
     scenes:[{id:"demo",kind:"proof",material:{source:"take.mp4"},
       beats:[{text:"Working",mark:"@open",target:"badge"},{text:"Success",moment:"done",mark:"@saved",motion:"highlight"}]}]
   }));
-  const r=w.run("slides","--source","film.cinematic.json","--json");
+  const r=w.run("slides","--source","film.md","--json");
   assert.equal(r.status,0,r.stderr);
   const scene=JSON.parse(r.stdout).scenes[0];
   assert.equal(scene.take.marks.saved,4);
@@ -403,9 +405,9 @@ test("the prepared beat distinguishes the clock mark from its visual target", t 
   assert.equal(scene.targets.areas.badge.area.length,4);
   sampleTake(w.dir,"160x192");
   const files=w.files();
-  assert.equal(w.run("plan","film.cinematic.json").status,0);
+  assert.equal(w.run("build","--check","film.md").status,0);
   for(const command of ["slides","animatic"]){
-    const checked=w.run(command,"--source","film.cinematic.json",...(command==="slides"?["--json"]:["--narration","silent"]));
+    const checked=w.run(command,"--source","film.md",...(command==="slides"?["--json"]:["--narration","silent"]));
     assert.notEqual(checked.status,0);
     assert.match(checked.stderr,/aspect ratios differ/);
     assert.deepEqual(w.files(),files);
@@ -425,10 +427,10 @@ test("slides rejects spoken pages without a beat before writing",t=>{
 test("a silent freeze retains its source seconds and chosen mark",t=>{
  const w=workspace(t);
  w.file("take.mp4","material");
- w.file("film.cinematic.json",JSON.stringify({
+ w.file("film.md",filmMarkdown({
   scenes:[{id:"stop",kind:"proof",duration:3,freezeAt:"@stop",material:{source:"take.mp4",marks:{open:1,stop:4}},beats:[]}]
  }));
- const r=w.run("slides","--source","film.cinematic.json","--json");
+ const r=w.run("slides","--source","film.md","--json");
  assert.equal(r.status,0,r.stderr);
  const scene=JSON.parse(r.stdout).scenes[0];
  assert.equal(scene.freezeAt,4);
@@ -602,15 +604,15 @@ test("both scenario formats reject a fully cropped target while preserving parti
     size:{width:1000,height:1000},rects:{box:[.1,.01,.1,.05]}}));
   w.file("story.md",["# Trip","lang: en","","## visit · video","file: take.mp4","fit: cover","duration: 4",
     'overlay: {"marks":[{"at":0.5,"kind":"circle","area":"@box"}]}',"","A square."].join("\n"));
-  w.file("film.cinematic.json",JSON.stringify({scenes:[{id:"visit",kind:"proof",material:{source:"take.mp4"},
+  w.file("film.md",filmMarkdown({scenes:[{id:"visit",kind:"proof",material:{source:"take.mp4"},
     beats:[{text:"Badge",target:"box",motion:"highlight"}]}]}));
-  for(const name of ["story.md","film.cinematic.json"]){
+  for(const name of ["story.md","film.md"]){
     const r=w.run("slides",name,"--json");
     assert.notEqual(r.status,0);
     assert.match(r.stderr,/box.*outside frame/);
   }
   w.file("take.mp4.marks.json",JSON.stringify({marks:{box:.5},clicks:[],trimmed:0,rects:{box:[.1,.2,.1,.1]}}));
-  for (const name of ["story.md","film.cinematic.json"]) {
+  for (const name of ["story.md","film.md"]) {
     const r=w.run("slides",name,"--json");
     assert.notEqual(r.status,0);
     assert.match(r.stderr,/box.*recorded size required/);

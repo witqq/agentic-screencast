@@ -21,12 +21,12 @@ export async function visualScript(path: string, input: Source, options: {
 }) {
   let receipt: Receipt | undefined;
   if (options.film) {
-    if (options.voice) throw new Error("Use --voice-json for estimates or --timing-from for an existing film.");
+    if (options.voice) throw new Error(msg("visualScript.voiceFilm"));
     const report = JSON.parse(await readFile(options.film.replace(/\.[^./]+$/u, "") + ".report.json", "utf8"));
     input = (await verifyDeliveryReport(path, options.film, report)).source;
     receipt = report;
   }
-  if (options.around !== undefined && options.scene !== undefined) throw new Error(msg("cli.aroundSpeech"));
+  if (options.around !== undefined && options.scene !== undefined) throw new Error(msg("visualScript.scope"));
   const selected = input.scenes.filter(s => !options.scene || s.id === options.scene);
   if (!selected.length) throw new Error("Unknown scene: " + options.scene);
   const source = { ...input, scenes: selected };
@@ -48,7 +48,7 @@ export async function visualScript(path: string, input: Source, options: {
     const i = first + offset;
     const raw = selected[i]!;
     const staged = pitch.scenes[i]!;
-    const directed = timeline?.scenes[i];
+    const directed = timeline?.scenes.find(d => d.id === scene.id);
     const actual = receipt?.scenes.find(s => s.id === scene.id);
     const measured = receipt?.beats.filter(b => b.scene === scene.id);
     const estimate = estimated[i]!;
@@ -87,7 +87,7 @@ export async function visualScript(path: string, input: Source, options: {
         observation:beat?.observation, captionSamples:actual ? snippets : undefined };
     });
     const tail = tailForTransition(staged.tail ?? pitch.tail, pitch.scenes[i + 1]?.transition);
-    const duration = actual ? actual.end - actual.start : directed?.duration ??
+    const duration = actual ? actual.end - actual.start : (directed ? Math.max(staged.duration ?? 0,directed.duration) : undefined) ??
       (scene.beats.length ? Math.max(staged.duration ?? 0, estimate.spoken + tail) : staged.duration);
     const fields = specOf(raw, source.providers ?? {}).shown ?? [];
     const authoredText = Object.fromEntries(fields.flatMap(key => raw.fields[key] ? [[key,raw.fields[key]]] : []));
@@ -124,6 +124,6 @@ export async function visualScript(path: string, input: Source, options: {
   });
   return { timing: receipt ? "measured" : "estimated", timebase: "scene seconds",
     ...(joins && { joins, joinTiming: "Beat margins in scene seconds include transition time. Review windows use film seconds. These timings do not measure acoustic silence." }),
-    ...(options.audience ? { scope: receipt ? "Narration probes, sampled captions and object text. Authored fields describe source material. Use review --film for local export observations."
-      : "Planned speech, captions and authored fields. Use review --film after export. Occlusion cannot be established from text." } : {}), scenes };
+    ...(options.audience ? { scope: receipt ? "Narration probes, sampled captions and object text. Authored fields describe source material. Use review film.mp4 for local export observations."
+      : "Planned speech, captions and authored fields. Use review film.mp4 after export. Occlusion cannot be established from text." } : {}), scenes };
 }

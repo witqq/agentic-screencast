@@ -42,7 +42,7 @@ for (const [w, h, name, preset] of [[240, 136, "landscape", ""], [136, 240, "por
   }
   writeFileSync(join(dir, "story.md"), `# Matrix\nvoice: {"engine":"stub","name":"silent"}\n${preset}`
     + `frame: {"width":${w},"height":${h},"fps":${FPS},"scale":1}\n\n${scenes.join("\n")}`);
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "m.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "m.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   if (r.status !== 0) { console.log(`${name}: build failed — ${r.stderr.trim().split("\n").pop()}`); failed++; continue; }
   const rep = JSON.parse(r.stdout) as { duration: number; transitions: Array<{ kind: string; renderer: string }>;

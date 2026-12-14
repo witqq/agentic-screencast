@@ -78,6 +78,8 @@ export interface CinematicVoice extends Record<string, unknown> {
 }
 
 export interface CinematicFilm extends Staging {
+  /** Internal join times preserved when other providers are interleaved. */
+  boundaries?: Boundary[];
   genre?: CinematicGenre;
   direction?: CinematicDirection;
   voice?: CinematicVoice;
@@ -229,7 +231,7 @@ function outgoing(direction: CinematicDirection, effects: boolean, to: Cinematic
 
 /** Only the timing of a join crosses a selection boundary. No adjacent take is required. */
 type Boundary = Pick<CinematicSeam, "from" | "to" | "duration" | "overlap">;
-type CinematicSelection = CinematicFilm & { boundaries?: Boundary[] };
+type CinematicSelection = CinematicFilm;
 
 export function selectCinematicScenes(film: CinematicSelection, ids: readonly string[]): CinematicSelection {
   const keep = new Set(ids);

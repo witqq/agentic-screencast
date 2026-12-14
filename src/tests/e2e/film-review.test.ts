@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -29,13 +30,25 @@ test("only the production timeline names directed moves and their measured ancho
     { cwd, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(cwd, ".home") } });
   writeFileSync(join(cwd, "panel.html"), '<body style="font:30px sans-serif"><p data-cinematic-target="origin">A</p><p id="orders" data-cinematic-target="detail">B</p></body>');
   const header = { frame:{width:640,height:360,fps:8}, voice:{engine:"stub",cps:12} };
-  writeFileSync(join(cwd, "film.cinematic.json"), JSON.stringify({...header, scenes:[{id:"panel",kind:"mechanism",
+  writeFileSync(join(cwd, "film.md"), filmMarkdown({...header, scenes:[{id:"panel",kind:"mechanism",
     material:{source:"panel.html"}, beats:[{text:"Same words here.",target:"origin",motion:"still"},
       {text:"Same words here.",target:"detail",motion:"highlight",moment:"arrival"}]}]}));
   writeFileSync(join(cwd, "story.md"), '# Test\nlang: en\nframe: ' + JSON.stringify(header.frame) + '\nvoice: ' + JSON.stringify(header.voice)
     + '\n\n## panel · page\npage: panel.html\noverlay: {"camera":[{"at":"b2","target":"#orders","move":0.5,"hold":1,"keep":true}]}\n\nSame words here.\n\n@moment arrival\nSame words here.\n');
-  for (const [source, expected] of [["film.cinematic.json", "highlight detail"], ["story.md", "camera #orders"]]) {
-    const build = JSON.parse(run("build", "--source", source, "--out", "demo.mp4"));
+  writeFileSync(join(cwd,"mixed.md"),filmMarkdown({...header, scenes:[
+    {id:"first", kind:"proof",material:{source:"panel.html"},beats:[{text:"First panel.",target:"origin",motion:"still"}]},
+    {id:"last", kind:"proof",material:{source:"panel.html"},beats:[{text:"Last panel.",target:"origin",motion:"still"},
+      {text:"Visible detail.",target:"detail",motion:"highlight",moment:"arrival"}]}
+  ]}).replace("## last", "## middle · page\npage: panel.html\n\nMiddle page.\n\n## last"));
+  const preview = JSON.parse(run("animatic","mixed.md","--scene","last"));
+  assert.deepEqual(preview.scenes,["middle","last"]);
+  const mixed = JSON.parse(run("build","--details","mixed.md","--out","mixed.mp4"));
+  const reading = JSON.parse(run("review","--source","mixed.md","--film","mixed.mp4","--json"));
+  assert.deepEqual(mixed.scenes.map((s:{id:string}) => s.id), ["first","middle","last"]);
+  assert.equal(reading.entries.find((e:{text:string}) => e.text.includes("highlight detail"))?.at, mixed.beats[3].start);
+  assert.equal(mixed.scenes[2].start,mixed.scenes[1].end);
+  for (const [source, expected] of [["film.md", "highlight detail"], ["story.md", "camera #orders"]]) {
+    const build = JSON.parse(run("build","--details", "--source", source, "--out", "demo.mp4"));
     const review = (...args: string[]) => run("review", "--source", source, "--film", "demo.mp4", ...args);
     const plan = JSON.parse(review("--json"));
     assert.equal(plan.entries.find((e: {text:string}) => e.text.includes(expected))?.at, build.beats[1].start);
@@ -64,7 +77,7 @@ test("moving focus, effects and a selected Report action use film time without g
     "zoom: 1", "spotFrom: none", "", "First line.", "", "@moment handoff", "Second line.", "",
     "## board · slides.compare", "title: Board", "left: A :: first", "right: B :: second", "at: 0.6 1.6", "", "Here are the two choices on the screen.", "",
   ].join("\n"));
-  const build = JSON.parse(run("build", "--out", "demo.mp4"));
+  const build = JSON.parse(run("build","--details", "--out", "demo.mp4"));
   const review = (...flags: string[]) => run("review", "--film", "demo.mp4", ...flags);
   const items = JSON.parse(review("--json")).entries;
   const time = (text: string) => items.find((e: {text:string}) => e.text === text)?.at;
@@ -102,7 +115,7 @@ test("a silent page carries sampled changes into a blind retelling without expos
       "## " + id + " · page\npage: page.html\ntransition: cut\nfade: none\nduration: 2.4\n");
     writeFileSync(join(cwd, "story.md"), '# secret brief\nlang: en\nframe: {"width":320,"height":180,"fps":10,"scale":1}\n'
       + 'captions: {"style":"none"}\n\n' + scenes.join("\n") + "\nsecret unvoiced text\n");
-    run("build", "--narration", "silent", "--out", "demo.mp4");
+    run("build","--details", "--narration", "silent", "--out", "demo.mp4");
     const review = (...flags: string[]) => run("review", "--film", "demo.mp4", ...flags);
     const focus = review("--around", "second-secret");
     assert.match(focus, /first-secret/);
@@ -151,7 +164,7 @@ file: clip.mp4
 duration: 3
 overlay: {"titles":[{"at":0.1,"text":"Next step","style":"slam","hold":2.5}]}
 `);
-  run("build", "--format", "vertical", "--out", "demo.mp4");
+  run("build","--details", "--format", "vertical", "--out", "demo.mp4");
   const blind = run("review", "--film", "demo.mp4", "--audience");
   assert.match(blind, /42/);
   assert.match(blind, /Today we shipped orders/);
@@ -170,7 +183,7 @@ test("matching a recording does not transcribe its words or conflate quiet with 
       "-af", "apad=pad_dur=1", recordingPath(words, voice)]);
     writeFileSync(join(cwd, "story.md"), "# Test\nlang: en\nvoice: " + JSON.stringify(voice) +
       '\nframe: {"width":320,"height":180,"fps":10,"scale":1}\n\n## signal · slides.chapter\ntitle: Sound\nbody: One note.\n\n' + words + "\n");
-    run("build", "--narration", "spoken", "--out", "demo.mp4");
+    run("build","--details", "--narration", "spoken", "--out", "demo.mp4");
     const review = run("review", "--film", "demo.mp4");
     assert.match(review, /voice script \| A scheduled recording/);
     assert.match(review, /voice match/);

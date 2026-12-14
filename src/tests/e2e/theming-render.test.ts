@@ -581,7 +581,7 @@ part: FIRST
 duration: 4
 overlay: {"loupe":[{"at":0.5,"target":"#t","scale":2,"size":0.22,"hold":3}]}
 `);
-      const r = execFileSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
+      const r = execFileSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
         env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
       assert.ok(r.includes('"chapters"'), `${name}: the film builds`);
       const at = (t: number): ReturnType<typeof decode> => decode(execFileSync(ffmpeg, ["-loglevel", "error", "-ss", String(t), "-i", join(dir, "f.mp4"),

@@ -43,7 +43,7 @@ duration: 2
 ${lines[1]}
 `;
   writeFileSync(join(dir, "story.md"), story);
-  const run = spawnSync("node", [entry, "build", "--source", "story.md", "--out", "film.mp4"],
+  const run = spawnSync("node", [entry, "build","--details", "--source", "story.md", "--out", "film.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(run.status, 0, run.stderr.slice(-1500));
   const report = JSON.parse(run.stdout) as {
@@ -68,7 +68,7 @@ ${lines[1]}
   assert.equal(report.audio.loudness.measured, report.audio.encoded.integrated);
 
   writeFileSync(join(dir, "story.md"), story.replace('music: {"file":"bed.wav","bpm":120}', "audio: false"));
-  const silent = spawnSync("node", [entry, "build", "--source", "story.md", "--only", "second", "--out", "silent.mp4"],
+  const silent = spawnSync("node", [entry, "build","--details", "--source", "story.md", "--only", "second", "--out", "silent.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(silent.status, 0, silent.stderr.slice(-1500));
   const silentReport = JSON.parse(silent.stdout) as { audit: { expected: { audio: boolean; partNames: string[] };

@@ -2,8 +2,8 @@
 
 This inventory lists every capability of Agentic Screencast. It answers three questions: what the
 feature does, what switches it on, and how to show it on screen in a film or on the landing. The
-list comes from the tool itself: `agentic-screencast help` and all its topics, `agentic-screencast
-schema` (every scene kind and field), the list of commands and the capture API. The script
+list comes from the source schema, command dispatcher, rule registry and capture API.
+The script
 `check-inventory.mjs` next to this file confirms that every kind, command and field is named here.
 
 The last column says whether the landing of 2026-09-26 (`website/landing/report.md`) shows the
@@ -32,8 +32,8 @@ becomes the landing example, is listed in `clips.md`.
 | Long fields over several lines (block, list, JSON) | `code: \|`, `items: \|` | — | no |
 | A silent tail after a scene's speech | `tail` (header and scene) | — | no |
 | Picture size, frame rate and encoding quality | `frame`, `encode` | — | no |
-| Translations in the same file: `title.ru:`, a `[ru]` narration block, `page.ru:`, `file.ru:`, `voice.ru:` | `--lang ru` on build, lint, frames, script, scenes | The same shot in two languages side by side | yes |
-| Untranslated visible fields are named | `lint --lang ru` (`untranslated`) | The lint JSON naming a field | text |
+| Translations in the same file: `title.ru:`, a `[ru]` narration block, `page.ru:`, `file.ru:`, `voice.ru:` | `--lang ru` on `build`, `frames` | The same shot in two languages side by side | yes |
+| Untranslated visible fields are named | `build --check --lang ru` (`untranslated`) | The lint JSON naming a field | text |
 | The film's language and reading rules for synthesis | `lang`, `pronounce` | Latin words read correctly by a Russian voice | no |
 
 ## 2. Scene kinds
@@ -77,14 +77,14 @@ build.
 | `page` | any HTML page: saved, generated, or your own with its animations on the scene clock; `target`, `mustRead`, `zoom`, `spotFrom`, `focus` | a diagram page drawn beat by beat | yes |
 | `report` | a report, presentation or landing built by agentic-report from `report`, rebuilt for every scene; the camera frames its sections by id | the landing's own source filmed section by section | no |
 | `page` drawing by the narration | `window.renderAt(t)` and `data-at` anchors | a diagram whose boxes appear as they are named | no |
-| Syntax-highlighted HTML from selected source lines | `code-fragment --file source.ts --lines 4-9` | show lines 4–9 in the editor beside the fragment rendered on a page | outside audit |
+| Syntax-highlighted HTML from selected source lines | `codeFragment(source, "4-9")` | show lines 4–9 in the editor beside the fragment rendered on a page | outside audit |
 | `video` | a finished clip or a live take: `from`/`to` piece, `fit` contain or cover, `freezeAt`, `duration` | a live take in several scenes | yes |
-| Slide options on the kinds that accept them (`schema <kind>`) | `text`, `enter`, `move` drift/push/still/dolly/pan/orbit3d/handheld, `background`, `align`, `at`, `count`, `note` | one slide rebuilt with three entrance and camera choices | text |
+| Slide options on the kinds that accept them (`docs/atlas.md`) | `text`, `enter`, `move` drift/push/still/dolly/pan/orbit3d/handheld, `background`, `align`, `at`, `count`, `note` | one slide rebuilt with three entrance and camera choices | text |
 | Order, curves and tempo of item entrances | `wave`, `stagger`, `ease`, `pace` | a grid assembling from the centre on a spring | no |
 | Items keep moving after their entrance; light travels around card borders | `alive`, `glow: border` | a held card breathing with light on its border | no |
 | Trends beside figures and rankings over time | counter `spark`, chart `type: race` | a sourced figure and its trend, then a changing ranking | no |
 | Slides fit themselves, down to 72%; what does not fit is reported (`overflow`) | automatic | the report line for a slide that is too long | no |
-| Custom scene kinds from an external provider | `providers` in the header, `provider-check` | — (a developer's feature) | no |
+| Custom scene kinds from an external provider | `providers` in the header, `checkProvider(command)` | — (a developer's feature) | no |
 
 ## 3. Live capture of the real product
 
@@ -175,14 +175,14 @@ build.
 |---|---|---|---|
 | Free silent drafts of the right length | `engine: stub` | the draft and the final side by side | yes |
 | Yandex SpeechKit synthesis | `engine: speechkit` | the engine's voice list and an optional voiced film | no |
-| OpenAI Realtime narration | `voice: {"engine":"openai","name":"marin"}` | the selected voice in `plan` beside the prepared narration in `script --speech --audience` | outside audit |
+| OpenAI Realtime narration | `voice: {"engine":"openai","name":"marin"}` | `build --check` for settings and `speechPlan` for the text | outside audit |
 | Offline catalogue of built-in voices by engine | `voices --all` | compare voice names, network use and setup options | outside audit |
 | Local API key entry on macOS and Linux | `voices --setup openai` or `voices --setup speechkit` | the empty form with instructions, leaving the one-time URL out of frame | outside audit |
 | A person reads the beats in a browser UI | `record`, `engine: recorded` | the recording page | yes |
 | Local synthesis offline (Piper) and the macOS voice with permission | `engine: piper`, `say` | — | no |
-| Your own engine by a contract | any command; `voice-check`, `voices` | — | no |
+| Your own engine by a contract | any command; `checkVoice(command, true)`, `voices` | — | no |
 | Pitch shift without re-synthesis | `voice.pitch` | a lower voice for a trailer | no |
-| Measuring the final voice's pace before drafting | `build --only <scene> --keys-only --voice-json` | — | no |
+| Measure an authorized take | `build --only <scene> --keys-only --voice-json` with approved data and `--allow-paid` for paid speech | measured beat durations | no |
 
 ## 9. Look
 
@@ -212,19 +212,19 @@ build.
 
 | Feature | Switched on by | How to show | Landing |
 |---|---|---|---|
-| Director rules: two-text-layers, overloaded-line, still-scene, long-scene, title-over-interface, first-transition, spotlight-collision, still-hold, page-unmarked, typing-too-fast, take-theme, push-crop, loupe-scale, speed-range, captions-top-progress, take-small, piece-crosses-mark, empty-area, scene-jump, number-source, karaoke-contrast, uncredited, untranslated | `lint` | the lint JSON next to the fixed scene | text |
-| Readable words and visible targets: long-word, no-subtitles, silent-hits, focus-unseen; one lead movement and a measured push: motion-stack, harsh-push | `lint`; focus-unseen also in build warnings | a finding beside the corrected timing or caption | no |
-| Signs of a template film counted, not failed: hit-outside-trailer, grain, many-sparkles, transition-kinds, decorative-background, placeholder-address, kicker-caps, emoji-icons, same-entrance; four or more — the film is average | `lint` (`cliches`) | a template scenario scoring eight, a considered one zero | no |
+| Director rules: two-text-layers, overloaded-line, still-scene, long-scene, title-over-interface, first-transition, spotlight-collision, still-hold, page-unmarked, typing-too-fast, take-theme, push-crop, loupe-scale, speed-range, captions-top-progress, take-small, piece-crosses-mark, empty-area, scene-jump, number-source, karaoke-contrast, uncredited, untranslated | `build --check` | the lint JSON next to the fixed scene | text |
+| Readable words and visible targets: long-word, no-subtitles, silent-hits, focus-unseen; one lead movement and a measured push: motion-stack, harsh-push | `build --check`; focus-unseen also in build warnings | a finding beside the corrected timing or caption | no |
+| Shared page and data across shots | `page`, `state`, `data`, `sound`, `effects` | change a value in one place | outside audit |
 | A drawn frame with an empty third is named | `frames` (`empty`) | — | no |
 | A frame of every scene without a build, at any moment including a beat | `frames [--at b2+0.5]` | the labelled sheet | yes |
-| Short video preview of a cinematic scene’s action and its joins with neighbouring scenes | `animatic --source film.cinematic.json --scene reveal` | play the cut into the reveal, the action and the cut out with speech timing estimated by `stub` | outside audit |
-| Check visible code blocks for distinct syntax colours and contrast | `check-code-page --file page.html` | show the page and its reported minimum contrast before and after darkening a pale token on white | outside audit |
+| Short video preview of a cinematic scene’s action and its joins with neighbouring scenes | `animatic --source story.md --scene reveal` | play the cut into the reveal, the action and the cut out with speech timing estimated by `stub` | outside audit |
+| Check visible code blocks for distinct syntax colours and contrast | `await checkCodePage("page.html")` | show the page and its reported minimum contrast before and after darkening a pale token on white | outside audit |
 | A contact sheet of a raw clip or the finished film, a frame a second | `sheet` | picking a piece of a take | no |
 | Control frames of the finished film with notes | `stills:` (`every 1s`) | the stills folder | no |
-| Readability of built pages (body text 4.5:1, title-sized 3:1), element order, reproducibility of the render core | `check`, `order`, `verify` | — | text |
+| Page readability and order | `checkFrames`, `checkOrder` from `agentic-screencast/diagnostics` | compare the reported target with the source | text |
 | Build report checks: `overflow`, `cut`, `legibility`, `small`, `pushes`, `loupes`, `captionPlaces`, caption-lines, safe-zone, empty-area, still-stretch, flashing, silent-action, still-in-fade, still-note, loop-start | automatic | the report naming a cut line | no |
 | Commands print their help (`<command> --help`) | automatic | — | no |
-| Scenario inspection | `scenes`, `script`, `schema`, `paths`, `version` | — | no |
+| Source inspection | `parseSource`, `speechPlan`, `visualScript`, `sceneSchema` | `agentic-screencast/compiler` | no |
 
 ## 12. Delivery
 
@@ -233,18 +233,19 @@ build.
 | A web package: AV1, VP9, H.264, poster, chapters, seek thumbnails, a checked `<video>` tag | `web` (`--formats`, `--width`, `--quality`, `--mute`, `--poster`, `--chapters`, `--thumbs`) | the file sizes of the three codecs | yes |
 | A looping GIF for a README or a chat | `web --gif 2-8` | the GIF itself | no |
 | Chapters (WebVTT) and subtitles (SRT) beside the film | automatic with parts; `captions.srt` | — | no |
-| Verify the scenario, inputs and exported MP4 against the full build report | `delivery --source story.md --out video.mp4` | show `verified`, then edit the scenario and show why the same export fails verification | outside audit |
+| Read a verified local copy | `review video.mp4 --source story.md` | show why changing one input invalidates a reading | outside audit |
 
 ## 13. The agent's path
 
 | Feature | Switched on by | How to show | Landing |
 |---|---|---|---|
-| The skill: brief, voice rules, eight steps with a reading map, the owner's agreement before any take, a light single check per step | `skills/agentic-screencast/SKILL.md` | the agent asking three questions, then filming | text |
+| The skill guides agents to material, sound and permissions | `skills/agentic-screencast/SKILL.md` | follow a decision from the brief to the export | text |
 | A guide to a film that does not look generated: clichés and their cure, type and colour norms | `docs/visual-design.md` | a cliché frame beside its cure | no |
 | Genre skeletons: pitch, product-demo, trailer, explainer, release, reel | `new <genre> [--lang] [--format]` | a skeleton built in one command | yes |
-| A film checklist with evidence per item | `checklist.md` from `new` | the ticked checklist | no |
-| The film-craft rules for the decision at hand: a scene kind, a technique, a genre or a finding | `craft <topic>` | the rules for spotlight printed beside the scene being written | no |
-| Search the catalogue of scene kinds and effects and explore local previews | `atlas --find loupe`, `atlas --out ./atlas` | open `index.html` in the generated directory, pause the loupe example and show its settings | outside audit |
-| One gate before the handover: lint, a non-empty MP4 and its full-film report built after the last edit, stills and the checklist | `handover` (a `build --only` report fails) | the verdict JSON beside the finished film | no |
+| Optional author notes | `templates/checklist.md` | retain a decision | no |
+| Find the relevant rule | `references/topics.md` | search for a transition | no |
+| Look up a field or technique | `docs/atlas.md` | find the loupe settings | no |
+| Build status and local reading | `build` | check `ready`, `draft` or `blocked` | no |
+| Material and delivery diagnostics | cinematic-material, page-retired, mux, faststart, live-camera | locate the cause | no |
 | Motion principles, effect vocabulary and composition recipes for genres and scene kinds | `docs/motion-design.md`; the playbook's Motion paragraph | a recipe's devices working together with one lead movement | no |
 | A knowledge base: directing rules, genre playbook, vertical video, visual assets, sound and motion design — with sources | `docs/` | see `knowledge.md` | no |

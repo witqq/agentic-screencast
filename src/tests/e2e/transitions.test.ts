@@ -263,7 +263,7 @@ duration: 3
 
 ${line}
 `);
-    const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+    const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
       { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr);
     const rep = JSON.parse(r.stdout) as { duration: number; transitions: Array<{ at: number; duration: number; renderer: string }>;
@@ -337,7 +337,7 @@ page: b.html
 duration: 1.5
 ${seam}
 `);
-    const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+    const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
       { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr);
     return lumas(join(dir, "f.mp4"));

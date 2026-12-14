@@ -322,7 +322,7 @@ await check("кадр, темп и оформление ролика доезж�
     ].join("\n"));
     const out = join(dir, "out.mp4");
     const home = join(dir, "home");
-    const built = run("node", [ENTRY, "build", "--source", story, "--out", out],
+    const built = run("node", [ENTRY, "build","--details", "--source", story, "--out", out],
       { cwd: dir, env: { ...process.env, AGENTIC_SCREENCAST_HOME: home }, timeout: 600_000 });
     if (built.status !== 0) {
       return `сборка отказала: ${(built.stderr || built.stdout || "").trim().slice(-200)}`;
@@ -438,7 +438,7 @@ await check("готовое видео встаёт в ролик наравне
 
     const out = join(dir, "out.mp4");
     const home = join(dir, "home");
-    const built = run("node", [ENTRY, "build", "--source", story, "--out", out],
+    const built = run("node", [ENTRY, "build","--details", "--source", story, "--out", out],
       { cwd: dir, env: { ...process.env, AGENTIC_SCREENCAST_HOME: home }, timeout: 600_000 });
     if (built.status !== 0) {
       return `сборка отказала: ${(built.stderr || built.stdout || "").trim().slice(-200)}`;

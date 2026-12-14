@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
-const cli = fileURLToPath(new URL("../../agentic-screencast.js", import.meta.url));
+const cli = fileURLToPath(new URL("../../tests/probe.js", import.meta.url));
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
 
 function fixture() {
@@ -44,11 +44,14 @@ test("the unchanged example reports both geometry and focus and stops build befo
     }]);
 
     f.write("kept.mp4", "previous export");
-    const build = f.run("build", "--summary", "--source", "story.md", "--out", "kept.mp4");
+    const build = f.run("build", "--details", "--source", "story.md", "--out", "kept.mp4");
     assert.equal(build.status, 2, build.stderr);
     assert.equal(JSON.parse(build.stdout).phase, "preflight");
-    assert.deepEqual(JSON.parse(build.stdout).focus, inspected.focus);
-    assert.match(build.stderr, /example\/b1.*target-outside-root.*h1.*code.*return value/);
+    const safe = structuredClone(inspected.focus);
+    delete safe[0].expression;
+    assert.deepEqual(JSON.parse(build.stdout).focus, safe);
+    assert.doesNotMatch(build.stdout+build.stderr,/return value/);
+    assert.match(build.stderr, /example\/b1.*target-outside-root.*h1.*code/);
     assert.equal(readFileSync(join(f.root, "kept.mp4"), "utf8"), "previous export");
     assert.equal(existsSync(join(f.root, "kept.report.json")), false);
     assert.equal(existsSync(join(f.home, "cache")), false);
@@ -68,7 +71,7 @@ test("inert data scripts and animated sticker media do not defer a static bindin
     assert.equal(check.status, 1, check.stderr + check.stdout);
     assert.equal(JSON.parse(check.stdout).focus[0].reason, "target-outside-root");
     assert.equal(JSON.parse(check.stdout).focus[0].status, "failed");
-    const build = f.run("build", "--source", "story.md", "--summary", "--out", "never.mp4");
+    const build = f.run("build", "--source", "story.md", "--details", "--out", "never.mp4");
     assert.equal(build.status, 2, build.stderr + build.stdout);
     assert.equal(JSON.parse(build.stdout).phase, "preflight");
     assert.doesNotMatch(build.stderr, /page\.screenshot/);
@@ -85,7 +88,7 @@ test("binding diagnostics preserve the configured scope even when the inherited 
       + exactScene.replace("## example", "## second").replace("target: h1\n", "target: h1\nfocusRoot: .absent\n"));
     const expected = [["example", "h1)", "focus-root-invalid"], ["second", ".absent", "focus-root-missing"]];
     const check = f.run("check", "--source", "story.md");
-    const build = f.run("build", "--source", "story.md", "--summary", "--out", "never.mp4");
+    const build = f.run("build", "--source", "story.md", "--details", "--out", "never.mp4");
     assert.equal(check.status, 1, check.stderr + check.stdout);
     assert.equal(build.status, 2, build.stderr + build.stdout);
     for (const output of [check, build]) {
@@ -97,7 +100,7 @@ test("binding diagnostics preserve the configured scope even when the inherited 
       + exactScene.replace("## example", "## no-cue").replace("target: h1\n", "target: article)\n")
         .replace("@hold code :: return value\n", ""));
     const independentCheck = f.run("check", "--source", "story.md");
-    const independentBuild = f.run("build", "--source", "story.md", "--summary", "--out", "never.mp4");
+    const independentBuild = f.run("build", "--source", "story.md", "--details", "--out", "never.mp4");
     assert.equal(independentCheck.status, 1, independentCheck.stderr + independentCheck.stdout);
     assert.equal(independentBuild.status, 2, independentBuild.stderr + independentBuild.stdout);
     for (const output of [independentCheck, independentBuild]) {
@@ -112,7 +115,7 @@ test("binding diagnostics preserve the configured scope even when the inherited 
     assert.equal(existsSync(join(f.home, "cache")), false);
     f.write("story.md", heading + exactScene.replace("target: h1\n", "target: h1)\n"));
     f.write("page.html", page + '<script>window.renderAt=()=>{};</script>');
-    const dynamic = f.run("build", "--source", "story.md", "--summary", "--out", "never.mp4");
+    const dynamic = f.run("build", "--source", "story.md", "--details", "--out", "never.mp4");
     assert.equal(dynamic.status, 2, dynamic.stderr + dynamic.stdout);
     assert.equal(JSON.parse(dynamic.stdout).focus[0].status, "failed");
     assert.equal(JSON.parse(dynamic.stdout).focus[0].reason, "focus-root-invalid");
@@ -162,7 +165,7 @@ test("every declared cue is resolved inside one scope with separate reasons and 
 
     const positive = scene("good", "article", "@hold code :: return value\nCode.");
     f.write("story.md", heading + positive + scene("missing", ".absent", "@focus root\nCamera."));
-    const valid = f.run("build", "--summary", "--source", "story.md", "--only", "good", "--out", "valid.mp4");
+    const valid = f.run("build", "--details", "--source", "story.md", "--only", "good", "--out", "valid.mp4");
     assert.equal(valid.status, 0, valid.stderr);
     assert.equal(JSON.parse(valid.stdout).verified, 1);
     assert.match(valid.stderr, /page\.screenshot/);
@@ -215,7 +218,7 @@ test("the preflight visits known beat states but defers content that the stage c
     assert.equal(named.status, 0, named.stderr + named.stdout);
     assert.equal(JSON.parse(named.stdout).focus[0].beat, "b2");
     assert.equal(JSON.parse(named.stdout).focus[0].status, "resolved");
-    const exportNamed = f.run("build", "--source", "story.md", "--summary", "--out", "named.mp4");
+    const exportNamed = f.run("build", "--source", "story.md", "--details", "--out", "named.mp4");
     assert.equal(exportNamed.status, 0, exportNamed.stderr);
     assert.equal(JSON.parse(exportNamed.stdout).verified, 1);
     f.write("story.md", story.replace('focusRoot: html[data-sc-moment="show"]\n', ""));
@@ -304,7 +307,7 @@ test("the measured check inspects the first actual frame and the applied effect 
     ];
     for (const [index, [path, reason]] of paths.entries()) {
       f.write("page.html", authoredPage(path));
-      const build = f.run("build", "--source", "story.md", "--summary", "--out", "kept.mp4");
+      const build = f.run("build", "--source", "story.md", "--details", "--out", "timing.mp4");
       assert.equal(build.status, 2, build.stderr + build.stdout);
       const report = JSON.parse(build.stdout);
       assert.equal(report.phase, "timing");
@@ -321,7 +324,7 @@ test("the measured check inspects the first actual frame and the applied effect 
       + 'article.style.cssText="position:relative;left:20px;top:30px";'
       + 'window.renderAt=(t,timeline)=>{const {start}=timeline.moment("show");'
       + 'if(t>=start&&!article.firstChild) article.innerHTML=markup;};'));
-    const accepted = f.run("build", "--source", "story.md", "--summary", "--out", "ok.mp4");
+    const accepted = f.run("build", "--source", "story.md", "--details", "--out", "ok.mp4");
     assert.equal(accepted.status, 0, accepted.stderr + accepted.stdout);
     assert.equal(JSON.parse(accepted.stdout).verified, 1);
     const report = JSON.parse(readFileSync(join(f.root, "ok.report.json"), "utf8"));
@@ -342,7 +345,7 @@ test("the scene clock defers CSS-only visibility and keeps definitive binding fa
     const check = f.run("check", "--source", "story.md");
     assert.equal(check.status, 0, check.stderr + check.stdout);
     assert.equal(JSON.parse(check.stdout).focus[0].status, "deferred");
-    const late = f.run("build", "--source", "story.md", "--summary", "--out", "late.mp4");
+    const late = f.run("build", "--source", "story.md", "--details", "--out", "late.mp4");
     assert.match(late.stdout, /"phase":"timing"/);
     assert.equal(late.status, 2, late.stderr);
     const failure = JSON.parse(late.stdout).focus[0];
@@ -361,7 +364,7 @@ test("the scene clock defers CSS-only visibility and keeps definitive binding fa
     const unanimated = f.run("check", "--source", "story.md");
     assert.equal(unanimated.status, 0, unanimated.stderr + unanimated.stdout);
     assert.equal(JSON.parse(unanimated.stdout).focus[0].status, "resolved");
-    const applied = f.run("build", "--source", "story.md", "--summary", "--out", "applied.mp4");
+    const applied = f.run("build", "--source", "story.md", "--details", "--out", "applied.mp4");
     assert.equal(applied.status, 2, applied.stderr + applied.stdout);
     assert.equal(JSON.parse(applied.stdout).focus[0].failedFrame, 51);
     assert.equal(JSON.parse(applied.stdout).focus[0].reason, "focus-out-of-frame");
@@ -369,10 +372,10 @@ test("the scene clock defers CSS-only visibility and keeps definitive binding fa
     assert.equal(existsSync(join(f.root, "applied.mp4")), false);
 
     f.write("page.html", styledPage(0.1));
-    const early = f.run("build", "--source", "story.md", "--summary", "--out", "early.mp4");
+    const early = f.run("build", "--source", "story.md", "--details", "--out", "early.mp4");
     assert.equal(early.status, 0, early.stderr + early.stdout);
     assert.equal(JSON.parse(early.stdout).verified, 1);
-    const cached = f.run("build", "--source", "story.md", "--summary", "--out", "cached.mp4");
+    const cached = f.run("build", "--source", "story.md", "--details", "--out", "cached.mp4");
     assert.equal(cached.status, 0, cached.stderr + cached.stdout);
     assert.equal(JSON.parse(cached.stdout).verified, 1);
     const receipt = JSON.parse(readFileSync(join(f.root, "cached.report.json"), "utf8"));
@@ -394,14 +397,14 @@ test("measured focus uses the same explicit and selected caption positions as ca
       `captions: {"style":"subtitle","position":"${position}"}`) + measuredScene;
     f.write("story.md", story("top"));
     f.write("page.html", positioningPage("bottom"));
-    const wrong = f.run("build", "--source", "story.md", "--summary", "--out", "wrong.mp4");
+    const wrong = f.run("build", "--source", "story.md", "--details", "--out", "wrong.mp4");
     assert.equal(wrong.status, 2, wrong.stderr + wrong.stdout);
     assert.equal(JSON.parse(wrong.stdout).focus[0].reason, "target-missing");
     assert.doesNotMatch(wrong.stderr, /page\.screenshot/);
     f.write("page.html", positioningPage("top"));
     for (const position of ["top", "auto"] as const) {
       f.write("story.md", story(position));
-      const result = f.run("build", "--source", "story.md", "--summary", "--out", position + ".mp4");
+      const result = f.run("build", "--source", "story.md", "--details", "--out", position + ".mp4");
       assert.equal(result.status, 0, result.stderr + result.stdout);
       assert.equal(JSON.parse(result.stdout).verified, 1);
       const report = JSON.parse(readFileSync(join(f.root, position + ".report.json"), "utf8"));
@@ -422,9 +425,10 @@ test("export evidence distinguishes a lost hold from movement between sampled fr
     for (const [statement, reason] of variants) {
       f.write("page.html", authoredPage('window.renderAt=(t)=>{const briefly=t>=.12&&t<.16;'
         + statement + '};'));
-      const result = f.run("build", "--source", "story.md", "--summary", "--out", "observed.mp4");
-      assert.equal(result.status, 1, result.stderr + result.stdout);
-      const report = JSON.parse(readFileSync(join(f.root, "observed.report.json"), "utf8"));
+      const result = f.run("build", "--source", "story.md", "--details", "--out", "observed.mp4");
+      assert.equal(result.status, 2, result.stderr + result.stdout);
+      assert.equal(JSON.parse(result.stdout).status,"blocked");
+      const report = JSON.parse(result.stdout).details;
       assert.equal(report.measuredFocus[0].status, "resolved");
       assert.ok(!report.measuredFocus[0].checkedFrames.includes(3));
       assert.deepEqual(report.beats[0].observation.reasons, [reason]);
@@ -480,7 +484,7 @@ test("measured frames re-resolve relative overlays and keep previews usable befo
     assert.equal(missing.status, 2, missing.stderr + missing.stdout);
     assert.match(missing.stderr, /--timing-from requires/);
     assert.equal(existsSync(join(f.root, "missing.png")), false);
-    const build = f.run("build", "--source", "story.md", "--summary", "--voice-json", '{"engine":"stub","cps":10}', "--out", "exact.mp4");
+    const build = f.run("build", "--source", "story.md", "--details", "--voice-json", '{"engine":"stub","cps":10}', "--out", "exact.mp4");
     assert.equal(build.status, 0, build.stderr + build.stdout);
     const receipt = JSON.parse(readFileSync(join(f.root, "exact.report.json"), "utf8"));
     assert.ok(Math.abs(receipt.beats[1].localStart - 2.52) < .001);
@@ -530,7 +534,7 @@ test("a percentage spotlight uses the length of an unvoiced take", () => {
     }
     assert.equal(channel("early.png"), "blue");
     assert.equal(channel("late.png"), "red");
-    const built = f.run("build", "--source", "story.md", "--summary", "--out", "clip-tour.mp4");
+    const built = f.run("build", "--source", "story.md", "--details", "--out", "clip-tour.mp4");
     assert.equal(built.status, 0, built.stderr + built.stdout);
     const report = JSON.parse(readFileSync(join(f.root, "clip-tour.report.json"), "utf8"));
     assert.equal(report.scenes[0].spotlights[0].at, 4);
@@ -549,7 +553,7 @@ test("a measured single-scene preview keeps the full build's part margin and tra
     f.write("page.html", '<body style="margin:0"><script>window.renderAt=()=>{'
       + 'const scene=window.__stage.scene;document.body.style.background='
       + 'scene.safe.bottom>81&&scene.effects.fade.out===0 ? "#0f0" : "#f00";};</script>');
-    const built = f.run("build", "--source", "story.md", "--summary", "--out", "parts.mp4");
+    const built = f.run("build", "--source", "story.md", "--details", "--out", "parts.mp4");
     assert.equal(built.status, 0, built.stderr + built.stdout);
     const colour = (file: string, time?: string) => {
       const rgb = execFileSync(ffmpeg, ["-nostdin", "-loglevel", "error", ...(time ? ["-ss", time] : []),
@@ -578,7 +582,7 @@ test("measured video preview reads the retimed scene in the export at the exact 
       + '\n## example · video\nfile: clip.mp4\nfade: {"in":0.5,"out":0}\n'
       + 'speed: [{"at":0.5,"hold":2}]\n'
       + 'overlay: {"titles":[{"at":0.082,"text":"First active frame","hold":2.5}]}\n');
-    const built = f.run("build", "--source", "story.md", "--summary", "--out", "retimed.mp4");
+    const built = f.run("build", "--source", "story.md", "--details", "--out", "retimed.mp4");
     assert.equal(built.status, 0, built.stderr + built.stdout);
     const preview = (out: string, at: string, measured?: boolean) => {
       const result = f.run("frames", "--source", "story.md", "--scene", "example", "--at", at, "--out", out,
@@ -612,7 +616,7 @@ test("the verified preview uses the already faded portrait crop from a landscape
     f.write("story.md", measuredHeader.replace('"fps":25', '"fps":12')
       + '\n## example · page\npage: page.html\nduration: 0.6\nfade: {"in":0.3,"out":0}\n');
     f.write("page.html", '<body style="margin:0;background:#f00"><section style="padding:8px">Material</section></body>');
-    const built = f.run("build", "--source", "story.md", "--summary", "--format", "vertical", "--out", "portrait.mp4");
+    const built = f.run("build", "--source", "story.md", "--details", "--format", "vertical", "--out", "portrait.mp4");
     assert.equal(built.status, 0, built.stderr + built.stdout);
     const receipt = JSON.parse(readFileSync(join(f.root, "portrait.report.json"), "utf8"));
     assert.deepEqual(receipt.reframe.from, { width: 320, height: 180 });
@@ -637,7 +641,7 @@ test("measured frames include the final transition and film-wide progress regard
       + '\n## second · page\npage: second.html\nduration: 1.2\nfade: none\ntransition: dip 0.8 white\n');
     f.write("first.html", '<body style="margin:0;background:#f00"></body>');
     f.write("second.html", '<body style="margin:0;background:#00f"></body>');
-    const built = f.run("build", "--source", "story.md", "--summary", "--out", "composed.mp4");
+    const built = f.run("build", "--source", "story.md", "--details", "--out", "composed.mp4");
     assert.equal(built.status, 0, built.stderr + built.stdout);
     const report = JSON.parse(readFileSync(join(f.root, "composed.report.json"), "utf8"));
     assert.equal(report.scenes[1].start, 0.4);

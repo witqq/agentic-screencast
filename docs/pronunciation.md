@@ -23,7 +23,7 @@ audience and engine. Prefer whole identifiers to mechanical CamelCase splitting 
 letter transliteration: a generic `ru-latin` table cannot know the intended reading of
 an API name. `ru-abbr` handles common abbreviations without transliterating all Latin
 words. Domain terms belong to the scenario's rules, not to the tool's generic sets.
-`schema pronounce` describes `say`, `translit`, `drop`, `cleanup`, `script`, `order`
+`docs/atlas.md` describes `say`, `translit`, `drop`, `cleanup`, `script`, `checkOrder`
 and `caseSensitive`. Dictionary matching respects Unicode letter/digit boundaries
 and tries longer keys first. Case matching is insensitive unless requested otherwise.
 
@@ -42,10 +42,6 @@ name visible beside the actual code.
 
 ## Preview before synthesis
 
-```sh
-agentic-screencast script --source story.md --speech --json
-agentic-screencast schema pronounce
-```
 
 The preview returns `scenes[].id` and `beats[]` with `anchor`, original `text`, prepared
 `speech`, `preparation` and `spokenCharacters`. It neither invokes an engine nor writes

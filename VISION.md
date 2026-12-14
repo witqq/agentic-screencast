@@ -13,6 +13,10 @@ A film can serve any of those purposes with or without a spoken explanation.
 - **Be honest about evidence and cost.** Distinguish an illustration from an observed result, an estimate from a measured moment, and an export check from a viewer's judgment. Protect private inputs and make paid or external effects predictable and controllable.
 - **Work independently and together.** A film can use original material. When a page already explains the relationship, let Agentic Report own the page and reuse its meaning. Make a film legible in its own right, including when a page viewer cannot interact with the source.
 
+## Divide the work by who can decide
+
+The skill leads from intent to the right source of knowledge. The author decides what belongs in the film. A workflow can preserve decisions, permissions and the reason to revisit a passage. Keep the same authoring path usable without it. The compiler should take a single source, do repeatable work once and report what happened. Before adding an operation, identify the independent outcome an agent needs. Keep essential guidance accessible before any command runs.
+
 ## When a design changes
 
 Ask which part of the viewing experience improves, which routine decision the tool can absorb and which

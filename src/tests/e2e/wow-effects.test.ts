@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 const W = 480, H = 270, FPS = 10;
 const HEAD = `lang: en\nvoice: {"engine":"stub","name":"silent","cps":15}\nframe: {"width":${W},"height":${H},"fps":${FPS},"scale":1}\n`;
 
@@ -44,7 +44,7 @@ test("the new kinds, overlay fields, transitions and hits build into a film of t
     + `## term · slides.shell\ntitle: It runs\nitems: $ npm test :: ✔ 3 passed | ✔ ready\ntransition: curl 0.6\nduration: 2.4\n\n`
     + `## hero · slides.hero\ntitle: Born from ==dots==\ntext: swarm\npace: snap\nrgb: 1s\nduration: 2.4\n\n`
     + `## fill · slides.hero\ntitle: DEEP\nfill: s2.png\nswap: morph\nduration: 2\n`);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-800));
   const rep = JSON.parse(r.stdout) as { duration: number; scenes: Array<{ id: string; frames: number }>;

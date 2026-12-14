@@ -145,7 +145,7 @@ spotFrom: 999s
 @focus value
 Explain the next structure.
 `;
-  const cli = resolve(HERE, "../../agentic-screencast.js");
+  const cli = resolve(HERE, "../../tests/probe.js");
   const home = join(dir, "cache");
   const cases = [
    ["h1)", { reason: "camera-target-invalid", target: "h1)" }],
@@ -156,7 +156,7 @@ Explain the next structure.
   ] as const;
   for (const [target, issue] of cases) {
    writeFileSync(join(dir, "story.md"), story.replace("target: h1)", "target: " + target));
-   for (const [command, code, flags] of [["check", 1, []], ["build", 2, ["--summary", "--out", "never.mp4"]]] as const) {
+   for (const [command, code, flags] of [["check", 1, []], ["build", 2, ["--details", "--out", "never.mp4"]]] as const) {
     const run = spawnSync(process.execPath, [cli, command, "--source", "story.md", ...flags], {
      cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: home },
     });

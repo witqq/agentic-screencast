@@ -26,7 +26,7 @@ test("adjacent pieces of one take join edge to edge, and an authored fade still 
   // Стык — начало второй сцены по отчёту сборки: к клипу без речи прибавляется хвост сцены.
   const build = (fade: string, out: string): { file: string; splice: number } => {
     writeFileSync(join(dir, "story.md"), story(fade));
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", out], { cwd: dir, encoding: "utf8",
+    const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", out], { cwd: dir, encoding: "utf8",
       env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr.slice(-400));
     const report = JSON.parse(r.stdout) as { scenes: Array<{ id: string; start: number }> };

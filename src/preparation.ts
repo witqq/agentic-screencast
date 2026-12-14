@@ -41,7 +41,7 @@ export async function preparedScenes(g: Generated, source: string, voice: VoiceD
   const scenes = await Promise.all(pitch.scenes.map(async (scene, i) => {
     const raw = src.scenes[i]!;
     if (raw.id !== scene.id) throw new Error("Prepared scene order changed");
-    const film = src.cinematicFilm?.scenes[i];
+    const film = src.cinematicFilm?.scenes.find(d => d.id === scene.id);
     const recorded = scene.video === true;
     const material = await signed(scene.page);
     const created = Object.hasOwn(g.pages, scene.id) && local(g.pages[scene.id]!) === material.path;
@@ -51,7 +51,7 @@ export async function preparedScenes(g: Generated, source: string, voice: VoiceD
       for (const cue of scene.sfx ?? []) artifacts.push(await signed(cue.file));
     }
     const dependencies = (g.compilerInputs?.[scene.id] ?? []).map(local);
-    const directed = g.direction?.[i];
+    const directed = g.direction?.find(d => d.id === scene.id);
     const sidecar = src.takes?.get(raw.id);
     const marks = film?.material.marks ?? sidecar?.marks;
     const bindings = targetBindings(scene,sidecar?.authored);

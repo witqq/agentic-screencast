@@ -69,7 +69,7 @@ function sameStillFile(path: string, expected: string): boolean {
     (existsSync(path) && existsSync(expected) && realpathSync(path) === realpathSync(expected)));
 }
 
-function stillFindings(report: HandoverReport, film: string, source?: Source): string[] {
+export function stillFindings(report: HandoverReport, film: string, source?: Source): string[] {
   const rows = report.stills ?? [];
   const findings = rows.filter(row => !existsSync(row.file) || !statSync(row.file).isFile() || !statSync(row.file).size)
     .map(row => msg("handover.stillMissing", { file: row.file }));

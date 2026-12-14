@@ -1,3 +1,5 @@
+import { inspectFrame } from "./frame-criteria.js";
+import { specOf } from "./source.js";
 import { chromium, type Page } from "playwright";
 import { motionSampleTimes, mountScenePage, sceneClip, seekScenePage } from "./scene-browser.js";
 import { approximateScene, stageFrame, type StageFilm, type StageMaterial } from "./scene-stage.js";
@@ -37,14 +39,13 @@ export function focusFailure(finding: FocusCheck | MeasuredFocusCheck): string {
 
 export async function preflightScenes(scenes: readonly StageMaterial[], film: StageFilm, directory: string,
   options: { codeStyle: boolean },
-): Promise<{ focus: FocusCheck[]; sceneIssues: SceneIssue[]; failures: string[] }> {
-  const pages = scenes.filter(scene => !scene.video);
-  const candidates = pages.filter(scene => scene.provider === "report" || scene.beats.some(beat => beat.focus)
-    || (scene.target && scene.target !== "body") || scene.overlay?.camera?.some(cue => cue.target)
-    || scene.cinematic !== undefined);
+): Promise<{ focus: FocusCheck[]; sceneIssues: SceneIssue[]; failures: string[]; layout: string[] }> {
+  const candidates = scenes.filter(scene => !scene.video);
+  const layout: string[] = [], problems: string[] = [];
+  const available: Record<string,string[]> = Object.create(null);
   const focus: FocusCheck[] = [];
   const sceneIssues: SceneIssue[] = [];
-  if (!candidates.length) return { focus, sceneIssues, failures: [] };
+  if (!candidates.length) return { focus, sceneIssues, layout, failures: [] };
   const browser = await chromium.launch();
   try {
     for (const scene of candidates) {
@@ -54,7 +55,10 @@ export async function preflightScenes(scenes: readonly StageMaterial[], film: St
           stageFrame(film, scene), { inspect: "bindings", inspectFocus: true });
       } catch (error) {
         const missing = /sc-stage:(?:primitiveTarget|cameraTarget):([^\n]+)/u.exec((error as Error).message);
-        if (!missing) throw error;
+        if (!missing) {
+          problems.push(scene.id + ": " + (error as Error).message.split("\n")[0]);
+          continue;
+        }
         sceneIssues.push({ scene: scene.id, target: missing[1]!, reason: "camera-target-missing" });
         continue;
       }
@@ -82,15 +86,33 @@ export async function preflightScenes(scenes: readonly StageMaterial[], film: St
             camera: [...new Set(scene.overlay?.camera?.flatMap(cue => cue.target ? [cue.target] : []) ?? [])] });
           sceneIssues.push(...targets.map(item => ({ ...item, scene: scene.id })));
         }
-        focus.push(...await inspectSceneFocus(page, scene.id, authoredMotion));
+        const checks = await inspectSceneFocus(page, scene.id, authoredMotion);
+        focus.push(...checks);
+        if (checks.some(c=>c.status==="failed") || invalidTarget || issue)
+          available[scene.id] = await page.evaluate(()=>Array.from(document.querySelectorAll("[data-scene-target],[data-cinematic-target]"))
+            .map(el=>el.getAttribute("data-scene-target") ?? el.getAttribute("data-cinematic-target") ?? "")
+            .filter(name=>/^[\w.:-]{1,60}$/u.test(name)).slice(0,12));
+        if (!issue && !invalidTarget && scene.provider && scene.kind && !checks.some(c=>c.status==="failed")) {
+          const spec = specOf({provider:scene.provider,kind:scene.kind},film.providers ?? {});
+          const duration = approximateScene(scene,film,directory,{bindingsOnly:true}).duration;
+          await seekScenePage(page,duration*0.9);
+          const row = await inspectFrame(page,stageFrame(film,scene),spec,scene,true);
+          if (scene.mustRead && (!row.mustRead?.found || !row.mustRead.inFrame ||
+              row.mustRead.size! < (spec.check?.mustReadSize ?? 0)))
+            problems.push(scene.id + ": mustRead target is missing, clipped or too small. Check the selector, framing and text size.");
+          else if (!row.ok) layout.push(scene.id + ": " + row.reasons.join(", "));
+        }
+      } catch (error) {
+        problems.push(scene.id + ": " + (error as Error).message.split("\n")[0]);
       } finally {
         await context.close();
       }
     }
     return {
-      focus, sceneIssues,
-      failures: [...sceneIssues.map(issue => `${issue.scene}: ${issue.reason} [${"target" in issue ? issue.target : issue.detail}]`),
-        ...focus.filter(row => row.status === "failed").map(focusFailure)],
+      focus, sceneIssues, layout,
+      failures: [...problems,...sceneIssues.map(issue => `${issue.scene}: ${issue.reason} [${"target" in issue ? issue.target : issue.detail}]`),
+        ...focus.filter(row => row.status === "failed").map(row => focusFailure({...row,expression:undefined}) +
+          (available[row.scene]?.length ? " Available: " + available[row.scene]!.join(", ") : ""))],
     };
   } finally {
     await browser.close();

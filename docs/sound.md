@@ -6,7 +6,7 @@ Decide what the listener should notice. Use silence when the picture carries the
 
 The fields — `music` in the header and on a scene, `sfx`, `transition.sound` and `snap`,
 `speechAt`, `loudness` — and what the build does with them are described once, in
-`agentic-screencast help sound` and `help transitions`. Two numbers there come from broadcast
+`references/sound.md` and `references/transitions.md`. Two numbers there come from broadcast
 practice: music sits 18–25 dB under the voice and louder in the pauses, and a film for the web is
 normalised to −14 LUFS with a −1 dBTP ceiling [77]. The build applies normalization when the signal
 can be measured and needs adjustment, including films with narration alone.
@@ -34,11 +34,11 @@ Decide which thought is still developing and which word changes the meaning. Spe
 
 ## Technical narration
 
-Keep exact names in the picture and captions while preparing readable speech with a domain dictionary or a complete spoken variant. [Pronunciation](pronunciation.md) explains the choice, free preview, beat identity and paid cache. `help voice` and `schema pronounce` give the callable fields.
+Keep exact names in the picture and captions while preparing readable speech with a domain dictionary or a complete spoken variant. [Pronunciation](pronunciation.md) explains the choice, free preview, beat identity and paid cache. `references/voice.md` and `docs/atlas.md` give the callable fields.
 
 ## Network narration: pacing and recovery
 
-Read `help voice` or [the SpeechKit transport reference](reference.md#speechkit-request-pacing-and-recovery) for request pacing and retry settings. If consecutive calls fail while spaced calls work, set `SPEECHKIT_REQUEST_INTERVAL_MS` to the measured interval in the environment or `.env`. Keep transport settings outside voice JSON so paid beat cache keys remain unchanged. Resume with the same text, voice and cache; do not rebuild cached speech to diagnose a service failure.
+Read `references/voice.md` or [the SpeechKit transport reference](reference.md#speechkit-request-pacing-and-recovery) for request pacing and retry settings. If consecutive calls fail while spaced calls work, set `SPEECHKIT_REQUEST_INTERVAL_MS` to the measured interval in the environment or `.env`. Keep transport settings outside voice JSON so paid beat cache keys remain unchanged. Resume with the same text, voice and cache; do not rebuild cached speech to diagnose a service failure.
 
 HTTP 429 indicates a folder quota error; HTTP 504 alone does not establish that cause. Check the account's current limits instead of inferring them from a successful pause. [SpeechKit quotas and error guidance](https://aistudio.yandex.ru/en/docs/speechkit/qa/all).
 
@@ -151,7 +151,7 @@ stops the bed at the hit.
   60 / BPM × 16 seconds [76]. Calm rhythm: a cut per bar; tension: a cut per beat [74]. Compute each beat from the
   start of the track rather than adding a rounded step, or the cuts drift [75]; beware of
   half-time and double-time feel (70 BPM can feel like 140) [74]. In this tool `snap: "music"` and
-  `m`-anchors do the arithmetic, and the build detects the tempo itself (`help sound`, "Tempo").
+  `m`-anchors do the arithmetic, and the build detects the tempo itself (`references/sound.md`, "Tempo").
 - Because a scene's length follows its speech, pick a track with even energy for a narrated film
   and align only the opening and the end; save beat-cut editing for silent trailers [cf. 75].
 

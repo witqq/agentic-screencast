@@ -37,7 +37,7 @@ test("a circle mark aimed at a recorded element lands on it in the frame, under 
   assert.throws(() => parseSource(story("@nope")), /area @nope needs the element recorded with take\.mark\("nope", locator\); recorded: box/);
   const src = parseSource(story("@box"));
   const area = JSON.parse(src.scenes[0]!.fields.overlay!).marks[0].area as number[];
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-500));
   // Кадр после прорисовки: белый элемент и бирюзовый штрих круга — их центры совпадают.
   const W = 480, H = 270;

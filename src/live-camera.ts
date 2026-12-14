@@ -31,6 +31,7 @@ export interface LiveCameraScene {
 export type LiveCameraResult =
   | { baked: false }
   | { baked: true; page: string; trim?: Trim; recorded: boolean }
+  | { baked: false; pending: true }
   | { baked: false; failed: string };
 
 /**
@@ -59,7 +60,7 @@ export function mapTime(old: Record<string, number>, fresh: Record<string, numbe
 }
 
 export function liveCamera(s: LiveCameraScene, dir: string, reframed: boolean,
-  frame?: { width: number; height: number }): LiveCameraResult {
+  frame?: { width: number; height: number }, allowRecording = true): LiveCameraResult {
   if (process.env.AGENTIC_SCREENCAST_NO_LIVE_CAMERA === "1" || !eligible(s, reframed)) return { baked: false };
   const take = resolve(dir, s.page);
   const marks = marksOf(take);
@@ -84,6 +85,7 @@ export function liveCamera(s: LiveCameraScene, dir: string, reframed: boolean,
   const plan: LiveCameraPlan = { source: take, output, hash, trimmed: marks.trimmed, cues };
   let recorded = false;
   if (marksOf(output)?.cameraPlan !== hash || !existsSync(output)) {
+    if (!allowRecording) return {baked:false,pending:true};
     const run = spawnSync(process.execPath, [marks.script.path, ...marks.script.args], {
       cwd: marks.script.cwd, env: { ...process.env, AGENTIC_SCREENCAST_TAKE_CAMERA: JSON.stringify(plan) },
       stdio: ["ignore", process.stderr, process.stderr] });

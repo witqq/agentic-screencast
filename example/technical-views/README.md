@@ -1,20 +1,18 @@
 # Film a decision and a lifecycle
 
-For all paired examples, put this directory in a project with `agentic-report@0.25.0` and `agentic-screencast@3.0.0` installed. Run `node prepare.mjs` here to copy the additional Report sources for dispatch, the interface boundary, the print shop and the water log. Existing sources are kept. For decision and lifecycle use the original sources as described below.
+For all paired examples, put this directory in a project with `agentic-report@1.0.0` and `agentic-screencast@4` installed. Run `node prepare.mjs` here to copy the additional Report sources for dispatch, the interface boundary, the print shop and the water log. Existing sources are kept. For decision and lifecycle use the original sources as described below.
 
 ```sh
 agentic-report inspect policy.md --composition boundary --at b2+1
-agentic-screencast script --source policy-story.md --visual --scene threshold
 agentic-screencast frames --source policy-story.md --scene threshold --at @equality --out price.png
-agentic-screencast build policy-story.md --out policy.mp4 --summary
-agentic-screencast script cycle-story.md --visual --audience
+agentic-screencast build policy-story.md --out policy.mp4 --details
 ```
 
 The price example checks 19, 20 and 21 prints. The exact comparison in `price.mjs` explains the switch. Try changing just the comparison to a strict inequality in a private copy and compare the total at 20. The water log separates a ten-litre reduction in storage from a thirty-litre withdrawal. Both scenarios include captions with silent draft timing. For a page player that displays an external track, set the burned style to `none` while keeping `srt: true`.
 
 For the standalone shadow model, run `agentic-screencast build story.md --out shadow.mp4` from `light/`. To use the recorded action, run `node capture.mjs` there and build `take.md`. These two inputs need no Report installation. The page changes with the film clock. The take records an actual click.
 
-Install Agentic Report 0.22.0 or newer (`npm install --save-dev agentic-report@0.25.0`) for the `decision` and `lifecycle` examples. In a film project with both packages installed, copy the two Markdown files from Report's `examples/directed-change-event/technical-views/` and both `*-story.md` files from this directory into the same folder. Run:
+Install Agentic Report 1.0.0 or newer (`npm install --save-dev agentic-report@1.0.0`) for the `decision` and `lifecycle` examples. In a film project with both packages installed, copy the two Markdown files from Report's `examples/directed-change-event/technical-views/` and both `*-story.md` files from this directory into the same folder. Run:
 
 ```sh
 agentic-screencast build decision-story.md --out decision.mp4

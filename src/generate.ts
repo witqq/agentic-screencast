@@ -6,12 +6,12 @@
 // и достаточно разойтись в одном каталоге, чтобы сцены собрались
 // из пустого места.
 import { recordingSize } from "./video-material.js";
-import { prepareCinematic } from "./cinematic-source.js";
+import { materializeCinematicSound } from "./cinematic-sound.js";
 import { savePitch } from "./pitch-file.js";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { materialFileOf, MissingMaterialError, parseSource, sceneTheme, specOf, toPitch, SLIDES_DIR,
-  type Source, type UnavailableMaterial } from "./source.js";
+  type Source, type SourceReadOptions, type UnavailableMaterial } from "./source.js";
 import { providerFor } from "./provider/index.js";
 import { msg } from "./msg.js";
 import { layerSafe } from "./part-label.js";
@@ -44,7 +44,7 @@ export function slideDestination(src:Source) {
   return {tag,generated:tag ? `${SLIDES_DIR}-${tag}` : SLIDES_DIR};
 }
 
-export function generate(src: Source, opts: { recording?: boolean; onlyScene?: string; exceptScene?: string } = {}): Generated {
+export function generate(src: Source, opts: { sound?: boolean; recording?: boolean; onlyScene?: string; exceptScene?: string } = {}): Generated {
   const dir = src.dir;
   // Каждый язык порождает своё: сборки двух языков рядом не затирают слайды друг друга.
   const {generated}=slideDestination(src);
@@ -74,7 +74,8 @@ export function generate(src: Source, opts: { recording?: boolean; onlyScene?: s
         continue;
       }
       const viewport=src.takes?.get(scene.id)?.viewport;
-      if(viewport && !src.cinematicFilm)recordingSize(resolve(dir,material.file),viewport);
+      if(viewport)recordingSize(resolve(dir,material.file),viewport);
+      if (src.cinematicFilm?.scenes.some(d => d.id === scene.id)) sourceFiles.add(resolve(dir,material.file));
       ready.push(scene);
       continue;
     }
@@ -103,12 +104,30 @@ export function generate(src: Source, opts: { recording?: boolean; onlyScene?: s
   // A preview must not resolve marks or other material of an omitted scene in toPitch.
   // Keep the full source in the result so frames can still name every valid scene ID.
   const prepared = opts.recording || opts.onlyScene || opts.exceptScene ? { ...src, scenes: ready } : src;
-  if (prepared.cinematicFilm) return { ...prepareCinematic(prepared), src: opts.recording ? prepared : src, skipped };
-  const pitch = toPitch(prepared, generated);
+  let direction: Generated["direction"];
+  const pitch = toPitch(prepared, generated, selection => {
+    direction = selection.timeline.scenes;
+    if (opts.sound !== false && src.audio !== false) {
+      const sounds = materializeCinematicSound(selection.compiled, src.dir);
+      selection.scenes.forEach((s,i) => Object.assign(s,sounds[i]));
+    }
+  });
+  if (opts.onlyScene && ready.length === 1) {
+    const {incoming,outgoing} = ready[0]!;
+    if (incoming || outgoing) pitch.selection = {incoming,outgoing};
+  }
   const pitchFile = savePitch(dir, pitch);
-  return { compilerInputs, sourceFiles: [...sourceFiles], src: opts.recording ? prepared : src, pitchFile, slidesDir, pages, skipped };
+  return { direction, compilerInputs, sourceFiles: [...sourceFiles], src: opts.recording ? prepared : src, pitchFile, slidesDir, pages, skipped };
 }
 
 /** То же от пути к сценарию. */
 export const generateFrom = (sourcePath: string, opts: { onlyScene?: string; exceptScene?: string } = {}): Generated =>
   generate(parseSource(sourcePath, opts), opts);
+
+/** Selected directed preview, for the animatic consumer. */
+export function prepareCinematic(source: Source | string, opts: SourceReadOptions & {sceneIds?:string[]; sound?:boolean} = {}): Generated {
+  const full = typeof source === "string" ? parseSource(source, opts) : source;
+  const src = { ...full, scenes: full.scenes.filter(scene => (!opts.sceneIds || opts.sceneIds.includes(scene.id)) && (!opts.onlyScene || opts.onlyScene === scene.id) && opts.exceptScene !== scene.id &&
+    full.cinematicFilm?.scenes.some(d => d.id === scene.id)) };
+  return generate(src, {sound:opts.sound});
+}

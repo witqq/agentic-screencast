@@ -29,7 +29,7 @@ test("lint names a speed that runs past the piece a scene shows, and the build r
   assert.equal(f.length, 1, "lint finds the speed past the piece");
   assert.equal(f[0]!.scene, "fight");
   assert.match(f[0]!.message, /2\.50s long.*count from the start of the piece.*write 1\.40s/);
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /build failed: scene fight: speed: step ends at 6\.4s, past the 2\.50s clip; speed seconds count from the start of the piece/);
@@ -48,7 +48,7 @@ test("lint names a speed that runs past the piece a scene shows, and the build r
 test("a silent video scene lasts its named duration, cutting a longer clip", () => {
   const dir = dirWithClip();
   writeFileSync(join(dir, "story.md"), story(`## fight · video\nfile: c.mp4\nfrom: 1\nto: 4\nduration: 2.2\n`));
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr);
   const rep = JSON.parse(r.stdout) as { duration: number };

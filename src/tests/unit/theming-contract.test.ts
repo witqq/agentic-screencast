@@ -21,15 +21,6 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "
  * держаться не за то место.
  */
 export const ALLOWED: Array<{ file: string; text: string; why: string }> = [
-  { file: "agentic-screencast.ts", text: "#ff5a1f", why: "help text: an example colour in a point edit, a mark and the brand command, not drawn" },
-  { file: "agentic-screencast.ts", text: "#1f6fff", why: "help text: the second example colour of theme --colors, not drawn" },
-  { file: "agentic-screencast.ts", text: "#7aa2ff", why: "help text: an example point edit of a theme, not drawn" },
-  { file: "agentic-screencast.ts", text: "cyan", why: "help text: words describing the synthwave, daylight and blueprint themes" },
-  { file: "agentic-screencast.ts", text: "blue", why: "help text: words describing the midnight, aurora and blueprint themes" },
-  { file: "agentic-screencast.ts", text: "yellow", why: "help text: words describing the blueprint theme" },
-  { file: "agentic-screencast.ts", text: "black", why: "help text: a word describing the blockbuster theme" },
-  { file: "agentic-screencast.ts", text: "#ffd27a", why: "help text: an example colour a scenario names for a dip, not drawn" },
-  { file: "agentic-screencast.ts", text: "white", why: "help text: the word white in an example dip, not drawn" },
   { file: "msg.ts", text: "#ff5a1f", why: "messages: an example of the colour form the theme command and a theme expect" },
   { file: "msg.ts", text: "#1f6fff", why: "messages: the second example colour of the theme command's usage line" },
   { file: "msg.ts", text: "grey", why: "error message: tells the user the brand picture is grey" },

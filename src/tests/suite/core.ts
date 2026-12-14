@@ -6,22 +6,20 @@ import { tmpdir } from "node:os";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { sourceFiles, SOURCE_ROOT } from "../../self-hash.js";
 import { allKinds } from "../../schema.js";
-import { run, check, ENTRY, EXAMPLE, docCmd, runDoc } from "./common.js";
+import { run, check, ENTRY, EXAMPLE, HERE } from "./common.js";
 
 // 1. Ядро рендера: воспроизводимость, живость, замороженное время, сикабельность.
 await check("ядро рендера", () => {
-  const line = docCmd("verify");
-  if (!line) return "в README нет команды verify";
-  const r = runDoc(line);
-  return r.status === 0 ? true : `«${line}» → код ${r.status}`;
+  const setup = run("node",[ENTRY,"slides","story.md"],{cwd:EXAMPLE});
+  if (setup.status !== 0) return setup.stderr;
+  const r = run("node",[resolve(EXAMPLE,"../dist/verify-render.js"),resolve(EXAMPLE,"../scene.example.json"),"0.8,1.8,2.6,3.4","--min-distinct","20"]);
+  return r.status === 0 ? true : r.stderr;
 });
 
 // 2. Признак кадра на примере.
 await check("признак кадра", () => {
-  const line = docCmd("check");
-  if (!line) return "в README нет команды check";
-  const r = runDoc(line);
-  return r.status === 0 ? true : `«${line}» → код ${r.status}`;
+  const r = run("node",[ENTRY,"check","story.md"],{cwd:EXAMPLE});
+  return r.status === 0 ? true : r.stderr;
 });
 
 // 3. Неизвестный провайдер обязан валить команду, а не молчать.
@@ -121,7 +119,7 @@ await check("сцену рисует посторонний поставщик, 
       'const arg = (k) => rest[rest.indexOf(`--${k}`) + 1];',
       'if (cmd === "kinds") {',
       '  console.log(JSON.stringify({ card: { about: "карточка чужого поставщика",',
-      '    fields: ["cardline", "at"], required: [["cardline"]],',
+      '    silentOk: true, fields: ["cardline", "at"], required: [["cardline"]],',
       '    effects: { fade: { in: 0.2, out: 0.2 } } } }));',
       '} else if (cmd === "page") {',
       '  const scene = JSON.parse(arg("scene-json"));',
@@ -130,8 +128,8 @@ await check("сцену рисует посторонний поставщик, 
       '  fs.mkdirSync(out, { recursive: true });',
       '  const file = path.join(out, `${scene.id}.html`);',
       '  fs.writeFileSync(file, `<!doctype html><html data-sc-page lang="ru"><head><meta charset="utf-8">`',
-      '    + `<title>карточка</title></head><body data-at="b1">`',
-      '    + `<h1 class="el" data-at="b1">${scene.fields.cardline}</h1></body></html>`);',
+      '    + `<title>карточка</title></head><body>`',
+      '    + `<h1 class="el">${scene.fields.cardline}</h1></body></html>`);',
       '  console.log(JSON.stringify({ file }));',
       '} else { process.exit(2); }',
     ].join("\n"));
@@ -142,8 +140,8 @@ await check("сцену рисует посторонний поставщик, 
       `voice: {"engine":"stub","name":"nullvoice","cps":18}`,
       `providers: {"my": "${process.execPath} ${prov}"}`, "",
       "## c1 · my.card",
-      "cardline: Карточка чужого поставщика", "",
-      "Такт речи чужой сцены.", "",
+      "cardline: Карточка чужого поставщика",
+      "duration: 2", "",
     ].join("\n"));
 
     // 1. Схема знает вид чужого поставщика и его поля.
@@ -157,11 +155,13 @@ await check("сцену рисует посторонний поставщик, 
 
     // 2. Сборка доходит до конца и рисует страницу поставщика.
     const home = join(dir, "home");
-    const built = run("node", [ENTRY, "build", "--source", story, "--out", join(dir, "out.mp4")],
+    const render = () => run("node", [resolve(HERE,"dist/agentic-screencast.js"),"build", story, "--narration","silent","--out", join(dir, "out.mp4")],
       { cwd: dir, env: { ...process.env, AGENTIC_SCREENCAST_HOME: home }, timeout: 300_000 });
-    if (built.status !== 0) {
-      return `сборка отказала: ${(built.stderr || built.stdout || "").trim().slice(-200)}`;
-    }
+    const built = render();
+    if (built.status !== 0 || JSON.parse(built.stdout).status !== "ready") return built.stdout || built.stderr;
+    writeFileSync(prov,readFileSync(prov,"utf8").replace("fields:", "check: {chars:2}, fields:"));
+    const limited = JSON.parse(render().stdout);
+    if (limited.status !== "draft" || !/c1: chars \d+ > 2/.test(limited.layout?.[0])) return JSON.stringify(limited);
     const page = join(dir, "slides", "c1.html");
     if (!existsSync(page)) return "страница чужого поставщика не порождена";
     if (!readFileSync(page, "utf8").includes("Карточка чужого поставщика")) {
@@ -217,7 +217,7 @@ await check("в ядре нет ни имён видов сцен, ни поро
   // разберут здесь же: так исключение видно, а не растворено в ослабленном правиле.
   const ALLOWED: Array<[string, string]> = [
     // «card» — ещё и поле фокуса (карточка у предмета), а не вид сцены `slides.card`.
-    ["spotlight.ts", `"slow", "card"`], ["schema.ts", `"slow", "card"]`], ["agentic-screencast.ts", `"card":{"title"`],
+    ["spotlight.ts", `"slow", "card"`], ["schema.ts", `"slow", "card"]`],
     // Сила вспышки и запас увеличения тряски — числа эффекта, а не пороги приёмки кадра.
     ["effects.ts", "strength: 0.85"], ["effects.ts", "+ 0.002)"], ["agentic-screencast.ts", "strength 0.85"],
     // Предмет выше 85% кадра — весь экран: полосу субтитров от него не уводят. Это геометрия
@@ -236,6 +236,9 @@ await check("в ядре нет ни имён видов сцен, ни поро
     // У режиссуры есть событие выхода, масштаб камеры и действие сравнения.
     ["cinematic.ts", '"result", "outro"'], ["cinematic.ts", 'name === "outro"'],
     ["cinematic.ts", 'name: "outro"'], ["cinematic.ts", 'event.name !== "outro"'],
+    ["film-review.ts", 'event.name === "outro"'],
+    // Межстрочный интервал формы настройки голоса.
+    ["voice/setup-page.tsx", "line-height: 1.15;"],
     ["cinematic-compiler.ts", 'event.name !== "outro"'], ["cinematic-compiler.ts", "camera: { scale: 1.15"],
     ["report-motion.ts", '"replace", "compare", "camera"'],
     // Атлас задаёт примеры для просмотра возможностей уже выбранного поставщика.

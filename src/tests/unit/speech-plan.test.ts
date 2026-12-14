@@ -54,12 +54,12 @@ test("CLI speech preview needs no engine and writes no paid cache", () => {
   try {
     const file = join(dir, "story.md");
     writeFileSync(file, story(voice, JSON.stringify(rules)));
-    const result = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/agentic-screencast.js"),
+    const result = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/tests/probe.js"),
       "script", file, "--speech", "--json"], { cwd: dir, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
     const plan = JSON.parse(result.stdout) as ReturnType<typeof speechPlan>;
     assert.equal(plan.scenes[0]!.beats[0]!.speech, "канвас стейдж вызывает эдванс.");
-    const overridden = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/agentic-screencast.js"),
+    const overridden = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/tests/probe.js"),
       "script", file, "--speech", "--json", "--voice-json", JSON.stringify({ engine: "unused", rules: { say: { advance: "продвинуть" } } })],
       { cwd: dir, encoding: "utf8" });
     assert.equal(overridden.status, 0, overridden.stderr);
@@ -67,11 +67,11 @@ test("CLI speech preview needs no engine and writes no paid cache", () => {
       "CanvasStage вызывает продвинуть.");
     assert.deepEqual(readdirSync(dir), ["story.md"]);
     writeFileSync(file, story(voice, JSON.stringify(rules)) + "\n## next · slides.chapter\ntitle: Hidden title\nbody: Hidden body\n\nТеперь ясно.\n");
-    const audience = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/agentic-screencast.js"),
+    const audience = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/tests/probe.js"),
       "script", file, "--speech", "--audience"], { cwd: dir, encoding: "utf8" });
     assert.equal(audience.status, 0, audience.stderr);
     assert.equal(audience.stdout.trim(), "канвас стейдж вызывает эдванс. Метод возвращает идентификатор отрисовки.\n\nТеперь ясно.");
-    const original = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/agentic-screencast.js"), "script", file], { cwd: dir, encoding: "utf8" });
+    const original = spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/tests/probe.js"), "script", file], { cwd: dir, encoding: "utf8" });
     assert.match(original.stdout, /CanvasStage вызывает advance/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -83,7 +83,7 @@ test("a local edit includes the nearest spoken neighbours and respects silent sc
   const parts = ["Before", "Start", "", "Changed", "End", "After"];
   writeFileSync(file, ["# Script", "lang: en", ...parts.map((part, i) =>
     "\n## s" + i + " · page\npage: later.html\n" + (part ? "\n" + part : "duration: 2"))].join("\n"));
-  const run = (...args: string[]) => spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/agentic-screencast.js"),
+  const run = (...args: string[]) => spawnSync(process.execPath, [join(PRODUCT_ROOT, "dist/tests/probe.js"),
     "script", file, "--speech", "--audience", "--json", "--around", ...args], { cwd: dir, encoding: "utf8" });
   const result = run("s3");
   assert.equal(result.status, 0, result.stderr);
@@ -129,7 +129,7 @@ Read.
 page: later.html
 
 Later.`);
-  const run = (...args:string[]) => spawnSync(process.execPath, [join(PRODUCT_ROOT,"dist/agentic-screencast.js"),
+  const run = (...args:string[]) => spawnSync(process.execPath, [join(PRODUCT_ROOT,"dist/tests/probe.js"),
     "script", "--visual", "--around", ...args], {cwd:dir, encoding:"utf8"});
   const result = run("hold","--audience");
   assert.equal(result.status,0,result.stderr);

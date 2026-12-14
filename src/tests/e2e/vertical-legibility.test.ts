@@ -21,7 +21,7 @@ const PAGE = `<html><body style="margin:0;width:1920px;height:1080px;background:
 
 function build(dir: string, spot: string): { report: { scenes: Array<{ legibility?: Array<{ target: string; px: number; min: number }> }>; warnings: Array<{ scene: string; rule: string; id: string; message: string; hint: string }> }; stderr: string; film: string } {
   writeFileSync(join(dir, "story.md"), `# V\nvoice: {"engine":"stub","name":"silent","cps":15}\nframe: {"width":1920,"height":1080,"fps":10,"scale":1}\n\n## one · page\npage: p.html\nduration: 6\nfade: none\nspotlight: ${spot}\n`);
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--format", "vertical", "--out", "f.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--format", "vertical", "--out", "f.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr);
   return { report: JSON.parse(r.stdout), stderr: r.stderr, film: join(dir, "f.mp4") };

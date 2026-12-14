@@ -162,7 +162,7 @@ test("lint names a push-in whose named scale crops its area, and a loupe that ha
 /** Сборка сценария в каталоге; отчёт сборки. */
 function build(dir: string, story: string, args: string[] = []): { report: { scenes: Array<Record<string, unknown>>; warnings: Array<{ scene: string; id: string; rule: string }> }; out: string } {
   writeFileSync(join(dir, "story.md"), story);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "out.mp4", ...args], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "out.mp4", ...args], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-600));
   return { report: JSON.parse(r.stdout) as { scenes: Array<Record<string, unknown>>; warnings: Array<{ scene: string; id: string; rule: string }> }, out: join(dir, "out.mp4") };

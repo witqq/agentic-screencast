@@ -28,7 +28,7 @@ const hex = (h: string): [number, number, number] => { const n = Number.parseInt
 test("scheme: dark dresses a light-by-default theme in its dark set from the shared palette file", () => {
   const corner = (scheme: string): [number, number, number] => {
     const file = story(`${HEAD}theme: neutral\n${scheme}\n## a · slides.chapter\ntitle: One\nbody: the first part\nduration: 1.5\nfade: none\n`);
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dirname(file), encoding: "utf8",
+    const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dirname(file), encoding: "utf8",
       env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dirname(file), ".home") } });
     assert.equal(r.status, 0, r.stderr.slice(-400));
     const px = execFileSync(ffmpeg, ["-loglevel", "error", "-ss", "0.8", "-i", join(dirname(file), "f.mp4"), "-frames:v", "1",

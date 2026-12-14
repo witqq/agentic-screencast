@@ -84,7 +84,7 @@ test("the public build keeps outline without look and gives explicit plate a den
   const build = (look?: "plate"): number => {
     const name = look ?? "default";
     writeFileSync(join(dir, `${name}.md`), `# Caption\nframe: {"width":640,"height":360,"fps":8}\ntheme: synthwave\nvoice: {"engine":"stub","name":"silent","cps":15}\ncaptions: {"style":"subtitle","everywhere":true,"position":"top"${look ? ',"look":"plate"' : ""}}\n\n## page · page\npage: page.html\nduration: 3\n\nSave the result using this control.\n`);
-    const result = spawnSync(process.execPath, [ENTRY, "build", `${name}.md`, "--out", `${name}.mp4`], { cwd: dir, encoding: "utf8",
+    const result = spawnSync(process.execPath, [ENTRY, "build","--details", `${name}.md`, "--out", `${name}.mp4`], { cwd: dir, encoding: "utf8",
       env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(result.status, 0, result.stderr.slice(-600));
     const report = JSON.parse(result.stdout) as { audit: { issues: unknown[] }; warnings: unknown[] };

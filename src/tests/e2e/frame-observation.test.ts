@@ -19,7 +19,7 @@ test("page cache tracks the selected resource of the actual landscape or reframe
       const keys: string[] = [];
       for (const [i, color] of ["red", "blue", "blue"].entries()) {
         writeFileSync(join(root, "hi.svg"), svg(color));
-        execFileSync(process.execPath, [entry, "build", "--source", "story.md", "--out", "demo.mp4", ...format],
+        execFileSync(process.execPath, [entry, "build","--details", "--source", "story.md", "--out", "demo.mp4", ...format],
           { cwd: root, stdio: "pipe", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(root, "home") } });
         const scene = JSON.parse(readFileSync(join(root, "demo.report.json"), "utf8")).scenes[0];
         assert.equal(scene.cached, i === 2);

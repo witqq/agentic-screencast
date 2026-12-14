@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 test("one beat controls a measured HTML focus, and delivery rejects a stale scene", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-beat-focus-"));
-  const cli = fileURLToPath(new URL("../../agentic-screencast.js",import.meta.url));
+  const cli = fileURLToPath(new URL("../../tests/probe.js",import.meta.url));
   const options = {cwd:dir, encoding:"utf8" as const, env:{...process.env, AGENTIC_SCREENCAST_HOME:join(dir,"cache")}};
   const run = (...args:string[]) => JSON.parse(execFileSync(process.execPath,[cli,...args],options));
   const source = (lead:number) => "# Focus\nlang: en\nvoice: {\"engine\":\"stub\",\"cps\":14}\nframe: {\"width\":320,\"height\":180,\"fps\":12,\"scale\":1}\n\n## source · page\npage: page.html\nfade: none\nspeechAt: "+lead+"\n\nThis call returns its result.\n@hold owner :: hit?.target\n";
@@ -17,7 +17,7 @@ test("one beat controls a measured HTML focus, and delivery rejects a stale scen
     const frames:number[] = [];
     for (const lead of [0,1]) {
       writeFileSync(join(dir,"story.md"),source(lead));
-      assert.equal(run("build","--summary","--source","story.md","--out","tour.mp4").verified,1);
+      assert.equal(run("build","--details","--source","story.md","--out","tour.mp4").verified,1);
       const beat = JSON.parse(readFileSync(join(dir,"tour.report.json"),"utf8")).beats[0];
       assert.equal(beat.start,lead);
       frames.push(beat.observation.frames[0]);
@@ -38,11 +38,11 @@ test("one beat controls a measured HTML focus, and delivery rejects a stale scen
     appendFileSync(join(dir,"page.html"),"<footer>Changed</footer>");
     assert.notEqual(spawnSync(process.execPath,[cli,"delivery","--source","story.md","--out","tour.mp4"],options).status,0);
     writeFileSync(join(dir,"page.html"),'<pre data-scene-target="owner">hit?.target + hit?.target</pre>');
-    const failed = spawnSync(process.execPath,[cli,"build","--summary","--out","tour.mp4"],options);
+    const failed = spawnSync(process.execPath,[cli,"build","--details","--out","tour.mp4"],options);
     assert.notEqual(failed.status,0);
     assert.match(failed.stdout,/expression-ambiguous/);
     writeFileSync(join(dir,"page.html"),'<pre data-scene-target="owner">hit?.target</pre><div style="position:fixed;inset:0;background:red;pointer-events:none"></div>');
-    const covered = spawnSync(process.execPath,[cli,"build","--summary","--out","tour.mp4"],options);
+    const covered = spawnSync(process.execPath,[cli,"build","--details","--out","tour.mp4"],options);
     assert.notEqual(covered.status,0);
     assert.match(covered.stdout,/focus-not-confirmed-in-export/);
   } finally { rmSync(dir,{recursive:true,force:true}); }
@@ -50,10 +50,10 @@ test("one beat controls a measured HTML focus, and delivery rejects a stale scen
 
 test("a joint hold needs continuous framing, measured duration and explicit evidence", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-pair-"));
-  const cli = fileURLToPath(new URL("../../agentic-screencast.js",import.meta.url));
+  const cli = fileURLToPath(new URL("../../tests/probe.js",import.meta.url));
   const options = {cwd:dir, encoding:"utf8" as const, env:{...process.env, AGENTIC_SCREENCAST_HOME:join(dir,"cache")}};
   const run = (...args:string[]) => spawnSync(process.execPath,[cli,...args],options);
-  const build = () => run("build","--summary","--out","film.mp4");
+  const build = () => run("build","--details","--out","film.mp4");
   const story = `# Threshold
 lang: en
 voice: {"engine":"stub","cps":14}
@@ -88,7 +88,8 @@ The rate changes at twenty prints.
     assert.equal(visual.timing,"measured");
     assert.deepEqual(visual.scenes[0].spans[0].observation.alsoVisible,["amount"]);
     const file = join(dir,"film.report.json");
-    const report = JSON.parse(readFileSync(file,"utf8"));
+    const original = readFileSync(file,"utf8");
+    const report = JSON.parse(original);
     const noTrack = {...report};
     delete noTrack.srt;
     delete noTrack.srtSha256;
@@ -97,6 +98,7 @@ The rate changes at twenty prints.
     delete report.beats[0].observation.alsoVisible;
     writeFileSync(file,JSON.stringify(report));
     assert.match(run("delivery","--out","film.mp4").stderr,/Unverified focus/);
+    writeFileSync(file,original);
     writeFileSync(join(dir,"story.md"),story.replace("for 1s","for 12s"));
     assert.match(build().stdout,/hold-too-short/);
     writeFileSync(join(dir,"story.md"),story.replace("@hold","@focus"));

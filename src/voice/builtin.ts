@@ -66,7 +66,7 @@ const speechkit: VoiceEngine = {
       en: "Create an API key for a service account with the ai.speechkit-tts.user role in your Yandex Cloud folder.",
     },
   },
-  settings: speechkitVoiceSettings,
+  settings(voice) { speechkitPolicy(); return speechkitVoiceSettings(voice); },
   voices: () => SPEECHKIT_VOICES,
   async synth(text, voice, out) {
     const { name, lang, speed } = speechkitVoiceSettings(voice);

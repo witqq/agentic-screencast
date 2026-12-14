@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { renameSync } from "node:fs";
 import { FFPROBE } from "../../voice/audio.js";
 
 function workspace(t: TestContext) {
@@ -18,12 +20,12 @@ function workspace(t: TestContext) {
     "# Film", 'voice: {"engine":"openai","name":"marin"}', "",
     "## intro · slides.number", "values: 1 :: result", "", "Как дела?",
   ].join("\n"));
-  const run = (mode = "") => spawnSync(process.execPath, [cli, "build", "--keys-only"], {
+  const run = (mode = "") => spawnSync(process.execPath, [cli, "build", "--keys-only", "--allow-paid"], {
     cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, HOME: dir, LANG: "en", TEST_TAKE: mode,
       NODE_OPTIONS: "--experimental-loader=" + loader.href },
   });
   const cache = join(dir, ".agentic-screencast/cache");
-  return { run, cache, key, requests: () => readFileSync(join(dir, "requests"), "utf8").trim().split("\n") };
+  return { dir, run, cache, key, requests: () => readFileSync(join(dir, "requests"), "utf8").trim().split("\n") };
 }
 
 test("OpenAI reads the selected beat, measures mono 48 kHz audio and reuses it without credentials",
@@ -48,6 +50,12 @@ test("OpenAI reads the selected beat, measures mono 48 kHz audio and reuses it w
     assert.equal(JSON.parse(meta).duration, 1);
     assert.equal(JSON.parse(meta).usage.outputAudio, 20);
     assert.doesNotMatch(meta + result.stdout + result.stderr + request, /test-personal-openai/);
+    const path = join(w.dir,"story.md");
+    writeFileSync(path,readFileSync(path,"utf8").replace('{"engine":"openai","name":"marin"}','{"name":"marin","engine":"openai"}'));
+    const old = createHash("md5").update(JSON.stringify(["Как дела?",{name:"marin",engine:"openai"}])).digest("hex");
+    const paid = join(w.cache,old+".wav");
+    renameSync(wav,paid);
+    renameSync(wav+".json",paid+".json");
     unlinkSync(w.key);
     const cached = w.run("disconnect");
     assert.equal(cached.status, 0, cached.stderr);
@@ -56,12 +64,14 @@ test("OpenAI reads the selected beat, measures mono 48 kHz audio and reuses it w
 
 test("OpenAI refuses a spoken answer, missing transcript, disconnect or incomplete response without caching or retry",
   { skip: process.platform === "win32" }, t => {
-    const w = workspace(t);
     for (const [index, mode] of ["answer", "missing", "disconnect", "partial"].entries()) {
+      const w = workspace(t);
       const result = w.run(mode);
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, index < 2 ? /Transcript missing or different/ : /No complete recording/);
-      assert.deepEqual(readdirSync(w.cache).filter(file => file.includes(".wav")), []);
-      assert.equal(w.requests().length, (index + 1) * 2);
+      assert.deepEqual(readdirSync(w.cache).filter(file => file.endsWith(".wav")), []);
+      const retry = w.run(mode);
+      assert.match(retry.stderr,/outcome unknown/);
+      assert.equal(w.requests().length,2);
     }
   });

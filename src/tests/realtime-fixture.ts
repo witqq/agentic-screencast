@@ -21,13 +21,13 @@ export default class TestSocket extends EventEmitter {
     appendFileSync("requests", body + "\n");
     const event = (type: string, fields = {}) => this.emit("message", JSON.stringify({ type, ...fields }));
     const mode = process.env.TEST_TAKE;
-    const delta = Buffer.alloc(24000, 1).toString("base64");
+    const delta = Buffer.alloc(24000, mode === "echo" ? 0 : 1).toString("base64");
     event("response.output_audio.delta", { delta });
     if (mode === "disconnect") return this.emit("close");
     event("response.output_audio.delta", { delta });
     event("response.output_audio.done");
     if (mode !== "missing") event("response.output_audio_transcript.done", {
-      transcript: mode === "answer" ? "Всё хорошо!" : "Как дела.",
+      transcript: mode === "echo" ? JSON.parse(body).response.input[0].content[0].text : mode === "answer" ? "Всё хорошо!" : "Как дела.",
     });
     event("response.done", { response: {
       status: mode === "partial" ? "incomplete" : "completed",

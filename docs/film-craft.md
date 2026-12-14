@@ -1,6 +1,6 @@
 # Film craft: directing rules and counterexamples
 
-Consult a rule when it helps you decide or repair something. Keep its condition with the advice. A counterexample explains one failure. Borrow a technique only when its purpose fits the viewer and the available evidence. For exact fields use `agentic-screencast help <topic>`. For alternative ways to develop a story see the [scenario playbook](scenario-playbook.md). Start from [the skill](../skills/agentic-screencast/SKILL.md) for a new assignment.
+Consult a rule when it helps you decide or repair something. Keep its condition with the advice. A counterexample explains one failure. Borrow a technique only when its purpose fits the viewer and the available evidence. For exact fields use the [field atlas](atlas.md). For alternative ways to develop a story see the [scenario playbook](scenario-playbook.md). Start from [the skill](../skills/agentic-screencast/SKILL.md) for a new assignment.
 
 Use the authored scene, current build report and measured observations to apply checks in this guide.
 Follow the [local review guidance](workflows.md#technical-verification-and-handoff) when inspecting rendered media.
@@ -65,7 +65,7 @@ A film that only ever freezes becomes a slideshow of stills. Retiming (`speed`) 
 
 ## 9. Motion develops the explanation; holds give time to understand
 
-A scene develops through visible actions, relations or discoveries. Use the existing slide, object and camera effects actively to make those changes tangible. After a change, keep the result still when the viewer needs to read, locate or compare it. A whole-interface opening is a purposeful hold. A static page beneath unrelated narration is the failure this lesson addresses; continuous ambient motion is not a substitute for explanation. The tool's slides provide an ambient layer (`help slides`), but a scene may also deliberately settle.
+A scene develops through visible actions, relations or discoveries. Use the existing slide, object and camera effects actively to make those changes tangible. After a change, keep the result still when the viewer needs to read, locate or compare it. A whole-interface opening is a purposeful hold. A static page beneath unrelated narration is the failure this lesson addresses; continuous ambient motion is not a substitute for explanation. The tool's slides provide an ambient layer (`references/slides.md`), but a scene may also deliberately settle.
 
 **Counter-example.** An unchanged slide beneath unrelated narration does not demonstrate a mechanism. Develop its relevant state or relation. Frame differences of 56–62 dB PSNR at a 0.4 s interval indicate nearly identical pixels; 16–34 dB with ambient movement indicates pixel change, but neither measurement proves understanding.
 
@@ -129,7 +129,7 @@ brackets can add emphasis while related objects and labels stay visible; use
 
 ## 19. Screen recording has its own frame budget — measure it
 
-For visibly uneven motion in a capture, compare unique frames during actual movement with the source’s own redraw rate. Use `mpdecimate` with the FFmpeg binary listed by `agentic-screencast paths`. In the canvas measurements below, fewer than roughly 60 distinct frames over five seconds of movement signalled a problem. Exclude intentional holds and discrete state changes from this heuristic.
+For visibly uneven motion in a capture, compare unique frames during actual movement with the source’s own redraw rate. Use `mpdecimate` with the FFmpeg binary bundled by `ffmpeg-static`. In a project with Screencast installed locally, print the executable path with `node -p "require('node:module').createRequire(require.resolve('agentic-screencast/package.json'))('ffmpeg-static')"`. In the canvas measurements below, fewer than roughly 60 distinct frames over five seconds of movement signalled a problem. Exclude intentional holds and discrete state changes from this heuristic.
 
 The recorder is rarely the bottleneck; the page is. Measured on an Apple-silicon laptop with 3000
 moving figures, 5 seconds, 1280×720: a headless take held the ceiling of 125 unique frames (25 per
@@ -249,7 +249,7 @@ When a caption describes an action, check the state at that cue. Use the source,
 A theme is a contract: every colour, font, shadow, radius, padding and thickness the tool draws is a
 token of it, each theme stores every token, and a part of a film can wear its own theme. A live take
 bakes its cursor, clicks, key caps and highlight into its pixels, so it is recorded in the theme of
-the scene that will show it (`recordTake({ theme })`), and `lint` names a take recorded in another.
+the scene that will show it (`recordTake({ theme })`), and `build --check` names a take recorded in another.
 
 **Counter-example.** Hardcoded colors and sizes leave rings, progress bars and transitions in the base style inside a brand theme. Use theme tokens throughout, including live takes.
 
@@ -258,7 +258,7 @@ the scene that will show it (`recordTake({ theme })`), and `lint` names a take r
 A loupe that crops its subject, a round spotlight inscribed in the subject's rectangle and a push-in
 that pushes the subject past the frame edge all point at the wrong thing. Choose the subject and the
 scale so the whole subject stays in view; how the tool fits a lens, a circle and a push-in, and how it
-reports what it had to lower, is in `agentic-screencast help text` and `help overlay`.
+reports what it had to lower, is in `references/text.md` and `references/overlay.md`.
 
 **Counter-example.** A loupe that shows "day / 480 / last week" instead of "Orders today 12,480", or cuts the top off the named bar, omits its own evidence. Fit the complete target and use a push-in when the lens cannot hold it.
 
@@ -357,7 +357,7 @@ A push-in crops the take, so record at a resolution high enough that the tightes
 Do not pass a take through extra lossy encodes (webm → mp4 → film): every pass makes the picture
 muddier. For a supported scene over a take recorded with `recordTake`, the build re-runs the take
 script and the browser zooms the live page, keeping text sharp; keep that script runnable from its
-folder. Check the scene conditions in `help capture` and the build's `live-camera` warnings: when
+folder. Check the scene conditions in `references/capture.md` and the build's `live-camera` warnings: when
 live recording is unavailable or fails, the push-in stretches the recorded pixels.
 
 **Counter-example.** Encoding Playwright WebM to MP4 and then encoding it again in the film compounds loss and makes push-ins muddy. Keep the original take and encode the final film once.
@@ -383,8 +383,8 @@ Start with the source and build observations. Read the export timeline with the 
 
 ## 50. Camera moves need time — lint estimates it, the build measures it
 
-A camera move needs time to arrive, hold and leave; `help overlay` gives the minimum hold and gap.
-`lint` estimates the timing from the beats. The build measures the actual move. Compare the measured arrival with the action and available focus observations. Flag any remaining visibility question.
+A camera move needs time to arrive, hold and leave; `references/overlay.md` gives the minimum hold and gap.
+`build --check` estimates the timing from the beats. The build measures the actual move. Compare the measured arrival with the action and available focus observations. Flag any remaining visibility question.
 
 **Counter-example.** Focus moves that collide with an overlay can appear valid at estimated narration times. Inspect their positions using the final measured speech.
 
@@ -395,7 +395,7 @@ default outline uses white letters with a dark edge and no plate. On a busy
 interface choose the dense plate explicitly with `captions: {"look":"plate"}`;
 it separates the line from coloured detail. A drop shadow alone or
 coloured letters without backing fall apart on a light interface. Keep them large — about 8% of
-the frame height per line in a landscape film, and larger in a vertical one (`help text` gives the sizes
+the frame height per line in a landscape film, and larger in a vertical one (`references/text.md` gives the sizes
 the tool draws) — and within two lines. Colour carries at most one word per line: the karaoke word or a
 keyword, in a colour that still reads against its backing. Sources and numbers:
 [the subtitles research](research/subtitles.md).
@@ -436,7 +436,7 @@ Seconds counted by hand from a mark go stale the moment the take is recorded aga
 When resolution or layout is uncertain, record three seconds with the intended viewport, scale and
 theme. Check the physical recording dimensions, source layout and font sizes against the export.
 If the numbers leave a question about full-size clarity, inspect the local frame at the intended size.
-`help capture` explains how the tool sizes the recording.
+`references/capture.md` explains how the tool sizes the recording.
 
 **Counter-example.** A 432×768 CSS viewport recorded with device scale factor 2.5 can produce a small picture in a 1080×1920 output when recording scale is misconfigured. Verify viewport, output scale and font size on a short probe before the whole take.
 

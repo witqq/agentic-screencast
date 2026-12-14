@@ -1,22 +1,15 @@
-import { recordingSize } from "./video-material.js";
-import { savePitch } from "./pitch-file.js";
 import { existsSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { cinematicDirection, cinematicStills, isCinematicClip, planCinematicFilm, selectCinematicScenes, type CinematicFilm, type CinematicScene } from "./cinematic.js";
 import { cinematicOverlay, compileCinematicScene, compileCinematicTransition, DIRECTION_PROFILES } from "./cinematic-compiler.js";
-import { materializeCinematicSound } from "./cinematic-sound.js";
 import { resolveTheme } from "./theme.js";
-import { frameOf, parseFormat, safeOf } from "./format.js";
 import { namedClipArea, type Fit } from "./fit.js";
 import { parseLook } from "./look.js";
 import { marksOf } from "./marks.js";
-import { msg } from "./msg.js";
-import type { Pitch, PitchScene, RawScene, Source, SourceReadOptions } from "./source.js";
-import type { Generated } from "./generate.js";
-import { parseCinematicFilm, validateArea } from "./cinematic-schema.js";
+import { structured } from "./film-markdown.js";
+import type { PitchScene, RawScene, Source, SourceReadOptions } from "./source.js";
+import { validateCinematicFilm, validateArea } from "./cinematic-schema.js";
 
-export const CINEMATIC_SUFFIX = ".cinematic.json";
-export const isCinematicSource = (path: string): boolean => path.endsWith(CINEMATIC_SUFFIX);
 const fit: Fit = { mode: "cover", x: 0.5, y: 0.5 };
 
 type Options = SourceReadOptions & { sceneIds?: string[]; sound?: boolean };
@@ -26,11 +19,12 @@ function selected(id: string, opts: Options): boolean {
 }
 
 /** Preserve the sidecar snapshot used to resolve time and geometry for the delivery receipt. */
-function resolveTakes(src: Source, film: CinematicFilm, opts: Options): void {
+export function resolveTakes(src: Source, film: CinematicFilm, opts: Options): void {
   const takes = new Map<string, ReturnType<typeof marksOf>>();
   const sidecars = new Map<string, string>();
   const frame = src.reframe ?? { width: src.frame?.width ?? 1920, height: src.frame?.height ?? 1080 };
-  for (const [index, scene] of film.scenes.entries()) {
+  for (const scene of film.scenes) {
+    const index = src.scenes.findIndex(s => s.id === scene.id);
     const { material } = scene;
     if (!selected(scene.id, opts) || !isCinematicClip(material.source)) continue;
     const path = resolve(src.dir, material.source);
@@ -79,44 +73,51 @@ function rawScene(scene: CinematicScene): RawScene {
   };
 }
 
-/** Read the story and referenced take metadata without producing pages, pitch or sound. */
-export function cinematicSource(file: string, opts: Options = {}): Source {
-  const film = parseCinematicFilm(file);
-  const first = DIRECTION_PROFILES[cinematicDirection(film, film.scenes[0]!)];
-  const native = !film.frame || film.frame.width > film.frame.height ? "landscape"
-    : film.frame.width === film.frame.height ? "square" : "vertical";
-  const format = parseFormat(opts.format || process.env.AGENTIC_SCREENCAST_FILM_FORMAT || native);
-  if (native !== "landscape" && format !== native)
-    throw new Error(msg("source.formatReframe", { format, current: native }));
-  const reframe = format !== native ? { width: film.frame?.width ?? 1920, height: film.frame?.height ?? 1080 } : undefined;
-  const { width: _width, height: _height, ...rest } = film.frame ?? {};
-  const frame = frameOf(format, reframe ? rest : film.frame);
-  const src: Source = {
-    title: "Cinematic film", cinematicFilm: film, dir: dirname(resolve(file)),
-    voice: film.voice ?? null, audio: film.audio, pronounce: film.pronounce,
-    lang: opts.lang || process.env.AGENTIC_SCREENCAST_FILM_LANG || film.lang,
-    frame, format, reframe, zone: film.zone, safe: safeOf(format, frame, "safe", film.zone),
-    theme: resolveTheme(first.theme), captions: { everywhere: true, ...first.captions, ...film.captions },
-    scenes: film.scenes.map(rawScene),
-  };
-  if (film.look !== undefined) {
-    src.look = parseLook(typeof film.look === "string" ? film.look : JSON.stringify(film.look));
-    if (src.look.bars && reframe) {
-      delete src.look.bars;
-      src.lookNote = msg("source.letterboxReframe", { format });
-    }
-    if (src.look.bars) {
-      const width = frame!.width!, height = frame!.height!;
-      if (width <= height * 1.2) throw new Error(msg("source.lookBars", { width, height }));
-      const bar = Math.round((height - width / src.look.bars) / 2);
-      if (bar > 0) src.safe = { top: bar, bottom: bar, left: 0, right: 0 };
-    }
+/** Resolve directed materials in the same scene list as ordinary providers. */
+export function bindDirection(src: Source, defaults: Record<string,unknown>): void {
+  const directed = src.scenes.filter(s => s.provider === "motion");
+  if (!directed.length) {
+    if (Object.keys(defaults).length) throw new Error("Direction defaults require a motion scene.");
+    return;
   }
-  resolveTakes(src, film, opts);
-  return src;
+  const scenes = directed.map(s => {
+    const row: Record<string,unknown> = {};
+    for (const [key, value] of Object.entries(s.fields)) {
+      if (["id","kind","beats"].includes(key)) throw new Error(s.id + ": " + key + " belongs in the heading or prose");
+      row[key] = /^(?:direction|seam)$/.test(key) || value.startsWith("@") ? value
+        : structured(value, s.id + "." + key);
+    }
+    return { ...row, id:s.id, kind:s.kind, beats:s.beats };
+  });
+  const film = validateCinematicFilm({ ...defaults, scenes, voice:src.voice ?? undefined, audio:src.audio,
+    lang:src.lang, pronounce:src.pronounce, captions:src.captions, zone:src.zone,
+    ...(src.frame?.width && src.frame.height && src.frame.fps ? {frame:src.frame} : {}) });
+  const boundaries = [];
+  for (const [index, item] of film.scenes.entries()) {
+    const raw = directed[index]!;
+    const before = src.scenes[src.scenes.indexOf(raw)-1];
+    if (!index || before !== directed[index-1]) {
+      if (item.seam && item.seam !== "cut") throw new Error(item.id + ": a motion seam needs an adjacent motion scene");
+      if (index && before) {
+        const previous = directed[index-1]!;
+        boundaries.push({ from:previous.id, to:src.scenes[src.scenes.indexOf(previous)+1]!.id, duration:0, overlap:0 });
+        boundaries.push({ from:before.id, to:item.id, duration:0, overlap:0 });
+      }
+    }
+    Object.assign(raw, rawScene(item));
+    if (item.seam === "cut") raw.fields.transition = "cut";
+  }
+  if (boundaries.length) Object.assign(film,{ boundaries });
+  src.cinematicFilm = film;
+  if (directed.length === src.scenes.length) {
+    const first = DIRECTION_PROFILES[cinematicDirection(film, film.scenes[0]!)];
+    src.captions = { everywhere:true, ...first.captions, ...src.captions };
+  }
+  if (!src.format && src.frame?.width && src.frame.height)
+    src.format = src.frame.width > src.frame.height ? "landscape" : src.frame.width === src.frame.height ? "square" : "vertical";
 }
 
-function assemblePitch(src: Source) {
+export function assemblePitch(src: Source) {
   const film = src.cinematicFilm;
   if (!film) throw new Error("Expected a cinematic source");
   const selectedFilm = selectCinematicScenes(film, src.scenes.map(scene => scene.id));
@@ -149,35 +150,5 @@ function assemblePitch(src: Source) {
       cinematic: index,
     };
   });
-  const pitch: Pitch = {
-    scenes: pitchScenes, cinematicFilm: selectedFilm, dir: src.dir, previewCps: film.voice?.cps ?? 15,
-    frame: src.frame, format: src.format, safe: src.safe, reframe: src.reframe, ...(feed ? { feed } : {}),
-    theme: pitchScenes[0]?.theme ?? src.theme, captions: src.captions, audio: src.audio,
-    look: src.look, lookNote: src.lookNote, pronounce: src.pronounce, lang: src.lang,
-  };
-  return { pitch, compiled, timeline };
-}
-
-export function cinematicPitch(src: Source): Pitch {
-  return assemblePitch(src).pitch;
-}
-
-/** Generation is the only step that needs writable storage. */
-export function prepareCinematic(source: Source | string, opts: Options = {}): Generated {
-  const full = typeof source === "string" ? cinematicSource(source, opts) : source;
-  const src = { ...full, scenes: full.scenes.filter(scene => selected(scene.id, opts)) };
-  // This is the common preparation boundary for slides, build and animatic.
-  // Read-only planning still needs just the scenario and its metadata.
-  for(const scene of src.scenes) {
-    const viewport=src.takes?.get(scene.id)?.viewport;
-    if(viewport) recordingSize(resolve(src.dir,scene.fields.file!),viewport);
-  }
-  const { pitch, compiled, timeline } = assemblePitch(src);
-  if (opts.sound !== false && src.audio !== false) {
-    const sounds = materializeCinematicSound(compiled, src.dir);
-    pitch.scenes.forEach((scene, index) => Object.assign(scene, sounds[index]));
-  }
-  const pitchFile = savePitch(src.dir, pitch);
-  const sourceFiles = [...new Set(pitch.scenes.map(scene => resolve(src.dir, scene.page)))];
-  return { src, direction:timeline.scenes, sourceFiles, pitchFile, slidesDir: resolve(src.dir, ".cinematic"), pages: {}, skipped: [] };
+  return { scenes:pitchScenes, film:selectedFilm, compiled, timeline };
 }

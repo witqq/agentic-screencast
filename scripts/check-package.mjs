@@ -47,7 +47,7 @@ const required = [
   "docs/reference.md",
   "dist/cinematic.js",
   "dist/animatic.js",
-  "example/motion/mechanism-data.cinematic.json",
+  "example/motion/mechanism-data.md",
   "example/technical-views/policy-story.md",
   "example/storytelling/night.html",
   "docs/knowledge.md",
@@ -56,7 +56,9 @@ const required = [
   "docs/directing.md",
   "docs/combinations.md",
   "docs/atlas.md",
-  "dist/atlas.js",
+  "dist/compiler.js",
+  "skills/agentic-screencast/references/voice.md",
+  "skills/agentic-screencast/references/topics.md",
   "LICENSE",
   "dist/agentic-screencast.js",
   "dist/capture.js",
@@ -128,23 +130,18 @@ const page: AuthoredPageTimeline = createPageTimeline(8);
 if (page.progress(4, 2, 6) !== 0.5) throw Error("Page timing unavailable");`);
   execFileSync(process.execPath, [resolve(root, "node_modules/typescript/bin/tsc"), "--target", "ES2022", "--module", "NodeNext", "--strict", "page.mts"], { cwd: consumer });
   execFileSync(process.execPath, ["page.mjs"], { cwd: consumer });
-  JSON.parse(execFileSync(binary, ["schema"], { cwd: consumer, encoding: "utf8" }));
-  const atlas = JSON.parse(execFileSync(binary, ["atlas", "--json"], { cwd: consumer, encoding: "utf8" }));
-  if (!atlas.kinds.some((kind) => kind.name === "slides.perspective") || !atlas.commands.includes("atlas")) {
-    throw new Error("installed tool atlas is incomplete");
-  }
-  const sourceGuide = JSON.parse(execFileSync(binary, ["craft", "landing", "--json"], {cwd:consumer, encoding:"utf8"}));
-  const checked = JSON.parse(execFileSync(binary, ["plan", "--source", sourceGuide.route.example], { cwd:consumer, encoding:"utf8" }));
+  const source = resolve(installed, "example/story.md");
+  const scenes = JSON.parse(execFileSync(process.execPath, ["--input-type=module","-e",
+    'import { parseSource, sceneSchema, motionSchema } from "agentic-screencast/compiler"; if (!sceneSchema() || !motionSchema()) throw Error("No schema"); console.log(JSON.stringify(parseSource(process.argv[1]).scenes))',source],
+    {cwd:consumer,encoding:"utf8"}));
+  const checked = JSON.parse(execFileSync(binary, ["build",resolve(installed,"example/storytelling/story.md"),"--check"],{cwd:consumer,encoding:"utf8"}));
   if (checked.audio || checked.scenes[0]?.id !== "reply") throw new Error("Installed wordless page example is unavailable");
   execFileSync(binary, ["new", "pitch", "--cinematic"], { cwd: consumer });
-  execFileSync(binary, ["plan", "--source", "film.cinematic.json"], { cwd: consumer });
-  for (const topic of ["knowledge", "workflows", "directing", "combinations", "atlas", "composition"]) {
-    const guide = execFileSync(binary, ["help", topic], { cwd: consumer, encoding: "utf8" });
-    if (!guide.startsWith("# ")) throw new Error(`installed ${topic} guide is unavailable`);
+  execFileSync(binary, ["build","story.md","--check"], { cwd: consumer });
+  for (const topic of ["knowledge","workflows","directing","combinations","atlas","directed-scenes"]) {
+    if (!readFileSync(resolve(installed,"docs",topic+".md"),"utf8").startsWith("# "))
+      throw new Error("Missing knowledge file " + topic);
   }
-
-  const source = resolve(consumer, "node_modules/agentic-screencast/example/story.md");
-  const scenes = JSON.parse(execFileSync(binary, ["scenes", "--source", source], { cwd: consumer, encoding: "utf8" }));
   if (!Array.isArray(scenes) || scenes.length === 0) throw new Error("installed example has no scenes");
   const keys = JSON.parse(
     execFileSync(
@@ -170,7 +167,7 @@ const evidence = {
     sha256: createHash("sha256").update(bytes).digest("hex"),
   },
   entries: paths.length,
-  consumer: "installed CLI help/version/schema/scenes and stub-only build passed",
+  consumer: "installed CLI usage, compiler and stub-only build passed",
 };
 writeFileSync(resolve(output, "candidate-evidence.json"), `${JSON.stringify(evidence, null, 2)}\n`);
 process.stdout.write(`${JSON.stringify(evidence)}\n`);

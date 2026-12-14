@@ -44,7 +44,7 @@ Twenty little words.
 The answer is green.
 `);
   put("price.html", '<!doctype html><html data-sc-page><style>body{margin:0;background:red}html[data-sc-moment=answer] body{background:lime}</style><body></body></html>');
-  const rendered = run(cli, "build", "--out", "film.mp4");
+  const rendered = run(cli, "build","--details", "--out", "film.mp4");
   assert.equal(rendered.status, 0, rendered.stderr);
   assert.equal(JSON.parse(rendered.stdout).beats[1].localStart, 1.02);
   const results = [];
@@ -89,7 +89,7 @@ Twenty little words.
 @moment answer
 The receipt turns green.
 `);
-  const built = run(cli, "build", "--out", "film.mp4");
+  const built = run(cli, "build","--details", "--out", "film.mp4");
   assert.equal(built.status, 0, built.stderr);
   assert.equal(JSON.parse(built.stdout).scenes[1].start, 2.4);
   const frameAt = (at: string) => {
@@ -110,7 +110,7 @@ The receipt turns green.
   put("take.mp4.marks.json", JSON.stringify({ marks: { saved: 4.4, later: 4.4001 }, clicks: [] }));
   for (const [line, beat, expected] of [["Twenty little words now.", "b2", 60], ["One two.\n\nOne two. Another", "b3", 61]] as const) {
     put("story.md", source.replace("Twenty little words.", line));
-    const replay = run(cli, "build", "--out", "film.mp4");
+    const replay = run(cli, "build","--details", "--out", "film.mp4");
     assert.equal(replay.status, 0, replay.stderr);
     assert.ok(!JSON.parse(replay.stdout).warnings.some((warning: { id: string }) => warning.id === "still-note"), replay.stderr);
     assert.deepEqual([beat, "@saved", "@later"].map(frameAt), [expected, expected, 61]);
@@ -175,7 +175,7 @@ Check the rate.
       document.querySelector("i").style.marginLeft=t===0.25 ? "140px" : "0";
       document.querySelector("aside").style.opacity=${cover} && t===0.25 ? 1 : 0
     }</script></html>`);
-    return run(cli, "build", "--summary", "--out", "film.mp4");
+    return run(cli, "build", "--details", "--out", "film.mp4");
   };
   const moving = render(false);
   assert.equal(moving.status, 0, moving.stdout + moving.stderr);

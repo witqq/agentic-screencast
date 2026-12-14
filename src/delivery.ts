@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { recordingPath } from "./voice/recorded.js";
 import type { VoiceData } from "./voice/types.js";
 import { speechPlan } from "./speech-plan.js";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { emojiFile, emojiIn } from "./emoji.js";
 import { emojiTexts } from "./stage-assets.js";
 import { slideDestination } from "./generate.js";
@@ -15,10 +15,41 @@ import { materialFileOf, overlayMoment, parseSceneMusic, parseSfx, parseSource, 
 import { parseTransition } from "./transition.js";
 import { hasCompleteFilmAudit, type FilmAudit } from "./film-audit.js";
 
+export async function fingerprint(path:string):Promise<string|null> {
+  const stat = lstatSync(path,{throwIfNoEntry:false});
+  if (!stat) return null;
+  if (stat.isFile()) return fileDigest(path);
+  if (!stat.isDirectory() || !path.endsWith(".stills")) throw new Error("Choose another output. Protected path: " + path);
+  const items = [];
+  for (const name of readdirSync(path).sort()) {
+    const file = join(path,name);
+    if (!lstatSync(file).isFile()) throw new Error("Unexpected entry in stills: " + name);
+    items.push([name,await fileDigest(file)]);
+  }
+  return createHash("sha256").update(JSON.stringify(items)).digest("hex");
+}
+
+export function intact(report:Record<string,unknown>) {
+  const {integrity,...body} = report;
+  return typeof integrity === "string" && createHash("sha256").update(JSON.stringify(body)).digest("hex") === integrity;
+}
+
 export async function fileDigest(file: string, algorithm = "sha256"): Promise<string> {
   const digest = createHash(algorithm);
   for await (const chunk of createReadStream(file)) digest.update(chunk);
   return digest.digest("hex");
+}
+
+/** A preview must protect omitted takes without resolving marks or mounting pages. */
+export function declaredMaterials(source: Source) {
+  const paths = new Set<string>();
+  for (const scene of source.scenes) {
+    const field = specOf(scene,source.providers).fileField;
+    for (const key of [field,"file","page","pageVertical","report","image","fill","after","data"])
+      if (key && scene.fields[key]) paths.add(scene.fields[key]!);
+  }
+  for (const path of [source.music?.file,source.pip?.file,...(source.sfx ?? []).map(c=>c.file)]) if(path)paths.add(path);
+  return [...paths].map(path=>({path}));
 }
 
 function materialInputs(source: Source): Set<string> {
@@ -76,6 +107,11 @@ export async function sceneSourceInputs(source: Source, compilerFiles: string[],
   if (voice.engine === "recorded") {
     for (const scene of speechPlan(source,voice).scenes) for (const beat of scene.beats) files.add(relative(source.dir,recordingPath(beat.speech,voice)));
   }
+  const missing = [...files].filter(path=>!existsSync(resolve(source.dir,path)));
+  if (missing.length) throw new Error(missing.map(path=>{
+    const ids = source.scenes.filter(s=>Object.values(s.fields).includes(path)).map(s=>s.id);
+    return (ids.join(", ") || "film") + ": missing " + path + ". Restore the material or update its source path.";
+  }).join("\n"));
   const required = await Promise.all([...files].map(async path => ({path, digest: await fileDigest(resolve(source.dir, path))})));
   const glyphs=await Promise.all([...customGlyphs(source)].map(async file=>({
     path:relative(source.dir,file),digest:existsSync(file)?await fileDigest(file):null,optional:true,
@@ -85,7 +121,8 @@ export async function sceneSourceInputs(source: Source, compilerFiles: string[],
 
 export async function verifyDelivery(sourcePath: string, film: string) {
   const report = JSON.parse(await readFile(film.replace(/\.[^./]+$/, "") + ".report.json", "utf8"));
-  return (await verifyDeliveryReport(sourcePath, film, report)).receipt;
+  const verified = await verifyDeliveryReport(sourcePath, film, report);
+  return {...verified.receipt,decision:report.result};
 }
 
 export function buildEdition(report: { lang?: string; format?: string }) {
@@ -117,7 +154,7 @@ function validBeatTime(beat: BeatTime, scene: { start: number; end: number }, ex
     start + measuredDuration <= scene.end + REPORT_TIME_TOLERANCE;
 }
 
-export async function verifyDeliveryReport(sourcePath: string, film: string, report: ReturnType<typeof JSON.parse>) {
+export async function verifyDeliveryReport(sourcePath: string, film: string, report: ReturnType<typeof JSON.parse>, staged = false) {
   const root = dirname(resolve(sourcePath));
   if (report.contract !== "scene-beats/1" || report.only || !Array.isArray(report.sourceInputs)) throw new Error("Current full build receipt required.");
   if (report.storySha256 !== await fileDigest(sourcePath) || report.outputMd5 !== await fileDigest(film, "md5")) throw new Error("Story or export differs from the build.");
@@ -186,6 +223,17 @@ export async function verifyDeliveryReport(sourcePath: string, film: string, rep
           (beat.focus.hold && new Set(actual.observation.frames).size < 2)) throw new Error("Unverified focus: "+scene+"/b"+(index+1));
     }
     if (beat.focus || (beat.moment && provider !== "video")) verified++;
+  }
+  if (!staged && (!intact(report) || !["draft","ready"].includes(report.result?.status) ||
+      report.result.outputMd5 !== report.outputMd5 || report.artifacts?.[resolve(film).split(/[\\/]/).at(-1)!] !== await fileDigest(film)))
+    throw new Error("Export decision or report changed. Rebuild the film from the original source.");
+  if (!staged) {
+    const stem = basename(film).replace(/\.mp4$/i,"");
+    for (const suffix of [".chapters.vtt",".stills",".srt"]) {
+      const name = stem+suffix;
+      if ((report.artifacts[name] ?? null) !== await fingerprint(resolve(dirname(film),name)))
+        throw new Error("Export companion differs from the accepted build: " + name);
+    }
   }
   return { source, receipt: { status:"verified", outputMd5:report.outputMd5, beats:beats.length, verified } };
 }

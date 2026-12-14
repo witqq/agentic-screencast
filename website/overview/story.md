@@ -85,8 +85,8 @@ kicker: Путь
 kicker.en: The path
 title: От просьбы до проверенного ролика
 title.en: From a request to a checked film
-body: Скилл ведёт агента по шагам, и каждый шаг кончается проверкой.
-body.en: The skill leads the agent step by step, and every step ends with a check.
+body: Агент пишет сценарий, а сборка соединяет речь, действие и звук.
+body.en: The agent writes one scenario. The build brings speech, action and sound together.
 transition: {"kind":"push","duration":0.7,"sound":"audio/sfx/whoosh.ogg","snap":"music"}
 
 Всё начинается с просьбы: «Сними ролик о нашем экспорте», и дальше скилл ведёт агента по шагам.
@@ -100,50 +100,50 @@ page.en: pages/brief.html
 focus: #call1 @ b1 | #call2 @ b2 | #call3 @ b3
 stills: b1+1.5 :: первый заход вопросов в фокусе, рекомендованный вариант первым | b3+1.5 :: третий заход читается
 
-Сначала бриф. Жанр, формат, длину, голос, звук и облик решает владелец.
+Для короткого показа экспорта достаточно знать, кто будет смотреть и какой результат важен.
 
-Агент выводит из просьбы и репозитория всё, что может, а остальное спрашивает — не больше чем в три захода.
+Если файл ждут в телефоне, агент подбирает вертикальный кадр и оставляет место под подписи.
 
-Рекомендованный вариант стоит первым, и каждый ответ ложится в brief.md с источником.
+А для платной озвучки сначала нужно разрешение владельца.
 
 [en]
-First, the brief. The genre, the frame, the length, the voice, the sound and the look belong to the owner.
+A short export demo starts with the viewer and the result they need.
 
-The agent infers what the request and the repository answer, and asks the rest in three rounds at most.
+For a phone, the agent can choose a vertical frame with space for captions.
 
-The recommended option comes first, and every answer goes into brief.md with its source.
+Paid narration needs the owner's permission first.
 
 ## c01-steps · slides.steps
-kicker: Шаги 1–4
-kicker.en: Steps 1–4
-title: Каждый шаг оставляет файл и проверку
-title.en: Every step leaves a file and a check
+kicker: Замысел
+kicker.en: Direction
+title: Что показать зрителю
+title.en: What the viewer should see
 items: Бриф :: brief.md | Доказательства :: таблица возможностей | История :: сплошной текст речи | Материал :: дубли, страницы и звук
 items.en: Brief :: brief.md | Evidence :: the capability table | Story :: one continuous narration | Material :: takes, pages and sound
 stills: b1.end :: четыре шага и заголовок видны, субтитр ниже последнего пункта
 
-Всего шагов восемь: бриф, таблица возможностей продукта, история и материал…
+Для этого обзора агент сравнивает возможности продукта, отбирает наглядные примеры и собирает их в рассказ.
 
 [en]
-There are eight steps: the brief, the product's capability table, the story and the material…
+For this tour the agent compares the product capabilities and selects examples that tell a coherent story.
 
 ## c01-steps2 · slides.steps
-kicker: Шаги 5–8
-kicker.en: Steps 5–8
-title: Следующий — только после проверки
-title.en: The next one only after the check
+kicker: Выпуск
+kicker.en: Delivery
+title: Сценарий и готовый файл
+title.en: From scenario to export
 items: Сценарий | Черновик | Финал | Передача
 items.en: Scenario | Draft | Final | Handoff
 stills: b1.end :: четыре шага и заголовок видны, субтитр ниже последнего пункта
 
-…затем сценарий, черновик, финал и передача.
+Текст и действия живут в одном сценарии. Для сложного эпизода можно собрать бесплатную пробу.
 
-После истории агент показывает вам, что будет в кадре, и снимает только после согласия; каждый шаг кончается одной проверкой.
+После сборки агент получает фильм и его хронологию. По ней видно, где смена кадра прерывает мысль или реплика приходит слишком поздно.
 
 [en]
-…then the scenario, the draft, the final and the handoff.
+The scenario holds both the words and the action. A free preview can help with a tricky passage.
 
-After the story the agent shows you what will be on screen and films only once you agree; every step ends with one check.
+The build returns a film and its timeline. The agent can check whether a cut interrupts a thought or a line arrives too late.
 
 ## c01-new · page
 spotlight: [{"target":".term pre","at":"b1+0.3","pan":true,"ring":false,"dim":0}]
@@ -153,10 +153,10 @@ pageVertical: pages/term-new.vertical.ru.html
 pageVertical.en: pages/term-new.vertical.html
 stills: b1.end :: команда и её вывод целиком
 
-Как только ясен жанр, одна команда кладёт рядом заготовку сценария под этот жанр, её страницы и чеклист.
+Если для показа подходит готовый пример, его сценарий и страницы можно взять за основу.
 
 [en]
-As soon as the genre is settled, one command puts a skeleton scenario for that genre next to the brief, with its pages and a checklist.
+When an example fits the job, its source and pages can serve as a starting point.
 
 ## c01-checklist · page
 spotlight: [{"target":".list","at":"b1+0.3","scale":1,"ring":false,"dim":0},{"target":".list","at":"b2+0.3","scale":1,"ring":false,"dim":0}]
@@ -166,14 +166,14 @@ pageVertical: pages/checklist.vertical.ru.html
 pageVertical.en: pages/checklist.vertical.html
 stills: b1+1 :: строки чеклиста читаются | b2.end-0.5 :: пункты закрыты свидетельствами, внизу счётчик открытых пунктов
 
-Чеклист короткий: по пункту на шаг, а под ними — меню приёмов и правила режиссуры для сверки.
+Для большого обзора удобно отдельно отметить, какие возможности уже показаны.
 
-Пункт закрывается только свидетельством — файлом, кадром или числом, — и ролик отдаётся, когда открытых пунктов ноль.
+Здесь автор ведёт такой список рядом со сценарием. Самому сборщику он не нужен.
 
 [en]
-The checklist is short: a box per step, and below them the menu of techniques and the directing rules to consult.
+For a long tour it helps to keep track of the features already covered.
 
-A box closes only with evidence, a file, a frame or a number, and the film is handed over when no box is left open.
+Here the author keeps a separate list alongside the scenario. The build needs only the scenario.
 
 ## c01-draft · slides.compare
 kicker: Черновик и финал
@@ -182,18 +182,18 @@ title: Монтаж проверяют бесплатно
 title.en: The edit is checked for free
 left: Черновик (plain) :: голос stub — тишина нужной длины | без сети и без счёта
 left.en: Draft (plain) :: the stub voice, silence of the right length | no network, no bill
-right: Финал (good) :: выбранный голос | те же длины сцен
-right.en: Final (good) :: the chosen voice | the same scene lengths
+right: Финал (good) :: выбранный голос | измеренное время
+right.en: Final (good) :: the chosen voice | measured timing
 stills: b1.end :: обе колонки видны целиком
 
-Все черновики собираются на бесплатном немом голосе: это тишина той длины, какую займёт речь.
+Заглушка оставляет под реплику тишину. Её длина зависит от текста и выбранного темпа.
 
-Темп заглушки выставлен по замеренному финальному голосу, поэтому монтаж черновика совпадает с финалом.
+Когда появится настоящая запись, сборка подстроит движение под её длительность.
 
 [en]
-Every draft is built on a free silent voice: silence as long as the speech will take.
+The timing voice leaves a silent gap based on the text and an estimated pace.
 
-The stub's pace is set from the measured final voice, so the draft's edit matches the final.
+Once the recording is available, the build adjusts the movement to its measured duration.
 
 ## c02-open · slides.chapter
 part: Сценарий
@@ -1179,18 +1179,18 @@ Whether the film speaks, and in which voice, is the owner's call, not the agent'
 ## c08-modes · slides.features
 kicker: Голоса
 kicker.en: Voices
-title: Пять способов озвучить
-title.en: Five ways to voice a film
-items: SpeechKit :: синтез Яндекса | Ваш голос :: запись по тактам | Немой ролик :: смысл в субтитрах | Piper :: локально, без сети | Свой движок :: любая команда по договору
-items.en: SpeechKit :: Yandex synthesis | Your voice :: recorded beat by beat | A silent film :: meaning in subtitles | Piper :: local, offline | Your engine :: any command by contract
+title: Как будет звучать ролик
+title.en: Choosing the soundtrack
+items: Синтез :: OpenAI или SpeechKit | Ваш голос :: запись по тактам | Немой ролик :: смысл в субтитрах | Piper :: локально, без сети | Свой движок :: любая команда по договору
+items.en: Synthesis :: OpenAI or SpeechKit | Your voice :: recorded beat by beat | A silent film :: meaning in subtitles | Piper :: local, offline | Your engine :: any command by contract
 stills: b2.end :: пять карточек видны
 
-Готовые движки — SpeechKit и локальный Piper; можно записать себя, а можно оставить ролик немым.
+Для синтеза доступны OpenAI, SpeechKit и локальный Piper. Можно записать себя или оставить ролик немым.
 
 Любой другой синтезатор подключается командой по открытому договору, и проверка договора называет каждое нарушение.
 
 [en]
-The shipped engines are SpeechKit and the local Piper; you can record yourself, or leave the film silent.
+For synthesis there is OpenAI, SpeechKit or a local Piper installation. You can also record yourself or leave the film silent.
 
 Any other synthesizer plugs in as a command by an open contract, and the contract check names every violation.
 
@@ -1227,23 +1227,23 @@ The engine lists its voices itself; SpeechKit offers filipp for Russian and john
 ## c08-pace · slides.code
 kicker: Темп
 kicker.en: The pace
-title: Сначала замерить голос
-title.en: Measure the voice first
+title: Параметры голоса до записи
+title.en: Voice settings before recording
 name: terminal
 code: |
-  agentic-screencast build --only c00-cold --keys-only \
+  agentic-screencast build --only c00-cold --check \
     --voice-json '{"engine":"speechkit","name":"filipp"}'
 
   voice: {"engine":"speechkit","name":"filipp","pitch":-3}
 highlight: 1-2
 stills: b2.end :: обе команды видны целиком
 
-До первого черновика агент озвучивает одну сцену финальным голосом и выставляет немой заглушке тот же темп, чтобы длины сцен черновика совпали с финалом.
+Настройки голоса можно сверить бесплатно. Сама запись начнётся только после разрешения на передачу текста и расходы.
 
-Высоту голоса можно сдвинуть на полутоны без нового синтеза и без новых денег.
+Высоту готовой реплики можно сдвинуть на полутоны без нового синтеза.
 
 [en]
-Before the first draft the agent voices one scene with the final voice and gives the silent stub the same pace, so the draft's scene lengths match the final.
+The agent can check voice settings for free. Recording requires permission to transmit the text and incur charges.
 
 The voice's pitch can shift by semitones with no new synthesis and no new cost.
 
@@ -1670,14 +1670,14 @@ page: pages/term-lint.ru.html
 page.en: pages/term-lint.html
 stills: b2.end :: находки lint с именами правил | b3.end-0.3 :: горизонтальный запуск без находок
 
-До сборки lint проверяет сценарий по правилам режиссуры и отдельно считает признаки шаблонного ролика.
+В предварительном расчёте появляются предупреждения о сценах, которые стоит проверить.
 
 Карточка поверх субтитров, стоящая страница, наезд, который обрежет предмет, дубль в чужой теме.
 
 В показанном горизонтальном запуске находок нет.
 
 [en]
-Before the build, lint checks the scenario against directing rules and counts the signs of a template film on the side.
+The optional build preview identifies scenes that merit a closer look.
 
 A card over the subtitles, a page that stands still, a push-in that would crop its subject, a take in another theme.
 
@@ -1727,14 +1727,14 @@ stills: b1.end :: отчёт по сценам виден | b2.end-0.5 :: пре
 
 А всё, что пошло не так, — переполненный слайд, обрезанную строку, мелкий текст — он называет по имени сцены.
 
-И последним агент смотрит ролик целиком: кадр в секунду рядом с субтитрами.
+По хронологии агент сверяет, в какой момент прозвучит фраза и что в это время меняется на экране.
 
 [en]
 The build report lists every scene: its start and end, beats, push-ins, loupes and where the subtitles stood.
 
 Whatever went wrong, an overflowing slide, a cut line, small text, it names by the scene.
 
-And last of all the agent watches the whole film, a frame a second beside the subtitles.
+The agent reads the timeline to compare the timing of each line with the changes on screen.
 
 ## c13-open · slides.chapter
 part: Знания
@@ -1771,22 +1771,22 @@ Sixty-five directing rules, genre practice from seventy-nine sources, and a guid
 ## c13-craft · slides.quote
 kicker: Правила оплачены неудачами
 kicker.en: Rules paid for by failures
-title: Замечания, после которых появились правила
-title.en: The remarks that made the rules
-parts: Правило 9 :: «Скучные статичные слайды — плохой вариант: всё должно быть живым» | Правило 16 :: «Какой смысл несут ваши подписи — нулевой»
-parts.en: Rule 9 :: "Generating boring static slides is a bad option; everything must be alive" | Rule 16 :: "What meaning do your captions carry — zero"
-note: перевод из docs/film-craft.md
-note.en: quoted from docs/film-craft.md
-stills: b1.end :: обе цитаты и подпись о переводе видны
+title: Два решения для читаемого кадра
+title.en: Two choices that make a shot clear
+parts: Правило 9 :: Оставить время на чтение | Правило 16 :: Подписать видимое действие
+parts.en: Rule 9 :: Leave time to read | Rule 16 :: Describe the visible action
+note: По руководству docs/film-craft.md
+note.en: Adapted from docs/film-craft.md
+stills: b1.end :: видны оба правила и источник
 
-Каждое правило оплачено неудачным роликом: рядом с ним записано замечание, после которого оно появилось.
+Когда в кадре появляется таблица, зрителю нужно время на сравнение строк. Здесь движение может помешать.
 
-Отсюда живые слайды, подписи о том, что на экране сейчас, и субтитры не мельче восьми процентов высоты кадра.
+А если в таблице меняется число, подпись помогает понять, откуда взялось новое значение.
 
 [en]
-Every rule was paid for by a failed film: the remark that produced it is written beside it.
+When a table appears, the viewer needs time to compare the rows. Movement can get in the way.
 
-That is where living slides come from, captions about what is on screen now, and subtitles no smaller than eight percent of the frame's height.
+When a number changes, a caption can explain where the new value came from.
 
 ## c13-rule · slides.compare
 kicker: Правило 53
@@ -1817,12 +1817,12 @@ stills: b1.end :: обе колонки видны целиком
 
 Отдельное руководство по облику перечисляет признаки ролика, который выглядит сгенерированным, и их лечение.
 
-Lint считает эти признаки в сценарии, и если их четыре или больше, ролик средний.
+Например, движение на фоне помогает показать течение воды, но мешает читать мелкую схему.
 
 [en]
 A separate visual-design guide lists the signs of a film that looks generated, and their cure.
 
-Lint counts these signs in the scenario; four or more, and the film is average.
+For instance, movement can illustrate flowing water or distract from the fine detail in a diagram.
 
 ## c13-genres · slides.features
 kicker: Жанры
@@ -1939,12 +1939,12 @@ stills: b1.end :: текст просьбы читается целиком
 
 Чтобы начать, попросите своего агента поставить скилл Agentic Screencast из репозитория и снять по нему минутный ролик о вашем продукте.
 
-Он начнёт с брифа, заготовки жанра и бесплатного немого черновика.
+Агент выберет, что показать, напишет сценарий и соберёт ролик. Если нужно уточнить детали движения, он сможет сделать бесплатную пробу.
 
 [en]
 To start, ask your agent to install the Agentic Screencast skill from the repository and use it to make a one-minute film about your product.
 
-It starts with the brief, a genre skeleton and a free silent draft.
+The agent chooses what to show, writes the scenario and builds the film. A free preview can help resolve a specific timing question.
 
 ## c14-credits · slides.outro
 kicker: Agentic Screencast

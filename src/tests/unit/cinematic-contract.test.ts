@@ -1,3 +1,5 @@
+import { parseSource } from "../../source.js";
+import { filmMarkdown } from "../../film-markdown.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -9,7 +11,7 @@ import { cinematicJsonSchema, validateCinematicFilm } from "../../cinematic-sche
 import { lint } from "../../lint.js";
 import { planCinematicFilm, type CinematicFilm } from "../../cinematic.js";
 import { CINEMATIC_GENRES, GENRE_DIRECTIONS } from "../../genre.js";
-import { prepareCinematic } from "../../cinematic-source.js";
+import { prepareCinematic } from "../../generate.js";
 
 const film: CinematicFilm = {
   genre: "product-demo",
@@ -59,8 +61,8 @@ test("genre and voice are optional and a speechless beat list needs an explicit 
 test("lint uses the same preparation and reports missing material and estimated timing", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-contract-"));
   try {
-    const source = join(dir, "film.cinematic.json");
-    writeFileSync(source, JSON.stringify(film));
+    const source = join(dir, "film.md");
+    writeFileSync(source, filmMarkdown(film));
     const info: { seconds?: number } = {};
     const findings = lint(source, info);
     assert.equal(findings.length, 1);
@@ -72,17 +74,17 @@ test("lint uses the same preparation and reports missing material and estimated 
 test("every genre creates a complete distinct arc with real material and a resolved default direction", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-new-"));
   try {
-    const entry = resolve(process.cwd(), "dist/agentic-screencast.js");
+    const entry = resolve(process.cwd(), "dist/tests/probe.js");
     const schema = spawnSync(process.execPath, [entry, "schema", "cinematic"], { encoding: "utf8" });
     assert.equal(schema.status, 0, schema.stderr);
     const validate = new Ajv().compile(JSON.parse(schema.stdout));
     const arcs = new Set<string>();
     const materials = new Set<string>();
     for (const genre of CINEMATIC_GENRES) {
-      const out = join(dir, `${genre}.cinematic.json`);
-      const created = spawnSync(process.execPath, [entry, "new", genre, "--out", out], { cwd: dir, encoding: "utf8" });
+      const out = join(dir, `${genre}.md`);
+      const created = spawnSync(process.execPath, [entry, "new", genre, "--cinematic", "--out", out], { cwd: dir, encoding: "utf8" });
       assert.equal(created.status, 0, created.stderr);
-      const scenario = JSON.parse(readFileSync(out, "utf8")) as CinematicFilm;
+      const scenario = parseSource(out).cinematicFilm!;
       assert.equal(scenario.genre, genre);
       assert.ok(scenario.scenes.length >= 3, `${genre} is not a complete arc`);
       assert.ok(scenario.scenes.every(scene => existsSync(join(dir, scene.material.source)), `${genre} has missing material`));
@@ -99,8 +101,8 @@ test("every genre creates a complete distinct arc with real material and a resol
     }
     assert.equal(arcs.size, CINEMATIC_GENRES.length, "two genres inherited the same dramatic sequence");
     assert.equal(materials.size, CINEMATIC_GENRES.length, "two genres inherited the same material instead of their own film");
-    const verticalOut = join(dir, "reel-vertical.cinematic.json");
-    const vertical = spawnSync(process.execPath, [entry, "new", "reel", "--format", "vertical", "--out", verticalOut], { cwd: dir, encoding: "utf8" });
+    const verticalOut = join(dir, "reel-vertical.md");
+    const vertical = spawnSync(process.execPath, [entry, "new", "reel", "--cinematic", "--format", "vertical", "--out", verticalOut], { cwd: dir, encoding: "utf8" });
     assert.equal(vertical.status, 0, vertical.stderr);
     const preparedVertical = prepareCinematic(verticalOut, { sound: false });
     assert.deepEqual(preparedVertical.src.safe, { top: 170, bottom: 484, left: 65, right: 180 },
