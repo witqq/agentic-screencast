@@ -1,41 +1,18 @@
-# What Agentic Screencast knows, and how to show it
+# Knowledge and demonstrations for the site
 
-The tool carries a knowledge base as well as code. An agent reads it before it writes a film, so the
-film follows directing rules, genre practice and platform numbers instead of the agent's taste. This
-file lists that knowledge document by document: what each one answers, its main claims with their
-numbers, and how a landing or the overview film can show the claim. The numbers come from the named
-documents; the bracketed source numbers are the document's own.
+Use the relevant production guide for a specific choice. Numbers and research references below apply under the conditions recorded in those guides.
 
-## The skill — the path from a request to a film
+## From the assignment to the film
 
-`skills/agentic-screencast/SKILL.md`
+The agent starts from `skills/agentic-screencast/SKILL.md` for a new film, a revision or a technical inspection. Use `docs/knowledge.md` to choose a technique by viewer need. Search `references/topics.md` in English or Russian.
 
-- **A path of eight steps**, each leaving an artifact and ending with one check: brief → evidence →
-  story → material → scenario → draft → final → handoff. After the story the agent stops and agrees
-  the content with the owner before any capture or build; the draft is shown to the owner, and a
-  heavy independent review happens only when the owner asks.
-- **The brief before the first take.** Genre, frame, length, depth, narration, sound, captions,
-  language, look, transitions, material and structure all belong to the owner. The agent infers
-  what the request answers and asks the rest in at most three structured questions.
-- **Voice rules.** Drafts are always silent on `stub`. A system voice is never a default and needs
-  the owner's explicit permission. The draft's pace starts from the measured estimates of the
-  built-in voices in `help voice`; the agent measures a scene with the chosen voice only when it
-  needs a closer estimate.
-- **A technique table.** For each technique it says when to use it and when not.
-- **Motion before the scenario's effects.** The agent reads the motion-design guide before choosing
-  entrances, transitions and effects, and starts from the recipe named by the genre's Motion paragraph.
-- **A short checklist.** `new` writes a checklist with one box per step, then the technique menu and
-  the film-craft rules as lists to consult. The film is handed over only when `grep -c "\- \[ \]" checklist.md` prints 0.
+Show one shared price in speech and on screen. Edit it once in the scenario and rebuild. The timeline helps the agent judge whether the result arrives before the next subject. For an independent retelling, a fresh reader receives only the audience text. Check voice permissions, spending and delivery separately in `docs/workflows.md`.
 
-*How to show:* the agent's three questions as buttons, then the checklist filling with evidence
-beside the frames it proves.
-
-## Film craft — 65 rules, each paid for by a failed film
+## Film craft — 65 directing rules
 
 `docs/film-craft.md`
 
-Every rule is followed by the real counter-example that made it necessary, quoted from review
-rounds. The rules are numbered 1–66; rule 20, about the build tools, lives in `CONTRIBUTING.md`. The
+Counterexamples illustrate a specific failure and a possible repair. The rules are numbered 1–66; rule 20, about the build tools, lives in `CONTRIBUTING.md`. The
 strongest ones for a landing:
 
 - **A short film, not a screen recording** (1): a theme, a beginning, a middle and an end.
@@ -43,7 +20,7 @@ strongest ones for a landing:
 - **One text layer at a time** (5): about 15 characters a second on a landscape screen.
 - **The camera's vocabulary** (7): overview, push-in, freeze, highlight with dimming, slow motion,
   pull-out; **stop time inside the shot** (17); **dimming is the point of a highlight** (18).
-- **Nothing in frame stands still** (9). Measured: quiet parts of a slide were 56–62 dB PSNR apart
+- **Let the viewer read** (9). Stillness can serve a comparison. Measured: quiet parts of a slide were 56–62 dB PSNR apart
   in 0.4 s; with an ambient layer they are 16–34 dB.
 - **The frame budget of a recording** (19). Accept a take with at least about 60 unique frames in
   any five seconds of motion. A canvas app that ran at 115 fps delivered 8 fps while recorded.
@@ -156,12 +133,11 @@ licence line.
 - **A catalogue of clichés with their cure** — colour, type, composition, motion, backgrounds,
   pictures, words, numbers; a synonym is not a cure.
 - **Norms with numbers:** one accent, tracking not tighter than −0.03em (−0.025em in Cyrillic),
-  display weight ≤ 720 in Cyrillic, WCAG AA 4.5:1 for body text, four or more signs — an average film.
-- **In the tool:** twelve themes with `neutral` as the default, a numeric theme test, `lint`
-  counting the signs of a template.
+  display weight ≤ 720 in Cyrillic, WCAG AA 4.5:1 for body text. A count alone cannot judge a film.
+- **In the tool:** twelve themes with `neutral` as the default, a numeric theme test.
 
 *How to show:* the same slide in the old night theme with a two-colour plate and capital kicker,
-then in `neutral`; the lint count of a template scenario (eight signs) beside a considered one (zero).
+then in `neutral`. Compare the legibility of the same words.
 
 ## Motion design — order, timing and compositions
 
@@ -183,11 +159,6 @@ then in `neutral`; the lint count of a template scenario (eight signs) beside a 
 *How to show:* one recipe's devices joining into a single scene, with each moment labelled by what
 it tells the viewer; compare it with every effect arriving together.
 
-## The film checklist — nothing skipped
+## Author notes
 
-`templates/checklist.md`
-
-Ten boxes across the eight steps, each closed once with evidence (a file, a frame, a number) or `n/a`
-with a reason; below them the menu of 32 techniques and the list of film-craft rules to consult.
-
-*How to show:* a checklist scrolling, every box ticked with its evidence.
+For complex staging the author may select useful prompts from `templates/checklist.md`. The build never reads that file.

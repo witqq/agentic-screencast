@@ -904,11 +904,11 @@ Rules are selected explicitly by film `pronounce` or by `voice.rules`. An engine
 Changing the engine, voice or tempo invalidates both the sound and the frame cache —
 by design: the scene duration is derived from the length of the line.
 
-The draft `stub` voice's `cps` is only an estimate. For a closer draft,
-voice one scene with the final voice using `build --only <scene> --keys-only
+The draft `stub` voice's `cps` is only an estimate. For a closer draft, obtain permission for the chosen voice and cost. Add `--allow-paid` for an authorized network voice. Then
+voice one scene with the approved settings using `build --only <scene> --keys-only
 --voice-json '<voice>'`, divide its spoken-character count by its beats'
 `spoken` seconds in the report, and use the result as `cps`. The sound is
-cached for the final build.
+cached for the final build. `--keys-only` never runs a camera retake. While a retake is pending, `duration`, `key` and `cached` are null and `estimatedDuration` is provisional. Music-dependent shots can have a known duration while their segment key is still unknown.
 
 ### SpeechKit request pacing and recovery
 

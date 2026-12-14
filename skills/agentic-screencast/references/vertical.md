@@ -107,19 +107,20 @@ Helpers that save a full build:
       in the trimmed clip, retimed scene and final film ("marks": scene,
       mark, clip, local, film). Use local for frame selection. It also names the
       paths of the subtitle and chapter files ("srt", "chaptersFile").
-      The report on stdout is JSON: "out", "duration", "scenes" (per scene:
+      A normal build returns a compact status and paths. Open the JSON report
+      beside the export for full details, or use --details for report output
+      and progress logs. Treat those details as private. Report fields include "out", "duration", "scenes" (per scene:
       "start" and "end" in the film, transitions' overlaps included,
       "nativePortrait" for a page selected through pageVertical,
       "legibility" — the smallest text of each focus's subject at the
       middle of its hold, in frame pixels, against the floor of the film's
       shape: 48 px on the short side of 1080 for a vertical or square film
-      (a phone), 28 px for a landscape one (a screen); stderr names every
-      subject under it,
+      (a phone), 28 px for a landscape one (a screen), with warnings for subjects below that floor,
       "cached", "frames", "overflow" of a slide that does not fit, the
       "spotlights", "pushes" and "loupes" as placed, "cut" — lines of a
-      focus target the frame cuts, also named on stderr — "small" — lines of
+      focus target the frame cuts — "small" — lines of
       a built-in slide in a vertical frame under the 36 px floor for
-      secondary text, also named on stderr — "renderer"), "beats"
+      secondary text — "renderer"), "beats"
       (each beat's start in the film), "stills", "marks", "srt",
       "chapters", "audio" (music and its spans, accents, final AAC loudness
       and true peak), "audit" (expected and encoded stream lengths, decoded
@@ -150,7 +151,7 @@ Helpers that save a full build:
       saves interface screens as self-contained pages to use as page scenes
       (the config names the URLs and states; see docs/reference.md).
 Build checks the selected format. Detailed findings have a rule id, scene, message and hint.
-      film-craft rule (FC-N) behind it: a card
+      A finding can flag a card that appears
       while the caption runs (two-text-layers), a crowded static caption
       bar (overloaded-line), a word longer than
       one subtitle line — a path, a variable (long-word), narrated scenes
@@ -186,31 +187,16 @@ Build checks the selected format. Detailed findings have a rule id, scene, messa
       left out (untranslated).
       A scenario that does not parse — an unknown field or value, or a name
       merged into another (text: scramble, which says to write flap) —
-      stops the source check with that one error before any finding: fix it and run
-      the source check again.
+      blocks the operation. Correct the reported locations and repeat the same build.
       still-hold, still-scene, long-scene, still-stretch, motion-stack and
       harsh-push are advisory observations, not proof of a bad film. They
       remain visible but do not fail technical checks. An actual cut, crop,
       absent subject, invalid cue or stream mismatch remains blocking.
-      "estimated": {"seconds"} is the film's length from the narration's
-      estimated pace and the scenes' own durations, less the transitions'
-      overlaps — compare it with the brief's length before the first build.
-      Beside the findings the JSON counts the signs of a template film in
-      "cliches" as {id, scenes, message}, without a rule — they do not fail
-      the source check, since each can be a decision:
-      flash, shake or rgb outside a trailer (hit-outside-trailer), film grain
-      outside a trailer (grain), more than two bursts and glints
-      (many-sparkles), more than two kinds of transition (transition-kinds),
-      a decorative live background — aurora, bokeh, particles, rays, lamp,
-      meteors, flicker, beams, warp, vortex
-      (decorative-background),
-      a browser frame with no real address (placeholder-address), a kicker
-      in capitals (kicker-caps), emoji icons in features (emoji-icons), the
-      same enter on every slide (same-entrance); four or more add an advisory
-      summary. Counts are not a quality score: interpret each observation
-      against the subject, staging and rhythm (docs/visual-design.md). A trailer — its
-      cards, look: trailer or a genre theme — keeps impacts, grain and
-      capitals without a sign
+      build --check previews settings and scenes. Read findings when present.
+      For actual running time use duration from the completed film. A stub
+      estimates speech timing. The visual-design guide explains when grain,
+      decorative backgrounds, repeated entrances or flashes can distract.
+      Judge their purpose in context.
 
 Long fields may span lines:
   code: |              items: |               overlay: {"cards":[

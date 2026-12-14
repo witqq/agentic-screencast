@@ -61,7 +61,7 @@ const usage = {
   web:"web film.mp4 [--out directory] [--formats av1,vp9,h264] [--width 1280] [--quality high|balanced|small] [--mute] [--captions file] [--thumbs 2] [--gif 2-8]",
   snapshot:"snapshot config.json [directory]",
   voices:VOICES_USAGE.trim().replace("agentic-screencast ",""),
-  new:'new <genre> [--title "Heading"] [--cinematic] [--out story.md] [--lang ru] [--format vertical|square] [--checklist]',
+  new:'new <genre> [--title "Heading"] [--cinematic] [--out story.md] [--lang ru] [--format vertical|square]',
   frames:"frames [story.md] [--scene id | --except id] [--at 80%|2.4s|b2|@moment] [--out sheet.png] [--timing-from film.mp4]",
   sheet:"sheet clip [--count 12 | --every 2] [--from s --to s] [--out sheet.png]",
   animatic:"animatic story.md [--scene id] [--narration silent|spoken] [--allow-paid] [--retry token]",
@@ -271,7 +271,7 @@ switch(cmd) {
             effects: scene.effects ?? film.effects ?? true };
         });
         console.log(JSON.stringify({
-          ...operation, status:"preview", ...(findings.length ? {findings} : {}), requiresPermission:scenes.some(s => s.beats.length) && execution === "network", source: resolve(source), lang: prepared.lang ?? null, ...describeBuildFrame(prepared.frame),
+          ...operation, status:"preview", ...(findings.length ? {findings} : {}), requiresPaidFlag:scenes.some(s => s.beats.length) && execution === "network", source: resolve(source), lang: prepared.lang ?? null, ...describeBuildFrame(prepared.frame),
           narration: narration ?? null, audio: buildAudioEnabled(narration, prepared.audio), voice: describeBuildVoice(voice),
           captions: plannedCaptions(prepared.captions, directed?.scenes),
           scenes: scenes.map(({id, provider, kind, beats}, i) => ({id, provider,
@@ -331,31 +331,29 @@ switch(cmd) {
       console.error(msg("cli.newUsage", { genres: genres.join(", ") }));
       process.exit(2);
     }
-    const cinematic = rest.includes("--cinematic");
-    const out = resolve(arg("out", "story.md"));
+    let options;
+    try {
+      options = parseArgs({args:rest.slice(1),options:{
+        title:{type:"string"},out:{type:"string"},format:{type:"string"},cinematic:{type:"boolean"},
+      }}).values;
+    } catch (error) {
+      console.error((error as Error).message); process.exit(2);
+    }
+    const cinematic = options.cinematic;
+    const out = resolve(options.out ?? "story.md");
     if (existsSync(out)) { console.error(msg("cli.exists", { path: out })); process.exit(2); }
     const lang = process.env.AGENTIC_SCREENCAST_FILM_LANG;
     if (lang !== undefined && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u.test(lang)) {
       console.error(msg("cli.langTag", { lang })); process.exit(2);
     }
-    const writeChecklist = () => {
-      if (!rest.includes("--checklist")) return undefined;
-      const checklist = resolve(dirname(out), "checklist.md");
-      if (!existsSync(checklist)) {
-        const craft = readFileSync(resolve(HERE, "..", "docs", "film-craft.md"), "utf8");
-        const rules = [...craft.matchAll(/^## (\d+)\. (.+)$/gm)].map((m) => `- ${m[1]}. ${m[2]}`).join("\n");
-        writeFileSync(checklist, readFileSync(resolve(dir, "checklist.md"), "utf8").replace("<!-- film-craft rules -->", rules));
-      }
-      return checklist;
-    };
     // A project with its own heading needs neither sample claims nor the template's assets.
-    if (rest.includes("--title")) {
-      const title = arg("title");
+    if (options.title !== undefined) {
+      const title = options.title;
       if (!title?.trim() || title.startsWith("--") || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(title)) {
         console.error("--title requires a single nonblank line"); process.exit(2);
       }
       const heading = title.trim();
-      const format = parseFormat(arg("format") ?? "landscape");
+      const format = parseFormat(options.format ?? "landscape");
       const voice = {engine:"stub", name:"silent", cps:format === "landscape" ? 15 : 13};
       mkdirSync(dirname(out), {recursive:true});
       if (cinematic) {
@@ -374,14 +372,14 @@ switch(cmd) {
           "voice: " + JSON.stringify(voice), "", "## opening · slides.hero", "title: " + heading, "duration: 4", ""];
         writeFileSync(out, lines.join("\n"), {flag:"wx"});
       }
-      console.log(JSON.stringify({scenario:out, checklist:writeChecklist(), next:"agentic-screencast build " + JSON.stringify(out)}));
+      console.log(JSON.stringify({scenario:out, next:"agentic-screencast build " + JSON.stringify(out)}));
       break;
     }
     if (cinematic) {
       const kind = CINEMATIC_GENRES.find(name => name === genre);
       if (!kind) throw new Error("No cinematic starter for " + genre);
       const scenes = cinematicStarter(kind);
-      const frame = frameOf(parseFormat(arg("format") ?? "landscape"), {fps:30});
+      const frame = frameOf(parseFormat(options.format ?? "landscape"), {fps:30});
       const pages = resolve(dirname(out), "pages");
       mkdirSync(pages, { recursive:true });
       for (const file of new Set(["pages/starter.css", ...scenes.map(scene => scene.material.source)])) {
@@ -390,7 +388,7 @@ switch(cmd) {
       }
       writeFileSync(out, filmMarkdown({genre, lang:lang ?? "ru", frame, voice:{engine:"stub", name:"silent", cps:13}, scenes}));
       console.log(JSON.stringify({scenario:out, pages, ...(lang && !/^ru(?:-|$)/.test(lang)
-        ? {note:"The starter uses Russian sample text. Localize the words and HTML before publishing."} : {}), checklist: writeChecklist(), next: "agentic-screencast build " + JSON.stringify(out)}));
+        ? {note:"The starter uses Russian sample text. Localize the words and HTML before publishing."} : {}), next: "agentic-screencast build " + JSON.stringify(out)}));
       break;
     }
     let text = readFileSync(resolve(dir, `${genre}.md`), "utf8");
@@ -400,7 +398,7 @@ switch(cmd) {
     if (lang !== undefined) {
       text = text.replace(/^lang: .*$/m, `lang: ${lang}`);
     }
-    const format = arg("format");
+    const format = options.format;
     if (format) {
       try { parseFormat(format); } catch (e) { console.error((e as Error).message); process.exit(2); }
       text = /^format: .*$/m.test(text) ? text.replace(/^format: .*$/m, `format: ${format}`)
@@ -423,7 +421,7 @@ switch(cmd) {
       if (!text.includes("pages/" + f)) continue;
       if (!existsSync(resolve(pages, f))) copyFileSync(resolve(dir, "pages", f), resolve(pages, f));
     }
-    console.log(JSON.stringify({ scenario: out, pages, checklist: writeChecklist(), next: `agentic-screencast build ${JSON.stringify(out)}` }, null, 1));
+    console.log(JSON.stringify({ scenario: out, pages, next: `agentic-screencast build ${JSON.stringify(out)}` }, null, 1));
     break;
   }
   case "web": {

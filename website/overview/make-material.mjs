@@ -3,7 +3,7 @@
 // pages in pages/ that present that output. Every terminal page shows real output of the command it
 // names, captured here; absolute paths are shortened to the film's folder.
 //
-//   node website/overview/make-material.mjs          everything; the demo builds are reused if present
+//   node website/overview/make-material.mjs          pages and images, after --demo
 //   node website/overview/make-material.mjs --demo   rebuild the sample film and its web package too
 //   node website/overview/make-material.mjs --pages [name] [ru|en] only the selected pages
 //   node website/overview/make-material.mjs --outputs refresh short command output without video builds
@@ -12,7 +12,7 @@
 //
 // Run shoot.mjs first: the demo and the frames read the takes in captures/.
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -45,38 +45,43 @@ const LANGS = [["ru", ".ru"], ["en", ""]];
 // ---------------------------------------------------------------------------------------------
 // The sample film: four scenes of the Flow board, built on the free stub voice, in both languages,
 // with a film look, vertical, and as a web package with a GIF.
+function sampleBuild(s, name, extra = [], src = "demo/story.md") {
+  return ["build", "--details", src, ...(s ? [] : ["--lang", "en"]), ...extra, "--out", `demo/out/${name}${s}.mp4`];
+}
+const sampleWeb = s => ["web", `demo/out/demo${s}.mp4`, "--out", `demo/out/web${s}`, "--gif", "2-6"];
+const sampleCheck = s => ["build","--check","demo/story.md",...(s ? [] : ["--lang", "en"])];
+const invocation = args => ["agentic-screencast",...args].join(" ");
+
 function demo() {
   for (const [L, s] of LANGS) {
-    const lang = L === "en" ? ["--lang", "en"] : [];
-    const build = (src, out, extra = []) => {
-      const r = tool(L, ["build", src, ...lang, ...extra, "--out", out]);
-      writeFileSync(join(HERE, `${out.replace(/\.mp4$/, "")}.stderr.txt`), r.err);
-      return r;
-    };
-    build("demo/story.md", `demo/out/demo${s}.mp4`);
-    // A rebuild with nothing changed: every scene comes from the cache.
-    writeFileSync(join(OUT, `rebuild${s}.stderr.txt`), tool(L, ["build", "demo/story.md", ...lang, "--out", `demo/out/demo${s}.mp4`]).err);
-    writeFileSync(join(OUT, `only${s}.stderr.txt`), tool(L, ["build", "demo/story.md", ...lang, "--only", "live", "--out", `demo/out/live${s}.mp4`]).err);
-    build("demo/look.md", `demo/out/look${s}.mp4`);
-    build("demo/story.md", `demo/out/vertical${s}.mp4`, ["--format", "vertical"]);
-    const web = tool(L, ["web", `demo/out/demo${s}.mp4`, "--out", `demo/out/web${s}`, "--gif", "2-6"]);
+    for (const [label, args] of [
+      ["demo",sampleBuild(s,"demo")],
+      ["rebuild",sampleBuild(s,"demo")],
+      ["only",sampleBuild(s,"live",["--only","live"])],
+      ["look",sampleBuild(s,"look",[],"demo/look.md")],
+      ["vertical",sampleBuild(s,"vertical",["--format","vertical"])],
+    ]) {
+      const result = tool(L,args);
+      writeFileSync(join(OUT,`${label}${s}.stderr.txt`),result.err);
+    }
+    const web = tool(L, sampleWeb(s));
     writeFileSync(join(OUT, `web${s}.json`), web.out);
   }
 }
 
 // The real output of short commands, in both languages, kept as text beside the demo builds.
 function outputs() {
-  const tmp = join(ROOT, "agent_temp_files_local", "overview-new", "my-film");
+  const tmp = join(mkdtempSync(join(OUT,"new-")), "my-film");
   for (const [L, s] of LANGS) {
     rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true });
-    const made = tool(L, ["new", "product-demo"], { cwd: tmp }).out.split(dirname(tmp)).join("~");
+    const made = tool(L, ["new", "product-demo"], { cwd: tmp }).out.split(tmp + "/").join("");
     writeFileSync(join(OUT, `new${s}.txt`), made);
     writeFileSync(join(OUT, `typo${s}.txt`), tool(L, ["build","--check", "demo/typo.md"], { ok: true }).err.trim());
     writeFileSync(join(OUT, `untranslated${s}.json`), tool(L, ["build","--check", "demo/untranslated.md", "--lang", "en"], { ok: true }).out);
     writeFileSync(join(OUT, `voices${s}.json`), tool(L, ["voices", "--voice-json", '{"engine":"speechkit"}']).out);
     writeFileSync(join(OUT, `theme${s}.txt`), tool(L, ["theme", "--from", "assets/flow-logo.png"]).out);
     writeFileSync(join(OUT, `lint-bad${s}.json`), tool(L, ["build","--check", "demo/bad.md"], { ok: true }).out);
-    writeFileSync(join(OUT, `lint-film${s}.json`), tool(L, ["build","--check", "story.md", ...(L === "en" ? ["--lang", "en"] : [])], { ok: true }).out);
+    writeFileSync(join(OUT, `lint-film${s}.json`), tool(L, sampleCheck(s), { ok: true }).out);
   }
   rmSync(dirname(tmp), { recursive: true, force: true });
   // Beat keys of the sample scene, before and after one sentence is rewritten, and at a slower pace.
@@ -175,11 +180,13 @@ const write = (name, s, html) => {
 function terminal(steps, title) {
   const rows = [];
   for (const st of steps) {
-    rows.push(`<span class="line"><span class="prompt">$ </span><span class="cmd" data-at="${st.at}" data-type="${esc(st.cmd)}" data-cps="40"></span></span>`);
-    const typed = st.cmd.length / 40 + 0.4;
+    const [beat, offset = "0"] = st.at.split("+");
+    const cps = st.cps ?? 40;
+    const outputAt = i => beat + "+" + (Number(offset) + st.cmd.length / cps + 0.25 + i * (st.every ?? 0.12)).toFixed(3);
+    rows.push(`<span class="line"><span class="prompt">$ </span><span class="cmd" data-at="${st.at}" data-type="${esc(st.cmd)}" data-cps="${cps}"></span></span>`);
     st.lines.forEach((l, i) => {
       const line = typeof l === "string" ? { t: l } : l;
-      rows.push(`<span class="line rv ${line.cls ?? ""}" data-at="${st.at}+${(typed + i * (st.every ?? 0.12)).toFixed(2)}">${esc(line.t) || " "}</span>`);
+      rows.push(`<span class="line rv ${line.cls ?? ""}" data-at="${outputAt(i)}">${esc(line.t) || " "}</span>`);
     });
   }
   const long = steps.some((st) => st.cmd.length > 70 || st.lines.some((l) => String(typeof l === "string" ? l : l.t).length > 100));
@@ -195,7 +202,7 @@ function pages() {
     const t = (x) => x[L];
 
     // The opening's split screen: the lines of the first scene beside the frame they make.
-    {
+    if (!pageName || pageName === "split") {
       const story = readFileSync(join(HERE, "story.md"), "utf8");
       const block = story.slice(story.indexOf("## c00-cold"), story.indexOf("## c00-file")).trimEnd().split("\n");
       const en = block.indexOf("[en]");
@@ -216,21 +223,21 @@ function pages() {
 .arrow{font-size:80px;color:var(--acc);text-align:center}.shot{padding:16px}.shot img{display:block;width:100%;border-radius:12px}`));
     }
 
-    // The brief: three rounds of structured questions, the recommended option first (the skill's table).
-    {
+    // Possible decisions for this example. The author handles what the brief settles.
+    if (!pageName || pageName === "brief") {
       const rounds = t(T([
-        ["Заход 1 · какой ролик", [["Жанр", ["демо продукта", "питч", "трейлер", "объяснение", "релиз", "короткое"]], ["Кадр", ["16:9", "9:16 в ленте", "9:16 вне ленты", "квадрат"]], ["Длина", ["≈ 1 минута", "≈ 30 с", "2–3 минуты", "полный обзор"]], ["Глубина", ["результат и зачем", "кадр на возможность"]]]],
-        ["Заход 2 · как звучит", [["Голос", ["движок синтеза", "голос владельца", "немой"]], ["Звук", ["нет", "музыка", "музыка и акценты", "свои файлы"]], ["Субтитры", ["плашка", "субтитры", "караоке и .srt"]], ["Язык", ["язык просьбы", "медленнее", "другой язык"]]]],
-        ["Заход 3 · как выглядит", [["Тема", ["готовая тема", "цвета бренда", "часть в другой", "плюс look"]], ["Переходы", ["наплывы", "WebGL", "морф"]], ["Материал", ["живая съёмка", "страницы", "ролики владельца", "слайды"]], ["Структура", ["заготовка жанра", "план владельца", "форма ветки"]]]],
+        ["1 · какой ролик", [["Жанр", ["демо продукта", "питч", "трейлер", "объяснение", "релиз", "короткое"]], ["Кадр", ["16:9", "9:16 в ленте", "9:16 вне ленты", "квадрат"]], ["Длина", ["≈ 1 минута", "≈ 30 с", "2–3 минуты", "полный обзор"]], ["Глубина", ["результат и зачем", "кадр на возможность"]]]],
+        ["2 · как звучит", [["Голос", ["движок синтеза", "голос владельца", "немой"]], ["Звук", ["нет", "музыка", "музыка и акценты", "свои файлы"]], ["Субтитры", ["плашка", "субтитры", "караоке и .srt"]], ["Язык", ["язык просьбы", "медленнее", "другой язык"]]]],
+        ["3 · как выглядит", [["Тема", ["готовая тема", "цвета бренда", "часть в другой", "плюс look"]], ["Переходы", ["наплывы", "WebGL", "морф"]], ["Материал", ["живая съёмка", "страницы", "ролики владельца", "слайды"]], ["Структура", ["заготовка жанра", "план владельца", "форма ветки"]]]],
       ], [
-        ["Round 1 · what film", [["Genre", ["product demo", "pitch", "trailer", "explainer", "release", "short"]], ["Frame", ["16:9", "9:16 in a feed", "9:16 outside", "square"]], ["Length", ["≈ 1 minute", "≈ 30 s", "2–3 minutes", "full tour"]], ["Depth", ["the result and why", "a shot per capability"]]]],
-        ["Round 2 · how it sounds", [["Voice", ["a synthesis engine", "the owner's voice", "silent"]], ["Sound", ["none", "music", "music and accents", "own files"]], ["Captions", ["a plate", "subtitles", "karaoke and .srt"]], ["Language", ["the request's", "slower", "another"]]]],
-        ["Round 3 · how it looks", [["Theme", ["a shipped theme", "brand colours", "a part in another", "plus a look"]], ["Transitions", ["fades", "WebGL", "morph"]], ["Material", ["live capture", "pages", "owner's clips", "slides"]], ["Structure", ["genre skeleton", "owner's outline", "branch shape"]]]],
+        ["1 · what film", [["Genre", ["product demo", "pitch", "trailer", "explainer", "release", "short"]], ["Frame", ["16:9", "9:16 in a feed", "9:16 outside", "square"]], ["Length", ["≈ 1 minute", "≈ 30 s", "2–3 minutes", "full tour"]], ["Depth", ["the result and why", "a shot per capability"]]]],
+        ["2 · how it sounds", [["Voice", ["a synthesis engine", "the owner's voice", "silent"]], ["Sound", ["none", "music", "music and accents", "own files"]], ["Captions", ["a plate", "subtitles", "karaoke and .srt"]], ["Language", ["the request's", "slower", "another"]]]],
+        ["3 · how it looks", [["Theme", ["a shipped theme", "brand colours", "a part in another", "plus a look"]], ["Transitions", ["fades", "WebGL", "morph"]], ["Material", ["live capture", "pages", "owner's clips", "slides"]], ["Structure", ["genre skeleton", "owner's outline", "branch shape"]]]],
       ]));
       const ats = ["b1", "b2", "b3"];
       const cols = rounds.map(([name, dims], i) => `<div class="panel call" id="call${i + 1}"><h2 class="rv" data-at="${ats[i]}">${esc(name)}</h2>${dims.map(([d, opts], j) =>
         `<div class="dim rv" data-at="${ats[i]}+${(0.4 + j * 0.35).toFixed(2)}"><span>${esc(d)}</span><div>${opts.map((o, k) => `<i class="${k ? "" : "rec"}">${k ? "" : "★ "}${esc(o)}</i>`).join("")}</div></div>`).join("")}</div>`).join("");
-      write("brief", s, shell(L, "brief", `<div class="wrap">${head(t(T("Бриф из скилла", "The skill's brief")), t(T("Спросить только то, чего не вывести", "Ask only what cannot be inferred")))}
+      write("brief", s, shell(L, "brief", `<div class="wrap">${head(t(T("Пример решений", "Decisions for this example")), t(T("Спросить только то, чего не вывести", "Ask only what cannot be inferred")))}
 <div class="calls">${cols}</div></div>`, `.calls{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;flex:1}
 .call{padding:22px 24px}.call h2{margin:0 0 14px;font:var(--display-weight) 30px var(--display);color:var(--acc2)}
 .dim{margin:10px 0 14px}.dim span{display:block;color:var(--mut);font-size:22px}
@@ -239,38 +246,38 @@ function pages() {
     }
 
     // `new`: a genre skeleton in one command.
-    {
+    if (!pageName || pageName === "term-new") {
       const made = read(`new${s}.txt`).trimEnd().split("\n");
       write("term-new", s, shell(L, "new", `<div class="wrap">${terminal([
         { cmd: "agentic-screencast new product-demo", at: "b1+0.2", lines: made },
-        { cmd: "ls", at: `b1+${(2.2 + made.length * 0.12).toFixed(1)}`, lines: [{ t: "checklist.md  pages  story.md", cls: "hl" }] },
+        { cmd: "ls", at: `b1+${(2.2 + made.length * 0.12).toFixed(1)}`, lines: [{ t: "pages  story.md", cls: "hl" }] },
       ], "~/my-film")}</div>`));
     }
 
     // The rebuild from the cache and one scene alone.
-    {
+    if (!pageName || pageName === "term-cache") {
       const first = read(`demo${s}.stderr.txt`).trim().split("\n").filter((x) => /^\[\d/.test(x));
       const again = read(`rebuild${s}.stderr.txt`).trim().split("\n");
       const one = read(`only${s}.stderr.txt`).trim().split("\n");
       const cached = (x) => (/кэша|cache/.test(x) ? { t: short(x), cls: "hl" } : short(x));
       write("term-cache", s, shell(L, "cache", `<div class="wrap">${terminal([
-        { cmd: "agentic-screencast build demo/story.md --out demo.mp4", at: "b1", lines: [...first.map(short), "…"], every: 0.1 },
-        { cmd: "agentic-screencast build demo/story.md --out demo.mp4", at: "b1+2.4", lines: again.filter((x) => /^\[\d|готово|done/.test(x)).map(cached), every: 0.1 },
-        { cmd: "agentic-screencast build demo/story.md --only live --out live.mp4", at: "b2", lines: one.map(cached) },
+        { cmd: invocation(sampleBuild(s,"demo")), cps:110, at: "b1", lines: [...first.map(short), "…"], every: 0.1 },
+        { cmd: invocation(sampleBuild(s,"demo")), cps:110, at: "b1+1.6", lines: again.filter((x) => /^\[\d/.test(x)).map(cached), every: 0.1 },
+        { cmd: invocation(sampleBuild(s,"live",["--only","live"])), cps:70, at: "b2", lines: one.map(cached) },
       ], "demo")}</div>`));
     }
 
     // The translation check naming an untranslated field.
-    {
+    if (!pageName || pageName === "term-untranslated") {
       const j = JSON.parse(read(`untranslated${s}.json`));
-      const lines = JSON.stringify(j, null, 1).split("\n").map((x) => (/"rule"|"message"/.test(x) ? { t: x, cls: "hl" } : x));
-      write("term-untranslated", s, shell(L, "lint --lang", `<div class="wrap">${terminal([
+      const lines = JSON.stringify(j.findings ?? [], null, 1).split("\n").map((x) => (/"rule"|"message"/.test(x) ? { t: x, cls: "hl" } : x));
+      write("term-untranslated", s, shell(L, "build --check --lang", `<div class="wrap">${terminal([
         { cmd: "agentic-screencast build --check demo/untranslated.md --lang en", at: "b1", lines },
       ], "demo")}</div>`));
     }
 
     // A typo in a field name.
-    {
+    if (!pageName || pageName === "term-typo") {
       const err = short(read(`typo${s}.txt`));
       write("term-typo", s, shell(L, "typo", `<div class="wrap">${terminal([
         { cmd: "sed -n 12,15p demo/typo.md", at: "b1", lines: ["## open · slides.hero", "part: Начало", "kicker: Пример ролика", { t: "titel: Доска задач за полминуты", cls: "warn" }] },
@@ -279,7 +286,7 @@ function pages() {
     }
 
     // The voices an engine lists.
-    {
+    if (!pageName || pageName === "term-voices") {
       const v = JSON.parse(read(`voices${s}.json`));
       const rows = [];
       for (let i = 0; i < v.length; i += 4) rows.push(v.slice(i, i + 4).map((x) => JSON.stringify(x)).join(", ") + (i + 4 < v.length ? "," : ""));
@@ -290,28 +297,29 @@ function pages() {
     }
 
     // A theme from a logo.
-    {
+    if (!pageName || pageName === "term-theme") {
       const j = JSON.parse(read(`theme${s}.txt`));
       const lines = ['{', ` "found": ${JSON.stringify(j.found)},`, ' "theme": {', ...["preset", "--glow", "--acc", "--acc2", "--sc-progress", "--sc-mark"].map((k) =>
         ({ t: `  "${k}": ${JSON.stringify(j.theme[k])},`, cls: /acc/.test(k) ? "hl" : "" })), "  …", " }", "}"];
       write("term-theme", s, shell(L, "theme", `<div class="wrap"><div class="row">
 <div class="panel logo rv" data-at="b1"><img src="../assets/flow-logo.png"><span>flow-logo.png</span></div>
-${terminal([{ cmd: "agentic-screencast theme --from flow-logo.png", at: "b1+0.6", lines }], "theme")}</div></div>`,
+${terminal([{ cmd: "agentic-screencast theme --from assets/flow-logo.png", at: "b1+0.6", lines }], "theme")}</div></div>`,
       `.row{display:grid;grid-template-columns:360px 1fr;gap:30px;flex:1;min-height:0}.row .term{height:100%}.logo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
 .logo img{width:260px}.logo span{color:var(--mut);font:24px var(--mono)}`));
     }
 
-    // The phone checks of a vertical build.
-    {
+    // Show render progress and the report-scene warnings without temporary file paths.
+    if (!pageName || pageName === "term-legibility") {
       const err = read(`vertical${s}.stderr.txt`).trim().split("\n");
-      const lines = err.map((x) => (/scene report/.test(x) ? { t: short(x), cls: "warn" } : short(x)));
+      const lines = err.filter(x => /^\[\d|^(?:scene|сцена) report:/.test(x))
+        .map(x => /^\[\d/.test(x) ? short(x) : {t:short(x),cls:"warn"});
       write("term-legibility", s, shell(L, "vertical", `<div class="wrap">${terminal([
-        { cmd: "agentic-screencast build demo/story.md --format vertical --out vertical.mp4", at: "b1", lines, every: 0.25 },
+        { cmd: invocation(sampleBuild(s,"vertical",["--format","vertical"])), at: "b1", lines, every: 0.25 },
       ], "demo")}</div>`));
     }
 
-    // lint: a flawed scenario, then this film.
-    {
+    // Compare the flawed scenario to the sample using only preview findings.
+    if (!pageName || pageName === "term-lint") {
       const bad = JSON.parse(read(`lint-bad${s}.json`)).findings ?? [];
       const seen = new Set(), lines = [];
       for (const f of bad) {
@@ -322,14 +330,14 @@ ${terminal([{ cmd: "agentic-screencast theme --from flow-logo.png", at: "b1+0.6"
       let film;
       try { film = JSON.parse(read(`lint-film${s}.json`)); }
       catch { console.warn(`term-lint${s}: lint of story.md gave no JSON yet (run again once every take exists)`); film = null; }
-      if (film) write("term-lint", s, shell(L, "lint", `<div class="wrap">${terminal([
+      if (film) write("term-lint", s, shell(L, "build --check", `<div class="wrap">${terminal([
         { cmd: "agentic-screencast build --check demo/bad.md", at: "b1", lines, every: 0.3 },
-        { cmd: "agentic-screencast build --check story.md", at: "b3", lines: JSON.stringify(film, null, 1).split("\n").map((x) => ({ t: x, cls: "acc" })) },
+        { cmd: invocation(sampleCheck(s)), at: "b3", lines: JSON.stringify({status:film.status, findings:film.findings ?? []}, null, 1).split("\n").map((x) => ({ t: x, cls: "acc" })) },
       ], "overview")}</div>`, `.term pre{font-size:24px}`));
     }
 
     // web: three codecs, a poster, chapters, thumbnails and a GIF, each output checked.
-    {
+    if (!pageName || pageName === "term-web") {
       const w = JSON.parse(read(`web${s}.json`));
       const mb = (b) => `${(b / 1e6).toFixed(1)} MB`;
       const lines = [...w.outputs.map((o) => ({ t: `${o.format.padEnd(5)} ${o.encoder.padEnd(11)} ${mb(o.bytes).padStart(7)}  ${o.width}×${o.height}  ${o.duration}s  ssim ${o.ssim}${o.faststart ? "  faststart" : ""}`, cls: "hl" })),
@@ -339,12 +347,12 @@ ${terminal([{ cmd: "agentic-screencast theme --from flow-logo.png", at: "b1+0.6"
         { t: `gif      ${w.gif.from}–${w.gif.to}s  ${w.gif.width}×${w.gif.height}  ${w.gif.fps} fps  ${mb(w.gif.bytes)}`, cls: "hl" },
         `html     ${w.html.split("/").pop()}`];
       write("term-web", s, shell(L, "web", `<div class="wrap">${terminal([
-        { cmd: "agentic-screencast web demo.mp4 --out web --gif 2-6", at: "b1", lines, every: 0.3 },
+        { cmd: invocation(sampleWeb(s)), at: "b1", lines, every: 0.3 },
       ], t(T("demo — выдержка из отчёта JSON", "demo — from the JSON report")))}</div>`));
     }
 
     // Beats: three beats with their keys, then one sentence rewritten.
-    {
+    if (!pageName || pageName === "beats") {
       const k = JSON.parse(read("keys.json"));
       const [before, after] = L === "en" ? [k.beforeEn, k.afterEn] : [k.before, k.after];
       const beats = (ks) => ks.filter((x) => x.id === "live" || x.id === "report").flatMap((x) => x.beats.map((b) => ({ ...b, scene: x.id, cached: x.cached })));
@@ -363,18 +371,19 @@ ${terminal([{ cmd: "agentic-screencast theme --from flow-logo.png", at: "b1+0.6"
     }
 
     // Anchors: the same scene at two paces; the moments move with their words.
-    {
+    if (!pageName || pageName === "anchors") {
       const k = JSON.parse(read("keys.json"));
       const fast = (L === "en" ? k.beforeEn : k.before).find((x) => x.id === "live");
       const slow = (L === "en" ? k.slowEn : k.slow).find((x) => x.id === "live");
       const px = 110, x0 = 250;
       const track = (sc, y, label, at) => {
         const [b1, b2] = sc.beats;
-        const marks = [["b1", 0], ["40%", 0.4 * sc.duration], ["b2", b2.starts], ["b2+0.4", b2.starts + 0.4], ["b2.end", b2.starts + b2.spoken]];
+        const duration = sc.duration ?? sc.estimatedDuration;
+        const marks = [["b1", 0], ["40%", 0.4 * duration], ["b2", b2.starts], ["b2+0.4", b2.starts + 0.4], ["b2.end", b2.starts + b2.spoken]];
         return `<g class="rv" data-at="${at}"><text x="0" y="${y + 38}" class="lbl">${esc(label)}</text>
 <rect x="${x0}" y="${y}" width="${b1.spoken * px}" height="56" rx="12" class="b1"/><text x="${x0 + 16}" y="${y + 38}" class="bt">b1</text>
 <rect x="${x0 + b2.starts * px}" y="${y}" width="${b2.spoken * px}" height="56" rx="12" class="b2"/><text x="${x0 + b2.starts * px + 16}" y="${y + 38}" class="bt">b2</text>
-<rect x="${x0}" y="${y}" width="${sc.duration * px}" height="56" rx="12" class="sc"/>
+<rect x="${x0}" y="${y}" width="${duration * px}" height="56" rx="12" class="sc"/>
 ${marks.map(([n, sec], i) => `<line x1="${x0 + sec * px}" x2="${x0 + sec * px}" y1="${y - 12}" y2="${y + 70}" class="tick"/><text x="${x0 + sec * px}" y="${y + (i % 2 ? 104 : -22)}" class="an">${n}</text>`).join("")}
 <g transform="translate(${x0 + b2.starts * px},${y - 70})"><rect x="-4" y="0" width="200" height="44" rx="10" class="chip"/><text x="96" y="30" class="ct">${t(T("наезд @ b2", "push-in @ b2"))}</text></g></g>`;
       };
@@ -387,7 +396,7 @@ ${marks.map(([n, sec], i) => `<line x1="${x0 + sec * px}" x2="${x0 + sec * px}" 
     }
 
     // Music ducking under the speech, drawn from the scene's own beats.
-    {
+    if (!pageName || pageName === "duck") {
       const body = `<div class="wrap">${head(t(T("Музыка под речью · схема", "Music under speech · a diagram")), t(T("Уходит под каждый такт и возвращается в паузах", "Drops under every beat, returns in the pauses")))}
 <div class="panel chart"><svg viewBox="0 0 1600 440" id="svg">
 <text x="10" y="70" class="lbl">${t(T("речь", "speech"))}</text><text x="10" y="300" class="lbl">${t(T("музыка", "music"))}</text>
@@ -413,7 +422,7 @@ ${marks.map(([n, sec], i) => `<line x1="${x0 + sec * px}" x2="${x0 + sec * px}" 
     }
 
     // Safe zones of a vertical frame: in a feed and outside one (src/format.ts).
-    {
+    if (!pageName || pageName === "zones") {
       const k = 0.29, W = 1080 * k, H = 1920 * k;
       const phone = (id, at, name, z, feed) => `<div class="ph rv" data-at="${at}" id="${id}"><h2>${esc(name)}</h2><svg width="${W + 40}" height="${H + 40}" viewBox="-20 -20 ${W + 40} ${H + 40}">
 <rect x="0" y="0" width="${W}" height="${H}" rx="26" class="scr"/>
@@ -430,7 +439,7 @@ ${feed ? `<g class="ui">${[0, 1, 2, 3].map((i) => `<circle cx="${W - 32}" cy="${
     }
 
     // Reframing: the landscape frame, the 9:16 window over it and the vertical frame it gives.
-    {
+    if (!pageName || pageName === "reframe") {
       write("reframe", s, shell(L, "reframe", `<div class="wrap">${head(t(T("--format vertical", "--format vertical")), t(T("Тот же сценарий, вертикальный кадр", "The same scenario, a vertical frame")))}
 <div class="rf"><div class="land rv" data-at="b1"><img src="../demo/out/demo${s}.stills/03-live-b2p1.png"><div class="win" id="win"></div><span>${t(T("горизонтальный кадр", "the landscape frame"))}</span></div>
 <div class="arrow glow">→</div><div class="vert rv" data-at="b1+1.2"><img src="../demo/out/vertical${s}.stills/03-live-b2p1.png"><span>${t(T("вертикальный", "vertical"))}</span></div></div></div>`,
@@ -443,7 +452,7 @@ ${feed ? `<g class="ui">${[0, 1, 2, 3].map((i) => `<circle cx="${W - 32}" cy="${
     }
 
     // Control frames named in the scenario, as the build wrote them.
-    {
+    if (!pageName || pageName === "stills") {
       const r = JSON.parse(readFileSync(join(OUT, `demo${s}.report.json`), "utf8"));
       const pick = r.stills.slice(0, 4);
       write("stills", s, shell(L, "stills", `<div class="wrap">${head(t(T("stills: момент :: что проверить", "stills: moment :: what to check")), t(T("Контрольные кадры рядом с роликом", "Control frames beside the film")))}
@@ -453,7 +462,7 @@ figcaption{margin-top:10px;font-size:23px;color:var(--body)}figcaption b{display
     }
 
     // The build report of the vertical sample film, its warnings lit.
-    {
+    if (!pageName || pageName === "report-json") {
       const r = JSON.parse(readFileSync(join(OUT, `vertical${s}.report.json`), "utf8"));
       const lines = ['"scenes": ['];
       for (const x of r.scenes) {
@@ -463,12 +472,12 @@ figcaption{margin-top:10px;font-size:23px;color:var(--body)}figcaption b{display
       }
       lines.push("],", `"marks": ${JSON.stringify(r.marks.map((m) => `${m.mark} → ${m.film}s`))},`, `"stills": ${r.stills.length}, "srt": "${short(r.srt).split("/").pop()}", "duration": ${r.duration}`);
       write("report-json", s, shell(L, "report", `<div class="wrap">${terminal([
-        { cmd: `cat vertical${s}.report.json`, at: "b1", lines: lines.map((x) => (typeof x === "string" ? { t: x } : x)), every: 0.2 },
+        { cmd: `cat demo/out/vertical${s}.report.json`, at: "b1", lines: lines.map((x) => (typeof x === "string" ? { t: x } : x)), every: 0.2 },
       ], t(T("отчёт сборки — выдержка", "the build report — an excerpt")))}</div>`, `.term pre{font-size:24px}`));
     }
 
     // Subtitles and chapters beside the film.
-    {
+    if (!pageName || pageName === "files") {
       const srt = read(`demo${s}.srt`).trim().split("\n").slice(0, 11);
       const vtt = read(`demo${s}.chapters.vtt`).trim().split("\n");
       const col = (name, ls, at) => `<div class="panel f rv" data-at="${at}"><div class="tab mono">${name}</div><pre class="mono">${ls.map(esc).join("\n")}</pre></div>`;
@@ -479,7 +488,7 @@ figcaption{margin-top:10px;font-size:23px;color:var(--body)}figcaption b{display
     }
 
     // Licences: the three questions and this film's credits.
-    {
+    if (!pageName || pageName === "credits") {
       const q = t(T(["Какая лицензия у этого файла — у файла, а не у сайта?", "Нужен ли кредит и где?", "Разрешено ли такое использование: NC, ND, SA, товарные знаки?"],
         ["What licence does this file carry — the file's, not the site's?", "Is credit required, and where?", "Is this use allowed: NC, ND, SA, trademarks?"]));
       const credits = readFileSync(join(HERE, "assets", "CREDITS.md"), "utf8").split("\n").filter((x) => /^\| (film-bed|trailer-bed|sfx\/|party)/.test(x))
@@ -492,10 +501,10 @@ figcaption{margin-top:10px;font-size:23px;color:var(--body)}figcaption b{display
     }
 
     // The request to your agent, quoted from the README.
-    {
+    if (!pageName || pageName === "request") {
       const ask = t(T("Поставь скилл Agentic Screencast из skills/agentic-screencast этого репозитория и сними по нему минутный ролик о нашем экспорте",
         "Install the Agentic Screencast skill from skills/agentic-screencast in this repository and use it to make a one-minute film about our export feature."));
-      const next = t(T(["бриф", "заготовка жанра", "немой черновик", "проверенный MP4"], ["the brief", "a genre skeleton", "a silent draft", "a checked MP4"]));
+      const next = t(T(["задача", "сценарий", "сборка", "проверенный MP4"], ["the brief", "one scenario", "build", "a checked MP4"]));
       write("request", s, shell(L, "request", `<div class="wrap">${head(t(T("Пример просьбы из README", "An example request from the README")), t(T("Первый ролик начинается с одной фразы", "The first film starts with one sentence")))}
 <div class="bubble panel pop" data-at="b1"><span class="who">${t(T("Вы → агенту", "You → your agent"))}</span><p data-at="b1+0.3" data-type="${esc(ask)}" data-cps="34"></p></div>
 <div class="next">${next.map((x, i) => `<span class="rv" data-at="b2+${(0.2 + i * 0.6).toFixed(1)}">${esc(x)}</span>`).join('<b class="rv" data-at="b2">→</b>')}</div></div>`,
@@ -546,7 +555,7 @@ function portraitPages(onlyName, onlyLang) {
       const portraitChecks = [
         { source: "Every dimension of the brief", ru: "У каждого решения в брифе есть источник", en: "Each brief decision has a source" },
         { source: "The capability table", ru: "Возможности сверены со сценами", en: "Capabilities are matched to scenes" },
-        { source: "`agentic-screencast build --check story.md`", ru: "Результат lint разобран", en: "Lint findings are accounted for" },
+        { source: "`agentic-screencast build --check story.md`", ru: "Замечания к сценарию проверены", en: "Scenario findings have been reviewed" },
       ];
       for (const item of portraitChecks) {
         if (!checks.split("\n").some((line) => line.startsWith(`- [x] ${item.source}`)))

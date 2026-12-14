@@ -26,8 +26,7 @@ Optional prompts for the author. Keep the items that matter for this commission.
 
 For a change of visual subject inside a sentence, compare the spoken parts and authored actions in `visualScript`. A held view is suitable while it still shows the mechanism being explained.
 
-- [ ] `agentic-screencast build --check story.md` (and `--lang`, `--format` for each built format) has no blocking findings; its timing/motion advisories and each sign in its `cliches` is a
-      decision you can name; scenes with a moment that must be right have `stills:`.
+- [ ] Resolve actual warnings for each requested language and format. Use `stills:` for moments that need a control frame.
 - [ ] Staging and motion serve the scene's viewer question (docs/directing.md, docs/combinations.md):
       coordinated actions have one understandable focus, causal changes arrive in the intended order,
       transitions express the scenes' relation, and holds allow orientation and reading. Genre recipes
@@ -45,7 +44,7 @@ For a change of visual subject inside a sentence, compare the spoken parts and a
 
 ## 8. Handoff after the checks
 
-Run the build result against the final file and its full build report. A failing check keeps the file local for repair. Report the blocker. After all checks pass, the parent workflow owns delivery for a delegated film. For a standalone film, use the authorized destination and keep the delivery confirmation separately. A delivery receipt is never an input to the build result.
+Read the result of the full build and its timeline. For a saved copy use `review film.mp4 --source story.md`. A failing check keeps the file local for repair. Report the blocker. After all checks pass, the parent workflow owns delivery for a delegated film. For a standalone film, use the authorized destination and keep the delivery confirmation separately. A delivery receipt is never an input to the build result.
 
 ## Techniques
 
@@ -91,9 +90,7 @@ Use docs/knowledge.md to find directing, combinations and the original research;
 - Control frames — `stills`, `references/vertical.md`
 - Web page output, a GIF for a README or chat — `agentic-screencast web` (`--gif`), `references/web.md`
 
-## Film-craft rules — consult; the ones this film leans on are named in `brief.md`
-
-<!-- film-craft rules -->
+Consult [the skill index](../skills/agentic-screencast/references/topics.md) when a finding calls for a specific directing rule.
 
 For a contracted voice-over or silent export, pass the same `--narration spoken|silent` to build. Spoken mode checks a measured sample of each source beat against the encoded mix. The receipt gives its engine, position, level and correlation. A stub, inaudible sample or unrelated soundtrack fails the build result. This measures signal presence, not pronunciation.
 

@@ -58,6 +58,7 @@ const required = [
   "docs/atlas.md",
   "dist/compiler.js",
   "skills/agentic-screencast/references/voice.md",
+  "skills/agentic-screencast/references/topics.md",
   "LICENSE",
   "dist/agentic-screencast.js",
   "dist/capture.js",

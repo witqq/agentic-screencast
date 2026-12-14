@@ -1,6 +1,6 @@
 {
   "name": "agentic-screencast",
-  "version": "3.3.0",
+  "version": "4.0.0",
   "type": "module",
   "description": "A video-building CLI for AI agents: declarative scenarios, narration, reproducible frames and MP4 output.",
   "author": {
@@ -91,11 +91,9 @@
     "dist",
     "!dist/tests",
     "!dist/atlas.*",
-    "!dist/craft.*",
     "src",
     "!src/tests",
     "!src/atlas.ts",
-    "!src/craft.ts",
     "assets",
     "templates",
     "docs/knowledge.md",

@@ -541,6 +541,7 @@ async function main() {
   // следующую сцену на свою длину раньше. Нужно для привязки переходов к долям
   // музыки; при сборке одной сцены его не знает никто, и привязка не делается.
   let clock = 0;
+  let provisionalClock = false;
   const jobs: Array<() => Promise<void>> = [];
   const weights: number[] = [];
   const slots: Array<Array<Record<string, unknown>>> = [];
@@ -646,8 +647,10 @@ async function main() {
     }
     // Наезд над живым дублем исполняет браузер: сборка переснимает дубль его же скриптом с камерой
     // сцены, и сцена берёт пересъёмку уже без камеры по видео (live-camera.ts).
+    let pendingCamera = false;
     if (s.video && s.overlay?.camera?.length) {
-      const live = liveCamera(s, SRC, Boolean(pitch.reframe), opts);
+      const live = liveCamera(s, SRC, Boolean(pitch.reframe), opts, !process.argv.includes("--keys-only"));
+      pendingCamera = "pending" in live;
       if (live.baked) {
         s.page = live.page;
         captures.set(s, marksOf(resolve(SRC, live.page)));
@@ -684,6 +687,8 @@ async function main() {
     // склейка пришлась на ритм. Сцена только растёт — речь не обрезается.
     // Глаз ловит смену кадра на середине перехода, а ухо слышит долю на пару кадров позже, чем
     // она звучит: поэтому на долю ставится середина перехода с упреждением в два кадра (pre-hit).
+    const uncertainSegment = pendingCamera || (provisionalClock && into?.snap && pitch.music?.bpm && !only);
+    if (pendingCamera) provisionalClock = true;
     if (into?.snap && pitch.music?.bpm && !only) {
       // Середина перехода с перекрытием — за половину перехода до конца сцены; у перехода на стыке — сам стык.
       const half = overlapFrames(into, opts.fps) / opts.fps / 2, lead = 2 / opts.fps;
@@ -1030,14 +1035,18 @@ async function main() {
       // синтеза, своя длина и своё начало в сцене. Без этого перезапись
       // одного такта неотличима снаружи от перезаписи всей сцены —
       // суммарная длительность в обоих случаях меняется одинаково.
-      log.push({ id: s.id, key, cached: Boolean(fromCache),
+      log.push({ id: s.id,
+        ...(uncertainSegment ? {key:null,cached:null,duration:null,estimatedDuration:s.duration,
+          pending:pendingCamera ? "live-camera" : "music-snap"}
+          : provisionalClock && musicBeats !== undefined ? {key:null,cached:null,duration:s.duration,pending:"music-beats"}
+          : {key,cached:Boolean(fromCache),duration:s.duration}),
         beats: s.beats.map((b, bi) => ({
           key: b.__key, speech: b.__speech, voiced: voicedBy(b.__wav!),
           spoken: Number((b.__spoken ?? 0).toFixed(3)),
           starts: Number((starts[bi] ?? 0).toFixed(3)),
         })),
         voiced: s.beats.length ? voicedBy(s.beats[0]!.__wav!) : "silent",
-        spoken: Number(spoken.toFixed(3)), duration: s.duration });
+        spoken: Number(spoken.toFixed(3)) });
       s.__seg = seg; s.__wav = s.beats.length ? joinBeats(s.beats) : ""; s.__key = key;
       continue;
     }

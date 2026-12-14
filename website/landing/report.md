@@ -88,7 +88,7 @@ The same scenario language can make a short trailer: one-to-three-word cards, a 
 ::::::section{title="A look that belongs to the film" id="look" nav="Look"}
 Twelve themes style the slides and everything drawn over them: neutral, frost, midnight, calm-paper, daylight, noir, aurora, ember, blueprint, synthwave, terminal and blockbuster; every one but blockbuster has a light and a dark scheme with the same colours as agentic-report. The default neutral theme keeps the material in front. A logo can supply brand colours, and a trailer can use a different theme without restyling the whole film.
 
-The [visual-design guide](https://github.com/witqq/agentic-screencast/blob/main/docs/visual-design.md) explains the type, colour and composition choices; the scenario linter counts signs of a template film before a build.
+The [visual-design guide](https://github.com/witqq/agentic-screencast/blob/main/docs/visual-design.md) explains the type, colour and composition choices. It helps the agent choose what to keep still while viewers read.
 ::::::
 
 ::::::section{title="Made for a phone" id="vertical" nav="Phone"}
@@ -113,13 +113,13 @@ These checks give evidence. A person's judgment of whether a film communicates w
 
 ::::::section{title="The agent knows the craft" id="craft" nav="Craft"}
 :::lead
-The film is guided by documented decisions as well as rendering code. Before filming, the agent asks for what the request cannot settle, agrees the content, then follows eight steps with evidence on a checklist.
+The opening gives viewers enough context to follow what happens next. The agent chooses a way to tell the story and writes a single scenario. The build aligns words and action. Its text timeline helps the agent review transitions, pauses and emphasis.
 :::
 
 - [65 directing rules](https://github.com/witqq/agentic-screencast/blob/main/docs/film-craft.md) record the failures that taught them, including when to move subtitles away from an interface.
 - The [scenario playbook](https://github.com/witqq/agentic-screencast/blob/main/docs/scenario-playbook.md) draws genre shapes from 79 sources.
 - The [phone guide](https://github.com/witqq/agentic-screencast/blob/main/docs/vertical-video.md) draws on 64 sources and names the space real interfaces need to read.
-- The [film checklist](https://github.com/witqq/agentic-screencast/blob/main/templates/checklist.md) keeps a step open until its result has evidence.
+- The [skill index](https://github.com/witqq/agentic-screencast/blob/main/skills/agentic-screencast/references/topics.md) connects a production question with a technique, guidance and examples.
 
 The result is a film with an argued beginning, a readable middle and one next step, rather than a sequence of attractive screens.
 ::::::

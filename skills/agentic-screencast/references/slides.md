@@ -167,7 +167,7 @@ Choreography and life of the items, on any kind:
 Feature cards and the stack stand in 3D and turn slowly towards the light.
 A slide fits its content between the top of the frame, the subtitle band and
 the part label, shrinking it down to 72%; what still does not fit is named
-in the build report (the scene's "overflow", in grid points) and on stderr:
+in the build report (the scene's "overflow", in grid points). To see progress logs add --details.
 split such a slide into two scenes or shorten its items.
 align: top | center | bottom | fill places the content by height: under
 the head, in the middle between the head and the rule, just above the rule,

@@ -53,7 +53,7 @@ test("plan resolves the localized voice and an explicit override without produci
   assert.equal(localized.status, 0, localized.stderr);
   const plan = JSON.parse(localized.stdout);
   assert.equal(plan.lang, "en");
-  assert.equal(plan.requiresPermission,true);
+  assert.equal(plan.requiresPaidFlag,true);
   assert.ok(!localized.stdout.includes("One result."), "a plan must not echo the narration");
   assert.equal(plan.format, "vertical");
   assert.deepEqual(plan.voice, { engine: "speechkit", name: "john", lang: "ru-RU", speed: "1", execution: "network" });
@@ -61,7 +61,7 @@ test("plan resolves the localized voice and an explicit override without produci
   const overridden = w.run("build","--check", "story.md", "--lang", "en", "--narration", "silent",
     "--voice-json", '{"engine":"stub","name":"explicit"}');
   assert.equal(overridden.status, 0, overridden.stderr);
-  assert.equal(JSON.parse(overridden.stdout).requiresPermission,false);
+  assert.equal(JSON.parse(overridden.stdout).requiresPaidFlag,false);
   assert.deepEqual(JSON.parse(overridden.stdout).voice, { engine: "stub", name: "explicit", execution: "local" });
   assert.deepEqual(w.files(), ["story.md"]);
 });
@@ -135,7 +135,7 @@ test("plans distinguish an export from a cache operation and include the actual 
   const render = w.run("build","--check", "--source", "story.md", "--only", "details", "--code-style", "--out", "selected.mp4");
   assert.equal(render.status, 0, render.stderr);
   assert.deepEqual(JSON.parse(render.stdout), {
-    action: "export", status:"preview", requiresPermission:false, out: join(w.dir, "selected.mp4"), codeStyle: true, source: join(w.dir, "story.md"),
+    action: "export", status:"preview", requiresPaidFlag:false, out: join(w.dir, "selected.mp4"), codeStyle: true, source: join(w.dir, "story.md"),
     lang: "en", width: 540, height: 960, format: "vertical", narration: null, audio: true,
     voice: {engine:"stub",name:"nullvoice",execution:"local"}, captions: {style:"bar",everywhere:false,srt:false},
     scenes: [{id:"details",provider:"page",kind:"page",beats:0}],

@@ -87,8 +87,7 @@ See docs/atlas.md for fields.
           clip second of the scene then counts from from); fit: contain
           (default: whole clip, bars of the theme's letterbox colour) or
           cover [x y] (fill the frame, keep the point x y of the clip, 0.5 0.5
-          the centre); freezeAt holds one real frame; speed retimes (help
-          overlay); duration on a silent clip cuts it or holds its last frame;
+          the centre); freezeAt holds one real frame; speed retimes (overlay.md); duration on a silent clip cuts it or holds its last frame;
           device puts it in a browser or phone frame or a plain framed
           window (slides.md).
 
@@ -97,7 +96,7 @@ recognizable landmark before focusing on it. docs/directed-scenes.md maps this i
 worked scenes with camera and animation effects.
 
 Build the whole film with agentic-screencast build story.md --out film.mp4. The compact result identifies the detailed report next to the file.
-      and voice without generating files or calling an engine
+  build story.md --check   preview the frame, scenes and voice without synthesis
   build --source story.md --out film.mp4   the whole film; scenes that did
       not change come from the cache (a page scene's key covers the page and
       the files it links by relative path: images, styles, scripts, fonts)
@@ -105,16 +104,16 @@ Build the whole film with agentic-screencast build story.md --out film.mp4. The 
       in the film (no transitions, no stills)
   build --keys-only                        voice every beat (a network engine
       charges for it) and print each beat's synthesis text, key and length,
-      without drawing frames
+      without drawing frames. It does not record camera moves. When a retake is pending, use estimatedDuration only as a forecast. An unknown segment key or cache result is null.
   build --narration spoken|silent         check the requested sound before
       generation. Silent needs the stub and exports without an audio stream.
   build --lang ru | --format vertical      a translation, a vertical cut of a
       landscape scenario (vertical.md)
-beside the film as <film>.report.json: each scene's start and end, beats,
+The full report beside the film is <film>.report.json. It contains each scene's start and end, beats,
 stills, marks, audio, audit, warnings and timing. audit compares decoded
 video frames and final audio/video durations with the scene timeline, and
 WebVTT chapter cues with the named parts. Its issues have stable codes and
-measured values; each is also printed as a warning on stderr. A peak above
+measured values. Use --details for progress logs. A peak above
 -1 dBTP after AAC correction fails the build.
 AGENTIC_SCREENCAST_DEBUG=1 adds the stack. The header's frame (width,
 height, fps, scale) and encode (crf, preset, pix, audio bitrate) set the

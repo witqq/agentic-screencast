@@ -1,23 +1,21 @@
 // Сверка инвентаря с самим инструментом: каждый вид сцены, каждое поле сцены и шапки, каждая
 // команда и каждое правило lint названы в features.md и features.ru.md. Запуск из корня
 // репозитория после npm run build: node website/landing-base/check-inventory.mjs
-import { execFileSync } from "node:child_process";
+import { sceneSchema } from "../../dist/compiler.js";
+import { FILM_FIELDS } from "../../dist/source.js";
+import { atlasCatalog } from "../../dist/atlas.js";
+import { RULES } from "../../dist/rules.js";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const cli = resolve(here, "..", "..", "dist", "agentic-screencast.js");
-const schema = JSON.parse(execFileSync("node", [cli, "schema"], { encoding: "utf8" }));
-const help = execFileSync("node", [cli, "help"], { encoding: "utf8" });
-const vertical = execFileSync("node", [cli, "help", "vertical"], { encoding: "utf8" });
-const source = readFileSync(resolve(here, "..", "..", "src", "source.ts"), "utf8");
-
+const schema = sceneSchema();
 const kinds = Object.keys(schema.$defs);
 const sceneFields = [...new Set(kinds.flatMap((k) => Object.keys(schema.$defs[k].properties ?? {})))];
-const filmFields = JSON.parse(`[${/FILM_FIELDS = \[([^\]]+)\]/.exec(source)[1]}]`);
-const commands = [...new Set([...help.matchAll(/^\s+agentic-screencast ([a-z|-]+)/gm)].flatMap((m) => m[1].split("|")))];
-const rules = [...vertical.matchAll(/\(([a-z]+(?:-[a-z]+)+)\)/g)].map((m) => m[1]);
+const filmFields = FILM_FIELDS;
+const {commands} = atlasCatalog();
+const rules = Object.keys(RULES);
 
 let failed = 0;
 for (const file of ["features.md", "features.ru.md"]) {

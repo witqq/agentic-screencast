@@ -181,8 +181,7 @@ never less than about 5/6 s per event [24].
 
 **How to write it here.** `text:` on a slide sets a kinetic style for the title and body: `rise`,
 `spin`, `fly`, `slide`, `zoom`, `bounce`, `glitch`, `beat`, `aurora`, `sparkle`,
-`swarm`, `drop`, `wave`, `split`, `flip`, `blur`, `swirl`, `flap`, `arc` (`help
-slides` says what each does); the fast ones smear along their path as a shutter would, and settle
+`swarm`, `drop`, `wave`, `split`, `flip`, `blur`, `swirl`, `flap`, `arc` (`references/slides.md` says what each does); the fast ones smear along their path as a shutter would, and settle
 sharp; a merged name is refused with the one to write (`references/slides.md`). Overlay titles take `style: rise | slam | type | split` or any of the
 same styles; cards take `reveal`. `slides.counter` and `slides.number` roll their numbers; karaoke
 captions light each word as it is spoken. `enter: mask` raises each item from under its own lower
@@ -228,8 +227,7 @@ pass, a riser before a reveal, a click under every shown click — each once, no
 before a beat (the pre-hit); `sfx`, `flash`, `shake` and `rgb` (the colour channels split and come
 back) take music anchors (`m16`) as well as scene anchors; `text: beat` lands a phrase word by word
 on the music's beats; `pace: calm | brisk | snap` sets a slide's tempo, so a fast run can be
-followed by a calm scene; `speechAt` lets a hit come before the voice (`references/sound.md`, `help
-transitions`, `references/overlay.md`, `references/slides.md`).
+followed by a calm scene; `speechAt` lets a hit come before the voice (`references/sound.md`, `references/transitions.md`, `references/overlay.md`, `references/slides.md`).
 
 ## A living frame
 
@@ -242,8 +240,7 @@ purpose (visual design, "The tool's own defaults"). The quiet one is `grid`; `wa
 others say something and belong where that is the point: `rays` and `lamp` — a solemn reveal of a
 title; `meteors` — depth and energy at night; `flicker` —
 technical and alive; `beams` — flow, data, AI; `warp` — speed, a breakthrough; `vortex` — a pull
-into the middle, a call to action; `aurora`, `particles`, `bokeh` — atmosphere. `build --check`
-counts every one of them but `grid` and `waves` as a decorative background. `overlay.glints` for a
+into the middle, a call to action; `aurora`, `particles`, `bokeh` — atmosphere. Check whether the background holds the eye longer than the subject. `overlay.glints` for a
 sheen, `overlay.bursts` for confetti and sparks, `look: {"grain": …}` for grain.
 
 ## Effect vocabulary

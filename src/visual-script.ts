@@ -124,6 +124,6 @@ export async function visualScript(path: string, input: Source, options: {
   });
   return { timing: receipt ? "measured" : "estimated", timebase: "scene seconds",
     ...(joins && { joins, joinTiming: "Beat margins in scene seconds include transition time. Review windows use film seconds. These timings do not measure acoustic silence." }),
-    ...(options.audience ? { scope: receipt ? "Narration probes, sampled captions and object text. Authored fields describe source material. Use review --film for local export observations."
-      : "Planned speech, captions and authored fields. Use review --film after export. Occlusion cannot be established from text." } : {}), scenes };
+    ...(options.audience ? { scope: receipt ? "Narration probes, sampled captions and object text. Authored fields describe source material. Use review film.mp4 for local export observations."
+      : "Planned speech, captions and authored fields. Use review film.mp4 after export. Occlusion cannot be established from text." } : {}), scenes };
 }

@@ -28,9 +28,7 @@ mesh gradient is the heir of the indigo gradient; dithering and ASCII art are th
 template; quality needs a positive standard — material, depth, composition and considered motion.
 Film craft 48 gives the corresponding recommendation for a film whose concept does not serve its purpose.
 
-**Interpreting the signs.** The source proposes a four-sign threshold [1], but a count cannot establish the quality of a film. Each sign can also be an intentional choice. Judge whether the material, hierarchy, movement and reading work for this subject; do not remove effects simply to reduce the count. `agentic-screencast build --check` counts the signs a scenario shows in its `cliches`
-field, and `agentic-screencast frames` names an ordinary drawn frame with an empty third in `empty`
-(trailer cards are intentionally sparse); the rest only the frames show.
+**Interpreting the signs.** The source proposes a four-sign threshold [1], but a count cannot establish the quality of a film. Each sign can also be an intentional choice. Judge whether the material, hierarchy, movement and reading work for this subject; do not remove effects simply to reduce the count. Review the choices in context. A reported empty area can be intentional, for example on a sparse trailer card.
 
 ## Catalogue of clichés and their cure
 
