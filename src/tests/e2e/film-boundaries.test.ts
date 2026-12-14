@@ -49,6 +49,23 @@ test("bad inputs never send speech and a late failure preserves the prior export
  const ok=build(head+"audio: false\n"+page+"duration: 2");
  assert.equal(ok.status,0,ok.stderr);
  const original=readFileSync(file("film.mp4")),report=readFileSync(file("film.report.json"));
+ const video="## clip · video\nfile: film.mp4\n";
+ const incoming=(kind:string)=>'transition: '+JSON.stringify({kind,element:"#card",duration:0.5})+"\n\nTwo.";
+ for(const kind of ["morph","zoom","mask"]) {
+   const r=build(head+voice+video+"\nOne.\n\n"+page+incoming(kind),"effects.mp4");
+   assert.equal(JSON.parse(r.stdout).status,"blocked");
+   assert.match(r.stdout,new RegExp("trip.*clip.*"+kind));
+ }
+ assert.match(build(head+voice+page+"\nOne.\n\n"+video+incoming("morph"),"effects.mp4").stdout,/clip.*trip.*morph/);
+ assert.match(build(head+voice+video+'overlay: {"loupe":[{"at":0.2,"target":"#card"}]}\n\nOne.',"effects.mp4").stdout,/clip.*loupe/);
+ const empty=build(head+voice+video+'freezeAt:\noverlay: {"loupe":[{"at":0.2,"target":"#card"}]}\n\nOne.',"effects.mp4");
+ assert.equal(JSON.parse(empty.stdout).status,"blocked");
+ assert.match(empty.stdout,/freezeAt.*clip/);
+ assert.ok(!existsSync(file("requests")));
+ const accepted=build(head+'audio: false\n'+video+'duration: 2\n\n'+page+'duration: 2\ntransition: {"kind":"zoom","at":[0.5,0.5],"duration":0.4}',"effects.mp4");
+ assert.equal(accepted.status,0,accepted.stderr);
+ const frozen=build(head+"audio: false\n"+video+"freezeAt: 0\nduration: 1","held.mp4");
+ assert.equal(frozen.status,0,frozen.stderr);
  const same=build(head+voice+"## clip · video\nfile: film.mp4\n\nOne.");
  assert.equal(same.status,2);
  for (const [source,flags,jobs,reason] of [

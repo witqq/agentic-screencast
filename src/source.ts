@@ -57,7 +57,7 @@ import { parseOverlay, type SceneOverlay } from "./overlay.js";
 import { resolveTheme, SCHEMES, type Scheme, type ThemeInput } from "./theme.js";
 import { filmTimeOf, parseSpeed, type SpeedStep } from "./speed.js";
 import { msg, useLang } from "./msg.js";
-import { CUT, parseTransition, ZOOM, type Transition } from "./transition.js";
+import { AIMED, CUT, MORPH, parseTransition, ZOOM, type Transition } from "./transition.js";
 import { anchorSeconds, estimateBeats, parseSpotlight, spotlightItems, type Spotlight } from "./spotlight.js";
 import { parseStills, type Still } from "./stills.js";
 import { isMarkReference, marksOf, resolveMark, resolveMarks, trimMarks, type AutoZoom, type Trim } from "./marks.js";
@@ -919,7 +919,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     prose = [];
   };
 
-  const validateScene = (s: RawScene) => {
+  const validateScene = (s: RawScene, previous?: RawScene) => {
     try { spec(s); } catch (error) { err(s.__line ?? 0, (error as Error).message); }
     for (const { name, line } of fieldLines.get(s) ?? []) {
       if (!spec(s).fields.includes(name) && !COMMON.includes(name)) {
@@ -932,7 +932,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     function note(value: unknown): void {
       if (typeof value === "string" && /^b\d+/i.test(value)) timed.push(value);
     }
-    if (s.provider === "video" && beats.some(beat => beat.focus)) throw new SourceError("DOM beat focus needs a rendered scene, not captured video.");
+    if (spec(s).video && beats.some(beat => beat.focus)) throw new SourceError("DOM beat focus needs a rendered scene, not captured video.");
     // Речь обязательна всем, кроме видов, объявивших себя молчаливыми:
     // ею задаётся длина сцены, и её отсутствие — почти всегда обрыв
     // сценария. У готового видео длину задаёт файл.
@@ -1106,7 +1106,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     if (s.fields.freezeAt !== undefined) {
       const freezeAt = Number(s.fields.freezeAt);
       if (!(missingMaterial && isMarkReference(s.fields.freezeAt.trim()))
-        && (!Number.isFinite(freezeAt) || freezeAt < 0))
+        && (!s.fields.freezeAt.trim() || !Number.isFinite(freezeAt) || freezeAt < 0))
         err(s.__line ?? 0, msg("source.freezeAt", { id: s.id }));
     }
     if (!beats.length && spec(s).silentOk && !spec(s).video && !s.fields.duration)
@@ -1122,7 +1122,9 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
         const overlay = missingMaterial ? s.fields.overlay
           .replace(/("area"\s*:\s*)"@[A-Za-z][\w-]*"/gu, '$1[0.1,0.1,0.2,0.2]')
           .replace(/("at"\s*:\s*)"@[A-Za-z][\w-]*(?:\s*[+-]\s*[\d.]+)?"/gu, '$1 0') : s.fields.overlay;
-        parseOverlay(overlay, overlayMoment(s.beats, s.fields, out.voice));
+        const layer = parseOverlay(overlay, overlayMoment(s.beats, s.fields, out.voice));
+        if (spec(s).video && s.fields.freezeAt === undefined && layer.loupe?.some(l => l.target))
+          throw new Error(msg("build.loupeTarget",{id:s.id}));
       }
       catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
     }
@@ -1132,6 +1134,10 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     if (s.fields.transition) {
       try {
         const t = parseTransition(s.fields.transition);
+        if (previous && t.kind === MORPH && (spec(previous).video || spec(s).video))
+          throw new Error(msg("source.morphClip",{previous:previous.id}));
+        if (previous && AIMED.includes(t.kind) && t.element && !t.at && spec(previous).video)
+          throw new Error(msg("source.aimedClip",{kind:t.kind,previous:previous.id}));
         if (t.sound && !existsSync(resolve(out.dir, t.sound))) throw new Error(msg("source.transitionSound", { file: t.sound }));
       } catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
     }
@@ -1286,7 +1292,11 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
           }
           out.frame = frame;
         }
-        else if (key === "encode") out.encode = objectOf(value!, "encode") as Encode;
+        else if (key === "encode") {
+          const encode = objectOf(value!, "encode");
+          onlyKeys(encode, ["crf","preset","pix","audio"], "encode");
+          out.encode = encode;
+        }
         // Тема пишется именем (`theme: synthwave`), набором переменных
         // или тем и другим (`{"preset":"noir","--acc":"#fff"}`). Разрешается
         // она СРАЗУ: дальше по течению тема — всегда плоский набор, и ни
@@ -1337,7 +1347,8 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
           if (raw === "true") out.motionBlur = { samples: 6, shutter: 0.5 };
           else {
             try {
-              const v = objectOf(raw, "motionBlur") as { samples?: unknown; shutter?: unknown };
+              const v = objectOf(raw, "motionBlur");
+              onlyKeys(v, ["samples","shutter"], "motionBlur");
               const samples = v.samples === undefined ? 6 : Number(v.samples);
               const shutter = v.shutter === undefined ? 0.5 : Number(v.shutter);
               if (!Number.isInteger(samples) || samples < 2 || samples > 16) throw new Error(msg("source.motionBlurSamples"));
@@ -1353,7 +1364,8 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
           try { out.look = parseLook(value!); lookLine = n; } catch (e) { err(n, String((e as Error).message)); }
         } else if (key === "emoji") {
           try {
-            const v = objectOf(value!, "emoji") as { dir?: unknown };
+            const v = objectOf(value!, "emoji");
+            onlyKeys(v, ["dir"], "emoji");
             if (typeof v.dir !== "string" || !v.dir.trim()) throw new Error(msg("source.emojiDir"));
             out.emoji = { dir: v.dir.trim() };
           } catch (e) { err(n, String((e as Error).message)); }
@@ -1382,8 +1394,8 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
   }
   opts.beforeSceneValidation?.(out, out.scenes);
   const problems: string[] = [];
-  for (const raw of out.scenes) if (!directed.has(raw)) {
-    try { validateScene(raw); }
+  for (const [index,raw] of out.scenes.entries()) if (!directed.has(raw)) {
+    try { validateScene(raw,out.scenes[index-1]); }
     catch (error) { problems.push(raw.id + ": " + (error as Error).message); }
   }
   if (problems.length) throw new SourceError(problems.join("\n"));
@@ -1601,7 +1613,7 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR,
       ...(s.pageInput ? {pageInput:s.pageInput} : {}),
       ...(f.tail ? { tail: Number(f.tail) } : {}),
       ...(f.duration ? { duration: Number(f.duration) } : {}),
-      ...(f.freezeAt ? { freezeAt: Number(f.freezeAt) } : {}),
+      ...(f.freezeAt !== undefined ? { freezeAt: Number(f.freezeAt) } : {}),
       ...(stop && isMarkReference(stop.trim()) ? { freezeMark: stop } : {}),
       ...(f.fit ? { fit: parseFit(f.fit) } : {}),
       ...(spec.video && (f.from !== undefined || f.to !== undefined) ? { trim: { from: Number(f.from ?? 0), ...(f.to !== undefined ? { to: Number(f.to) } : {}) } } : {}),

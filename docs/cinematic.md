@@ -19,7 +19,7 @@ agentic-screencast frames --source story.md --scene value --at result --out pric
 agentic-screencast animatic --source story.md --scene value
 ```
 
-Open the file named in the animatic output. The sample combines the main action and nearby cuts in about six seconds. It uses the neighbouring scenes, a local timing voice and any enabled music and accents. Without `--scene`, it takes the first scene with `climax: true`, otherwise the one with the most beats. It reuses recorded clips. Add `--narration silent` for zero audio streams. Only `animatic --narration spoken` uses the film's real voice, which may incur charges.
+Read `target`, `scenes`, `windows`, `duration`, `voice`, `audio` and `approximate` in the JSON result for coverage and timing limits. The MP4 at `out` is a preview for a person. For text observations of the complete export, read the `timeline` file returned by `build`. The sample combines the main action and nearby cuts in about six seconds. It uses the neighbouring scenes, a local timing voice and any enabled music and accents. Without `--scene`, it takes the first scene with `climax: true`, otherwise the one with the most beats. It reuses recorded clips. Add `--narration silent` for zero audio streams. Only `animatic --narration spoken` uses the film's real voice, which may incur charges.
 
 Choose a starter only if it matches the task. Use --cinematic for staged motion. All starters use story.md. Use --format vertical or --format square to set the frame, --lang for language. Localize both speech and the visible HTML.
 
@@ -98,6 +98,6 @@ agentic-screencast build --source story.md --narration silent --out bakery.mp4
 agentic-screencast review bakery.mp4 --around value
 ```
 
-`build --only value` lets you iterate on one scene while keeping the timing allowance for its neighbours. Use a full build for delivery. Keep its report, source pages, referenced assets and mark files intact. `--timing-from` verifies the export and inputs before returning measured timing or the actual frame. Read [the timeline](workflows.md#read-the-cut-as-text) across the change. Check how long the viewer has to understand why four loaves are enough. State any missing visual evidence.
+`build --only value` lets you iterate on one scene while keeping the timing allowance for its neighbours. Use a full build for delivery. Keep its report, source pages, referenced assets and mark files intact. `frames --timing-from film.mp4` verifies the export and inputs before extracting the frame. Read [the timeline](workflows.md#read-the-cut-as-text) across the change. Check how long the viewer has to understand why four loaves are enough. State any missing visual evidence.
 
 For other ways to stage a change, open the editable [type](../example/motion/kinetic-typography.md), [mask](../example/motion/masked-reveal.md), [mechanism](../example/motion/mechanism-data.md), [continuity](../example/motion/transformation-continuity.md) and [portrait](../example/motion/vertical-reel.md) examples with their sibling `pages/` folder.

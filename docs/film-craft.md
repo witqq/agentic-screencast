@@ -129,7 +129,7 @@ brackets can add emphasis while related objects and labels stay visible; use
 
 ## 19. Screen recording has its own frame budget — measure it
 
-For visibly uneven motion in a capture, compare unique frames during actual movement with the source’s own redraw rate. Use `mpdecimate` with the FFmpeg binary listed by `AGENTIC_SCREENCAST_HOME`. In the canvas measurements below, fewer than roughly 60 distinct frames over five seconds of movement signalled a problem. Exclude intentional holds and discrete state changes from this heuristic.
+For visibly uneven motion in a capture, compare unique frames during actual movement with the source’s own redraw rate. Use `mpdecimate` with the FFmpeg binary bundled by `ffmpeg-static`. In a project with Screencast installed locally, print the executable path with `node -p "require('node:module').createRequire(require.resolve('agentic-screencast/package.json'))('ffmpeg-static')"`. In the canvas measurements below, fewer than roughly 60 distinct frames over five seconds of movement signalled a problem. Exclude intentional holds and discrete state changes from this heuristic.
 
 The recorder is rarely the bottleneck; the page is. Measured on an Apple-silicon laptop with 3000
 moving figures, 5 seconds, 1280×720: a headless take held the ceiling of 125 unique frames (25 per

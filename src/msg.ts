@@ -17,6 +17,8 @@ export type Lang = "en" | "ru";
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "visualScript.scope": "visualScript: choose scene for one shot or around to include its neighbours.",
+  "visualScript.voiceFilm": "visualScript: choose voice for estimates or film to use the export timings.",
   "cli.aroundSpeech": "Use --around with visualScript or audienceParagraphs, without --scene",
   "device.form": "device: expected «browser [url]», «phone» or JSON",
   "device.kind": "device.kind: expected {kinds}",
@@ -296,6 +298,8 @@ const en: Dict = {
   "build.freezePast": "freezeAt is past the end of {id}",
   "build.cameraEmpty": "scene {id}: camera area [{area}] is nearly empty (contrast {contrast} < {minimum}); point it at the subject",
   "build.sfxTempo": "sfx, flash or shake at {at}: a music beat needs a tempo; no rhythm was heard in the music, so name music.bpm in the header",
+  "source.morphClip": "transition from {previous}: morph needs a shared element in two rendered pages. For a video clip choose cut or a point-based zoom.",
+  "source.aimedClip": "transition from video {previous}: {kind} cannot select an HTML element in a clip. Replace element with at: [x,y] in frame fractions.",
   "build.morphVideo": "scene {id}: a morph joins two drawn scenes (slides or pages), not a clip",
   "build.morphElement": "scene {id}: morph element {element}: {why}",
   "frames.source": "source {path}: {why}",
@@ -551,6 +555,8 @@ const en: Dict = {
 };
 
 const ru: Dict = {
+  "visualScript.scope": "visualScript: укажите scene для одной сцены или around для сцены с соседними.",
+  "visualScript.voiceFilm": "visualScript: укажите voice для оценки или film для времени из готового ролика.",
   "cli.aroundSpeech": "Используйте --around с visualScript или audienceParagraphs, без --scene",
   "device.form": "device: ожидается «browser [url]», «phone» или JSON",
   "device.kind": "device.kind: выберите {kinds}",
@@ -830,6 +836,8 @@ const ru: Dict = {
   "build.freezePast": "freezeAt выходит за конец клипа сцены {id}",
   "build.cameraEmpty": "сцена {id}: область камеры [{area}] почти пуста (контраст {contrast} < {minimum}); наведите её на предмет",
   "build.sfxTempo": "sfx, flash или shake в момент {at}: музыкальной доле нужен темп; ритм не найден, поэтому укажите music.bpm в шапке",
+  "source.morphClip": "переход от {previous}: для morph нужен общий элемент на двух страницах. Для клипа выберите cut или zoom по координатам.",
+  "source.aimedClip": "переход от видео {previous}: {kind} не найдёт HTML-элемент в записи. Замените element на at: [x,y] в долях кадра.",
   "build.morphVideo": "сцена {id}: морф соединяет две нарисованные сцены (слайды или страницы), а не клип",
   "build.morphElement": "сцена {id}: элемент морфа {element}: {why}",
   "frames.source": "источник {path}: {why}",

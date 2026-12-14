@@ -21,7 +21,7 @@ Use `@focus` for a moving subject, `@hold` for a stable frame around a readable 
 
 If a shot fails, distinguish the words, the address and the time. Leaving out the old rule needs a script edit. Highlighting multiplication during an explanation of equality needs a target edit. Hiding the right line behind the caption needs a layout edit. The inspector can locate a real but irrelevant expression. Only comparing the source, the statement and the visible change establishes relevance.
 
-A standalone page can expose a log under disclosure. A filmed passage must supply the relevant entry itself. Inspect the selected composition before the shot, then use `visualScript --audience --timing-from film.mp4` and the build observations to check timing and placement. Inspect the local frame at the cue, respecting any explicit review restrictions. Page preview time is illustrative. The build rebinds the steps to measured speech. Keep print and reduced-motion versions useful by preserving the final meaning in the page.
+A standalone page can expose a log under disclosure. A filmed passage must supply the relevant entry itself. Inspect the selected composition before the shot, then read the build timeline and `review film.mp4 --around id --audience` for the text observed near the cue. Flag any placement that the samples cannot establish. Page preview time is illustrative. The build rebinds the steps to measured speech. Keep print and reduced-motion versions useful by preserving the final meaning in the page.
 
 ## Orient the viewer before focusing on a detail
 

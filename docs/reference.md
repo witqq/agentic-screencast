@@ -212,11 +212,13 @@ Add `--audience` for [a blind retelling](workflows.md#read-the-cut-as-text). It 
 
 ### Review a join
 
-Use `review film.mp4 --around id` instead of `--scene id` to see the immediate shots on either side, including silent ones. Add `--audience` to keep the audience channels. The speech-only form `audienceParagraphs(plan, id)` follows the nearest spoken passages instead.
+Use `review film.mp4 --around id` instead of `--scene id` to see the immediate shots on either side, including silent ones. Add `--audience` to keep the audience channels. Use `--json` to read the timeline as `entries`.
+
+For join boundaries, import `parseSource` and `visualScript` from `agentic-screencast/compiler`. Use `await visualScript(path, parseSource(path), {around: id, film})` with the source path, scene ID and full MP4 path. Omit `film` for an estimate before the build.
 
 Each entry in `joins` names the departing and incoming scenes, the incoming chapter when present and the transition. A transition kind of `none` leaves scene fades in effect. `afterLastBeat` and `beforeFirstBeat` are seconds between the beat boundaries and the respective scene edges, omitted on sides without beats. Transition time can occupy these margins. They do not measure silence inside the recordings.
 
-With `--timing-from film.mp4`, the interval from `review.start` to `review.end` in film seconds covers the last outgoing beat and the first incoming beat. A side without beats contributes its entire shot. The window includes the full transition even if the arriving line finishes earlier. `review.nextSceneStart` marks the incoming scene start, which can overlap the previous scene. A rendered transition can have its own `filmStart`. Estimates omit playback windows. This command never synthesises speech.
+With `film`, the interval from `review.start` to `review.end` in film seconds covers the last outgoing beat and the first incoming beat. A side without beats contributes its entire shot. The window includes the full transition even if the arriving line finishes earlier. `review.nextSceneStart` marks the incoming scene start, which can overlap the previous scene. A rendered transition can have its own `filmStart`. Estimates omit playback windows. This function never synthesises speech.
 
 ### Check a frame
 
@@ -282,7 +284,7 @@ A scene is a block: a heading with an identifier and a kind, several
 "key: value" fields, then speech as ordinary paragraphs without quotes. It can
 be prepared by an agent or a person, and the engine receives the text to voice.
 
-A paragraph normally forms one beat. A line containing `@moment name` starts a measured part, including inside the paragraph. Names are unique within each scene. A `~` line replaces the speech of that part. Use `visualScript` to see the sequence of text, spoken form, focus and Report actions. A beat has its own
+A paragraph normally forms one beat. A line containing `@moment name` starts a measured part, including inside the paragraph. Names are unique within each scene. A `~` line replaces the speech of that part. Use `visualScript` from `agentic-screencast/compiler` to see the sequence of text, spoken form, focus and Report actions. A beat has its own
 recording, its own length and its own cache key; the scene duration is the sum of the beats
 plus a tail. Re-recording one beat does not touch its neighbours. A line starting with `~`
 sets the spoken variant of its beat: the ordinary text stays on screen and in front of the
@@ -772,8 +774,7 @@ An explicit SpeechKit `key_env` restricts lookup to that variable in the environ
 with an ASCII letter or underscore, then use ASCII letters, digits, underscores, dots or
 hyphens. `OPENAI_API_KEY` is reserved for OpenAI regardless of case.
 
-`AGENTIC_SCREENCAST_HOME` shows `openaiKeyFile` and `speechkitKeyFile` where supported,
-even before setup. The files `~/.config/agentic-screencast/openai.key` and
+On macOS and Linux the files `~/.config/agentic-screencast/openai.key` and
 `~/.config/agentic-screencast/speechkit.key` are shared across projects, independent of
 `AGENTIC_SCREENCAST_HOME`. They contain plain text (file mode `0600`, directory `0700`,
 no symlinks). Programs running as the owner can read them. The engine does not export

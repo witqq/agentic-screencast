@@ -21,12 +21,12 @@ export async function visualScript(path: string, input: Source, options: {
 }) {
   let receipt: Receipt | undefined;
   if (options.film) {
-    if (options.voice) throw new Error("Use --voice-json for estimates or --timing-from for an existing film.");
+    if (options.voice) throw new Error(msg("visualScript.voiceFilm"));
     const report = JSON.parse(await readFile(options.film.replace(/\.[^./]+$/u, "") + ".report.json", "utf8"));
     input = (await verifyDeliveryReport(path, options.film, report)).source;
     receipt = report;
   }
-  if (options.around !== undefined && options.scene !== undefined) throw new Error(msg("cli.aroundSpeech"));
+  if (options.around !== undefined && options.scene !== undefined) throw new Error(msg("visualScript.scope"));
   const selected = input.scenes.filter(s => !options.scene || s.id === options.scene);
   if (!selected.length) throw new Error("Unknown scene: " + options.scene);
   const source = { ...input, scenes: selected };

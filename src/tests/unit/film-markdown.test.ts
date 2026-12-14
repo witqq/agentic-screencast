@@ -67,3 +67,21 @@ Board here.
   assert.throws(() => read(source.replace("target: door","traget: door")),/traget/);
   assert.equal(read("# Trip\n## Platform\n\nWait here.").scenes[0]?.kind,"hero");
 });
+
+test("closed film settings reject typos and leave author data and voice options open", t=>{
+ const dir=mkdtempSync(join(tmpdir(),"sc-fields-"));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const file=join(dir,"story.md");
+ const read=(header:string)=>{
+   writeFileSync(file,"# Notice\n"+header+"\n\n## Welcome\n\nCome in.\n");
+   return parseSource(file);
+ };
+ for(const [field,typo] of [["encode","perset"],["motionBlur","samplees"],["emoji","dire"]] as const)
+   assert.throws(()=>read(field+": "+JSON.stringify({[typo]:4})),new RegExp(field+".*"+typo));
+ const valid=read('encode: {"preset":"fast","crf":22}\nmotionBlur: {"samples":4}\nemoji: {"dir":"icons"}\ndata: {"label":"free"}\nvoice: {"engine":"custom","accent":"local"}');
+ const pitch=toPitch(valid);
+ assert.equal(pitch.encode?.preset,"fast");
+ assert.equal(pitch.motionBlur?.samples,4);
+ assert.equal(pitch.emoji?.dir,"icons");
+ assert.equal(valid.voice?.accent,"local");
+});

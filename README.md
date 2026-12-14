@@ -133,7 +133,7 @@ By default, cache, recordings, and output live in `.agentic-screencast/` under t
 
 For OpenAI, try `agentic-screencast build --check story.md --voice-json '{"engine":"openai","name":"marin"}'`. Planning is free. Building sends uncached narration to the selected service and can incur charges. Tell listeners when the voice is AI-generated.
 
-On macOS or Linux, run `agentic-screencast voices --setup openai` or `agentic-screencast voices --setup speechkit` on your own machine. Open the printed local link and enter your key there. The form saves a private plain-text file outside the project. Run `AGENTIC_SCREENCAST_HOME` to locate it. The environment and local `.env` take priority. For Windows or automation set `OPENAI_API_KEY` or `CLOUD_KEY` in the environment. See `references/voice.md` and [voice permissions](docs/workflows.md#voice-and-permissions).
+On macOS or Linux, run `agentic-screencast voices --setup openai` or `agentic-screencast voices --setup speechkit` on your own machine. Open the printed local link and enter your key there. The form saves a private plain-text file outside the project. The paths are `~/.config/agentic-screencast/openai.key` and `~/.config/agentic-screencast/speechkit.key`. Keep their contents private. The environment and local `.env` take priority. For Windows or automation set `OPENAI_API_KEY` or `CLOUD_KEY` in the environment. See `references/voice.md` and [voice permissions](docs/workflows.md#voice-and-permissions).
 
 Keep secrets out of chat, scenarios and command arguments. Voice data contributes to cache identity and build reports. Local voices and the silent draft need no API key.
 
