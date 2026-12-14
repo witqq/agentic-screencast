@@ -49,6 +49,7 @@ interface Window {
     captionLines(): { lines: number; text: string };
     /** текст страницы за безопасной зоной ленты в кадре как есть */
     outsideSafe(safe: { top: number; bottom: number; left: number; right: number }): Array<{ text: string; side: string }>;
+    clippedRect: typeof import("./dom-visibility.js").clippedRect;
     /** текст, видимый в кадре сейчас: страница и слой */
     visibleText(clip?: import("./dom-visibility.js").CaptureRect): string;
     floor(): number;

@@ -215,7 +215,7 @@ export function filmReading(report:Report, {source,receipt}:Verified, signals:Si
       add(change.at - 0.25, "picture", "largest sampled change " + percent(change.fraction)
         + " · centre x " + percent(change.x) + ", y " + percent(change.y), change.at);
     }
-    let previous = "", lastCaption = "", lastObject = "";
+    let previous = "", lastCaption = "", lastObject = "", lastIsland = "", islandGap = false;
     for (const sample of scene.frameObservations ?? []) {
       if (!Number.isInteger(sample.frame) || sample.frame < 0 || sample.frame >= scene.frames) continue;
       const at = (Math.round(start * fps) + sample.frame) / fps;
@@ -234,11 +234,17 @@ export function filmReading(report:Report, {source,receipt}:Verified, signals:Si
       }
       if (text !== previous) {
         if (text) add(at, audience ? "screen" : scene.observationStage === "screen-overlay-before-encoding" ? "overlay" : "layout", text);
-        else if (previous) add(at, "gap", "[no text sampled]");
+        else if (previous && !lastIsland && !sample.islandText && !sample.islandGap) add(at, "gap", "[no text sampled]");
         previous = text;
       }
+      const island = clean(sample.islandText ?? "");
+      if (island && island !== lastIsland) add(at, audience ? "screen" : "model", island);
+      if (sample.islandGap && !islandGap) add(at, "gap", "[no text sampled inside a visible model]");
+      else if (lastIsland && !island) add(at, "gap", "[model text no longer sampled]");
+      islandGap = !!sample.islandGap;
+      lastIsland = island;
     }
-    if (!scene.frameObservations?.some(f => f.layoutText || f.captionText))
+    if (!scene.frameObservations?.some(f => f.layoutText || f.captionText || f.islandText || f.islandGap))
       add(start, "gap", "No sampled screen text. Image content unknown.");
     for (const b of byScene.get(id) ?? []) {
       const until = b.start + b.spoken;

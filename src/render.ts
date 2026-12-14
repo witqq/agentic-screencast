@@ -8,7 +8,7 @@
 //   render.js --scene scene.json --frames-only --hash   (хеши кадров)
 //   render.js --scene scene.json --frames-only --at 1.2 (одиночный кадр)
 import { chromium } from "playwright";
-import { appliedFocusFailure, observePage } from "./frame-observation.js";
+import { appliedFocusFailure, observeIslands, observePage } from "./frame-observation.js";
 import type { RenderInput } from "./render-inputs.js";
 import { motionSampleTimes, mountScenePage, sceneClip, seekScenePage } from "./scene-browser.js";
 import { createHash } from "node:crypto";
@@ -420,6 +420,8 @@ export async function renderScene(
     if (o.readText !== undefined) {
       await seekScenePage(page, o.readText);
       text = await page.evaluate(() => window.__stage.visibleText());
+      const model = await observeIslands(page, await sceneClip(page, o));
+      if (model.islandText) text += " " + model.islandText;
     }
     // Текст за безопасной зоной ленты — в каждый названный момент, с наездом камеры.
     const outside: Array<{ t: number; text: string; side: string }> = [];
