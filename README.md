@@ -78,6 +78,8 @@ Use `@moment break-even` to name a beat. On an authored page, `@hold price` foll
 
 On `<html data-sc-page>`, use `window.renderAt(t, timeline)` for a seekable drawing. The optional [page helpers](docs/directed-scenes.md#javascript-on-the-scene-clock) compute progress and a shared crop. TypeScript authors can import `AuthoredPageTimeline` from `agentic-screencast/page`.
 
+For an explanation, [try the words alone and then the action](docs/directing.md#test-an-explanation-in-two-passes). The [reading intervals](docs/reference.md#reading-intervals) in the build timeline show how much of a hold remains outside transitions.
+
 ## Choose the material
 
 A bare heading such as `## Platform` gives you a styled slide. Give the scene a stable id and type to control the layout. Use `page` for HTML or `video` for a recording. A single shared page can render multiple states with `window.screencast.state` and `window.screencast.data`. A `motion.proof` scene directs a subject inside HTML or a recording. In a project with Report installed, `report` renders its source and keeps the selected composition in sync. [Source syntax](docs/reference.md#one-scenario) and [motion examples](docs/cinematic.md) show the details.

@@ -23,8 +23,7 @@ audience and engine. Prefer whole identifiers to mechanical CamelCase splitting 
 letter transliteration: a generic `ru-latin` table cannot know the intended reading of
 an API name. `ru-abbr` handles common abbreviations without transliterating all Latin
 words. Domain terms belong to the scenario's rules, not to the tool's generic sets.
-`docs/atlas.md` describes `say`, `translit`, `drop`, `cleanup`, `script`, `checkOrder`
-and `caseSensitive`. Dictionary matching respects Unicode letter/digit boundaries
+The dictionary runs `say`, `translit`, `drop` and `cleanup` in that order by default. To remove addresses before replacing terms, set `"order":["drop","say","translit","cleanup"]`. The `script` pattern selects text for transliteration. For field types and `caseSensitive`, use `pronunciationSchema()` from `agentic-screencast/compiler`. Dictionary matching respects Unicode letter/digit boundaries
 and tries longer keys first. Case matching is insensitive unless requested otherwise.
 
 Use a `~` line inside the same paragraph for a complete spoken variant:
@@ -42,12 +41,14 @@ name visible beside the actual code.
 
 ## Preview before synthesis
 
+For a local preview, import `parseSource` and `speechPlan` from `agentic-screencast/compiler`.
+Call `speechPlan(parseSource(path), voice)` with the Markdown source path. The optional
+`voice` object replaces the scenario voice. Omit it to use the declared voice. If the
+build uses `--voice-json`, pass the same settings as an object here.
 
-The preview returns `scenes[].id` and `beats[]` with `anchor`, original `text`, prepared
-`speech`, `preparation` and `spokenCharacters`. It neither invokes an engine nor writes
-an audio cache. `--voice-json` replaces the scenario's voice just as it does for build;
-use the same override when checking voice-specific rules. Plain `script` keeps printing
-the authored scenario. Previewing is an available tool, not an additional approval gate.
+Read `scenes[].beats[]` in order. Each beat includes its `anchor`, original `text`,
+prepared `speech`, `preparation` and `spokenCharacters`. This preview runs without
+calling the engine or writing an audio cache.
 
 Precedence is explicit beat `speech`, then rules named by `voice.rules`, then the film's
 `pronounce`. Voice rules replace film rules rather than merging them. Without rules the

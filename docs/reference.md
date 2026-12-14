@@ -210,6 +210,14 @@ Read the JSON result. `ready` means the technical checks passed. `draft` means a
 
 Add `--audience` for [a blind retelling](workflows.md#read-the-cut-as-text). It keeps sampled screen words, matching recording scripts, quiet intervals and gaps. It omits production names, filenames and technical diagnostics. The material itself can still be private. Use the build status for technical acceptance.
 
+### Reading intervals
+
+In the `timeline` returned by a full build, `reading` shows the part of each scene outside the two adjacent transition windows. Times on the left are film seconds. An overlap uses both edges. A transition that straddles the cut splits its frames between shots. If no time remains, the entry says so. A `beat gap` marks a stretch inside the window with no scheduled beat. A shot without beats says so on the reading line itself. `outside window` lists beats partly or wholly outside the interval. They may play in full.
+
+For an estimate before building, import `parseSource` and `visualScript` from `agentic-screencast/compiler` and read `(await visualScript(path, parseSource(path), {})).scenes`. For measured timing, pass `{film}` with the full MP4 path. Each scene's `reading` with status `known` gives `start`, `end` and `gaps` in scene seconds, and beat names in `clipped`. Estimates can change with take length, overlays and music alignment. Measured lengths use exact frame counts. Rounded report endpoints can differ by a millisecond.
+
+An unknown estimate gives `unknown-duration`. Use `{around: id}` for context. A projection with `{scene: id}` reports `isolated` because it removes neighbours before planning. By contrast, `review film.mp4 --scene id` retains both boundaries of the verified export. Audience readings omit these notes. A gap does not prove silence, visibility, stillness or understanding. [Apply this to an explanation](directing.md#test-an-explanation-in-two-passes).
+
 ### Review a join
 
 Use `review film.mp4 --around id` instead of `--scene id` to see the immediate shots on either side, including silent ones. Add `--audience` to keep the audience channels. Use `--json` to read the timeline as `entries`.
@@ -319,7 +327,7 @@ In the scene heading the provider comes before the dot and its kind after it:
 `## e1 · slides.compare`. A provider with a single kind is written without
 a dot: `## s09 · page`.
 
-Only `report` scenes need Agentic Report 1.0.0 or newer. Local HTML in a `page` scene works independently. For source contract 2 and precise timing of isolated models via `sample`, [install 1.0.0](directed-scenes.md#choose-the-report-compiler) in the film project or use its self-contained HTML in a `page` scene.
+Only `report` scenes need Agentic Report 1.0.0 or newer. Local HTML in a `page` scene works independently. For source contract 2 and precise timing of isolated models via `sample`, [install 1.1.0](directed-scenes.md#choose-the-report-compiler) in the film project or use its self-contained HTML in a `page` scene.
 
 | Kind | What for | Required fields |
 |---|---|---|
@@ -501,7 +509,7 @@ object:
 
 Your own set is an object of four optional parts: `say` (replacements
 of whole words), `translit` (letter-by-letter replacement), `drop` (what to throw out),
-`cleanup` (tidying up after replacements), plus `checkOrder` (the order of steps)
+`cleanup` (tidying up after replacements), plus `order` (the sequence of steps), `script` (the transliteration pattern)
 and `caseSensitive`. Terms of your own domain are added here, not to the
 tool.
 
@@ -512,7 +520,7 @@ rewritten.
 
 Read adjacent passages together before synthesis. Import `parseSource`, `speechPlan` and `audienceParagraphs` from `agentic-screencast/compiler`. Use `audienceParagraphs(plan)` for one paragraph per voiced scene or `audienceParagraphs(plan, id)` for the selected passage and its nearest spoken neighbours. Timed subtitles, karaoke and SRT split text within a recording. The static `bar` shows the scene caption all at once and may receive the advisory `overloaded-line`. SRT uses the display text even with a spoken override.
 
-Preview prepared speech with `const plan = speechPlan(parseSource("story.md"))` without invoking an engine. `docs/atlas.md` describes the dictionary format. Explicit beat speech bypasses rules; otherwise `voice.rules` replaces film `pronounce`. See [pronunciation](pronunciation.md) for examples, preserved identifiers and captions, measured anchors and karaoke limitations.
+Preview prepared speech with `const plan = speechPlan(parseSource("story.md"))` without invoking an engine. `pronunciationSchema()` from `agentic-screencast/compiler` describes the dictionary fields. Explicit beat speech bypasses rules; otherwise `voice.rules` replaces film `pronounce`. See [pronunciation](pronunciation.md) for examples, preserved identifiers and captions, measured anchors and karaoke limitations.
 
 A changed effective synthesis string changes that beat's audio cache key; adding unused header dictionary entries does not. Changes to voice data also change cache identity. `--keys-only` may synthesize missing audio and is not a free preview.
 

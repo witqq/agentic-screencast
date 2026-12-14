@@ -120,7 +120,9 @@ A named composition uses the same caption-free viewport for its overview, automa
 
 ### Choose the Report compiler
 
-For the packaged examples, source contract 2 and precise timing of isolated models through `sample`, use Node.js 24.18 or newer. Run `npm install --save-dev agentic-report@1.0.0` in the film project. Its compiler takes priority over one installed alongside Screencast. Ordinary `report` scenes and composition review with `visualScript` require Report 1.0.0 or newer.
+For the interactive comparisons in Report 1.1, start from `extensions/compare-cases` in the Report installation. Place the rule or conclusion that matters in a visible page heading or in narration. Text samples of the outer page may omit the content of an isolated frame. Use [reading intervals](reference.md#reading-intervals) to check where a step falls relative to both cuts.
+
+For the packaged examples, source contract 2 and precise timing of isolated models through `sample`, use Node.js 24.18 or newer. Run `npm install --save-dev agentic-report@1.1.0` in the film project. Its compiler takes priority over one installed alongside Screencast. Ordinary `report` scenes and composition review with `visualScript` require Report 1.0.0 or newer.
 
 Use a `report` scene to rebuild the Markdown when the source changes and inspect its cues with `visualScript`. If you already have self-contained HTML from that compiler, use `page: model.html` in a `page` scene. The model runtime travels inside the HTML. Rebuild the HTML after changing the source.
 

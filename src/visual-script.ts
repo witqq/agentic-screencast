@@ -1,3 +1,5 @@
+import { readingTime } from "./reading-time.js";
+import { DEFAULTS } from "./render.js";
 import { readFile } from "node:fs/promises";
 import { transitionWindow } from "./assemble.js";
 import { reviewCompositions } from "./provider/report.js";
@@ -11,7 +13,7 @@ import { specOf, toPitch, type Source } from "./source.js";
 import type { VoiceData } from "./voice/types.js";
 
 interface Receipt {
-  scenes: Array<{id:string; start:number; end:number; frameObservations?: Array<{beat:number; captionText?:string; focusedObjects?:Array<{id?:string; text:string}>}>}>;
+  scenes: Array<{id:string; frames:number; start:number; end:number; frameObservations?: Array<{beat:number; captionText?:string; focusedObjects?:Array<{id?:string; text:string}>}>}>;
   beats: Array<{scene:string; index:number; localStart:number; measuredDuration:number; speech:string; observation:unknown; narration?:unknown}>;
   audit:{expected:{fps:number}; measured:{audioStreams:number}};
 }
@@ -93,7 +95,11 @@ export async function visualScript(path: string, input: Source, options: {
     const authoredText = Object.fromEntries(fields.flatMap(key => raw.fields[key] ? [[key,raw.fields[key]]] : []));
     if (options.audience) return {id:scene.id, duration, spans,
       authoredText: Object.keys(authoredText).length ? authoredText : undefined };
-    return { id:scene.id, provider:raw.provider, kind:directed?.kind ?? raw.kind, duration,
+    // A standalone scene loses both neighbours during parsing. Never promise clear edges there.
+    const reading = options.scene ? { status: "isolated" as const } :
+      readingTime(actual ?? duration, spans, receipt?.audit.expected.fps ?? pitch.frame?.fps ?? DEFAULTS.fps,
+        i > 0 ? staged.transition : undefined, pitch.scenes[i + 1]?.transition);
+    return { id:scene.id, provider:raw.provider, kind:directed?.kind ?? raw.kind, duration, reading,
       material:raw.fields.report ?? raw.fields.page ?? raw.fields.file, target:raw.fields.target,
       captions, compositions, spans, events:directed?.events, camera:directed ? undefined : raw.fields.overlay,
       stills:raw.fields.stills, state:raw.fields.focus, transition:raw.fields.transition };
