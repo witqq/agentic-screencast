@@ -62,7 +62,7 @@ test("a push-in over a live take is performed by the browser and stays sharp", (
     + `## clip · video\nfile: take.webm\nduration: 3\nfade: none\n`
     + `overlay: {"camera":[{"at":0.4,"area":[0.06,0.1,0.34,0.4],"scale":2.4,"move":0.5,"hold":2}]}\n`);
   const build = (out: string, env: Record<string, string> = {}): string => {
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", out], { cwd: dir, encoding: "utf8",
+    const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", out], { cwd: dir, encoding: "utf8",
       env: { ...clean, AGENTIC_SCREENCAST_HOME: join(dir, ".home"), ...env } });
     assert.equal(r.status, 0, r.stderr.slice(-600));
     return r.stderr;

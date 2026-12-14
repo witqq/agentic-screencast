@@ -74,7 +74,7 @@ test("lint uses the same preparation and reports missing material and estimated 
 test("every genre creates a complete distinct arc with real material and a resolved default direction", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-new-"));
   try {
-    const entry = resolve(process.cwd(), "dist/agentic-screencast.js");
+    const entry = resolve(process.cwd(), "dist/tests/probe.js");
     const schema = spawnSync(process.execPath, [entry, "schema", "cinematic"], { encoding: "utf8" });
     assert.equal(schema.status, 0, schema.stderr);
     const validate = new Ajv().compile(JSON.parse(schema.stdout));

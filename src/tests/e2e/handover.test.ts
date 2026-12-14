@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 const rows = Array.from({ length: 12 }, (_, i) => `<p style="margin:10px 40px">Row ${i + 1} — revenue, costs and a note</p>`).join("");
 
 test("handover passes a clean film and fails an open checklist box or a scenario edited after the build", () => {
@@ -22,7 +22,7 @@ test("handover passes a clean film and fails an open checklist box or a scenario
     + `## p · page\npage: p.html\nfade: none\nstills: 50% | every 1s\n\nThe page shows the quarter row by row.\n\nEach row names a cost.\n`);
   writeFileSync(join(dir, "checklist.md"), "- [x] brief\n- [x] story\n");
   const env = { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") };
-  const b = spawnSync("node", [ENTRY, "build", "input.md", "--out", "draft.mp4", "--narration", "silent"], { cwd: dir, encoding: "utf8", env });
+  const b = spawnSync("node", [ENTRY, "build","--details", "input.md", "--out", "draft.mp4", "--narration", "silent"], { cwd: dir, encoding: "utf8", env });
   assert.equal(b.status, 0, b.stderr.slice(-400));
   const gate = (...flags: string[]): { status: number | null; verdict: string; failed: string[]; checks: string[] } => {
     const r = spawnSync("node", [ENTRY, "handover", ...flags, "input.md", "--film", "draft.mp4"], { cwd: dir, encoding: "utf8", env });

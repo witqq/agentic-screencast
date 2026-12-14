@@ -30,7 +30,7 @@ test("a page scene rebuilds when an image it loads changes, and stays cached whe
     <img src="img/a.png" style="display:block;width:100vw;height:100vh"></body>`);
   writeFileSync(join(dir, "story.md"), `# C\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n## a · page\npage: pages/p.html\nduration: 2\n`);
   const build = (): { cached: boolean; rgb: number[] } => {
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
+    const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr.slice(-500));
     const scene = (JSON.parse(r.stdout) as { scenes: Array<{ cached: boolean }> }).scenes[0]!;
     return { cached: scene.cached, rgb: centre(join(dir, "f.mp4")) };

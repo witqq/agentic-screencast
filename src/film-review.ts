@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { readFile, mkdir, rename, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { fileDigest, verifyDeliveryReport } from "./delivery.js";
@@ -22,7 +23,8 @@ type Scene = Span & { id: string; frames: number; frameObservations?: Sample[]; 
 type Beat = { scene: string; index: number; start: number; localStart: number; measuredDuration: number;
   spoken: number; text: string; speech?: string;
   narration?: ReturnType<typeof measureNarration> };
-interface Report {
+export interface Report {
+  result?: {status:string; accepted?:string[]};
   audit: FilmAudit; scenes: Scene[]; beats: Beat[]; narration?: string;
   marks?: { scene: string; mark: string; film: number }[];
   hits?: Partial<Record<"flash" | "shake" | "rgb", number[]>>;
@@ -70,28 +72,61 @@ function plannedMoves(dir: string, scene: PitchScene, beats: Beat[], shot: Scene
   return moves;
 }
 
+type Verified = Awaited<ReturnType<typeof verifyDeliveryReport>>;
+type Signals = Awaited<ReturnType<typeof exportSignals>>;
+const digest = (v:unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
+
+/** Cache reduced measurements only. The caller first validates the export
+ * and its inputs. Changing the sampler or the scene boundaries invalidates them. */
+export async function measureFilm(film:string, report:Report, proof:Verified, home:string) {
+  const hasAudio = report.audit.measured.audioStreams === 1;
+  const spans = report.scenes.map(({start,end}) => ({start,end}));
+  const version = digest(await readFile(new URL("./export-signals.js",import.meta.url),"utf8"));
+  const key = digest([version,proof.receipt.outputMd5,spans,hasAudio]);
+  const dir = resolve(home,"measurements");
+  const file = resolve(dir,key + ".json");
+  try {
+    const saved = JSON.parse(await readFile(file,"utf8"));
+    if (saved.hash === digest([key,saved.signals])) return saved.signals as Signals;
+  } catch (e) {
+    if (!(e instanceof SyntaxError) && (e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  }
+  const signals = await exportSignals(film,spans,hasAudio);
+  if (proof.receipt.outputMd5 !== await fileDigest(film,"md5")) throw new Error("Export changed during review.");
+  await mkdir(dir,{recursive:true});
+  const tmp = file + "." + randomUUID();
+  await writeFile(tmp,JSON.stringify({hash:digest([key,signals]),signals}),{flag:"wx",mode:0o600});
+  await rename(tmp,file);
+  return signals;
+}
+
 export async function reviewFilm(args: string[], defaultSource: string) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     source: { type: "string" }, film: { type: "string" }, scene: { type: "string" },
     around: { type: "string" }, json: { type: "boolean" }, audience: { type: "boolean" },
   } });
-  if (!values.film || positionals.length > (values.source === undefined ? 1 : 0) ||
-    (values.scene !== undefined && values.around !== undefined))
-    throw new Error("Use review --source story.md --film film.mp4 [--scene id | --around id] [--audience] [--json]");
-  const path = resolve(values.source ?? positionals[0] ?? defaultSource);
-  const film = resolve(values.film);
+  if ((values.film && positionals.length > (values.source ? 0 : 1)) || (!values.film && positionals.length !== 1)
+    || (values.scene !== undefined && values.around !== undefined))
+    throw new Error("Use review film.mp4 [--source story.md] [--scene id | --around id] [--audience] [--json]");
+  const path = resolve(values.source ?? (values.film ? positionals[0] : undefined) ?? defaultSource);
+  const film = resolve(values.film ?? positionals[0]!);
   const report: Report = JSON.parse(await readFile(film.replace(/\.[^./]+$/u, "") + ".report.json", "utf8"));
-  const { source, receipt } = await verifyDeliveryReport(path, film, report);
+  const verified = await verifyDeliveryReport(path, film, report);
+  const signals = await measureFilm(film,report,verified,process.env.AGENTIC_SCREENCAST_HOME ?? ".agentic-screencast");
+  return filmReading(report,verified,signals,values);
+}
+
+export function filmReading(report:Report, {source,receipt}:Verified, signals:Signals,
+  values:{scene?:string;around?:string;audience?:boolean;json?:boolean} = {}) {
   const { scenes, beats, audio, audit } = report;
   const target = values.around ?? values.scene;
   const index = target === undefined ? 0 : scenes.findIndex(s => s.id === target);
-  if (index < 0) throw new Error("Unknown scene: " + target);
+  if (index < 0) throw new Error("Unknown scene: " + target + ". Available: " + scenes.map(s=>s.id).join(", "));
   const first = Math.max(0, index - (values.around ? 1 : 0));
   const last = target === undefined ? scenes.length - 1 : Math.min(scenes.length - 1, index + (values.around ? 1 : 0));
   const from = scenes[first].start, to = scenes[last].end;
   const hasAudio = audit.measured.audioStreams === 1;
-  const { events, levels, changes } = await exportSignals(film, scenes, hasAudio);
-  if (receipt.outputMd5 !== await fileDigest(film, "md5")) throw new Error("Export changed during review.");
+  const { events, levels, changes } = signals;
   const audience = values.audience === true;
   const entries: Entry[] = [];
   function add(at: number, channel: string, text: string, until?: number) {
@@ -227,7 +262,7 @@ export async function reviewFilm(args: string[], defaultSource: string) {
     "Source, planned and script only describe intent. Edits and cues come from the build. Measurements do not judge meaning.",
   ].join(" ");
   const encoded = audio?.encoded;
-  const summary = { from, to, scope, ...(!audience ? { outputMd5: receipt.outputMd5,
+  const summary = { from, to, scope, ...(!audience ? { decision:report.result, outputMd5: receipt.outputMd5,
     format: [audit.measured.video!.width, audit.measured.video!.height, fps],
     ...(hasAudio && encoded ? { integratedLUFS: encoded.integrated, peakDBTP: encoded.truePeak } : {}) } : {}), entries };
   if (values.json) return JSON.stringify(summary);
@@ -235,7 +270,7 @@ export async function reviewFilm(args: string[], defaultSource: string) {
     const ticks = Math.round(at * 100);
     return Math.floor(ticks / 6000) + ":" + ((ticks % 6000) / 100).toFixed(2).padStart(5, "0");
   };
-  const header = [clock(from) + "–" + clock(to), summary.format?.join("×"), summary.outputMd5,
+  const header = [audience ? "" : report.result?.status, clock(from) + "–" + clock(to), summary.format?.join("×"), summary.outputMd5,
     summary.integratedLUFS != null ? summary.integratedLUFS + " LUFS" : "", summary.peakDBTP != null ? summary.peakDBTP + " dBTP" : ""];
   return [header.filter(Boolean).join(" · "), scope, ...entries.map(e =>
     clock(e.at) + (e.until === undefined ? "" : "–" + clock(e.until)) + " " + e.channel + " | " + e.text)].join("\n");

@@ -29,7 +29,7 @@ test("every cinematic direction places captions away from the occupied material 
     };
     const source = join(dir, "film.md");
     writeFileSync(source, filmMarkdown(film));
-    const result = spawnSync("node", [ENTRY, "build", "--source", source, "--out", "film.mp4"], {
+    const result = spawnSync("node", [ENTRY, "build","--details", "--source", source, "--out", "film.mp4"], {
       cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") },
     });
     assert.equal(result.status, 0, result.stderr.slice(-1000));
@@ -45,7 +45,7 @@ test("every cinematic direction places captions away from the occupied material 
     const verticalSource = join(dir, "vertical.md");
     writeFileSync(verticalSource, filmMarkdown({ ...film,
       scenes: film.scenes.filter(scene => ["low-warm-terminal", "high-editorial"].includes(scene.id)) }));
-    const vertical = spawnSync("node", [ENTRY, "build", "--source", verticalSource, "--out", "vertical.mp4", "--format", "vertical"], {
+    const vertical = spawnSync("node", [ENTRY, "build","--details", "--source", verticalSource, "--out", "vertical.mp4", "--format", "vertical"], {
       cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") },
     });
     assert.equal(vertical.status, 0, vertical.stderr.slice(-1000));

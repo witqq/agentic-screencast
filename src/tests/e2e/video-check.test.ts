@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const ffmpeg = require("ffmpeg-static") as string;
-const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 
 test("a finished clip is reported as not judged by the frame criterion", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-video-check-"));

@@ -6,6 +6,10 @@ import { fitFilter, type Fit } from "./fit.js";
 import { screenOverlay, takeOverlay } from "./frame-composition.js";
 import { renderScene, savePageFrame, projectedMaterial, projectRect, encode, DEFAULTS, ENCODE } from "./render.js";
 import { selfHash } from "./self-hash.js";
+import { stageOutput } from "./output-set.js";
+import { finishFilm } from "./film-result.js";
+import { synthesizeOnce } from "./voice/request.js";
+import { providerKey } from "./voice/credentials.js";
 import { engineFor, fingerprint, voiceKey } from "./voice/index.js";
 import type { VoiceData } from "./source.js";
 import type { FrameObservation, PixelProbe, RenderOpts, RenderScene } from "./render.js";
@@ -14,7 +18,7 @@ import { cpus, totalmem } from "node:os";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import {
-  createReadStream, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, rmSync, renameSync,
+  createReadStream, linkSync, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, rmSync, renameSync,
 } from "node:fs";
 import { dirname, resolve, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,7 +67,7 @@ const require = createRequire(import.meta.url);
 import { measureNarration, narrationMode } from "./narration.js";
 import { focusFailure, inspectMeasuredFocus, preflightScenes, type FocusCheck, type MeasuredFocusCheck } from "./focus-check.js";
 import { appliedFocusFailure } from "./frame-observation.js";
-import { beatFrameRange, beatSampleFrames, eventFrame, filmFrameSeek, naturalClipDuration, tailForTransition, timedOverlay, visibleMarkSecond, type SpeechTiming } from "./scene-timing.js";
+import { beatFrameRange, beatSampleFrames, eventFrame, filmFrameSeek, freezeSecond, naturalClipDuration, tailForTransition, timedOverlay, visibleMarkSecond, type SpeechTiming } from "./scene-timing.js";
 import { stageFrame, stageScene } from "./scene-stage.js";
 import { needsTakeGeometry, cameraTake, clipDevice, clipMarks, frozenPage, mediaDuration as dur, prepareClip } from "./video-material.js";
 import { buildAudioEnabled, buildLanguage, prepareBuildSpeech, readBuildFlag, readVoiceOverride, resolveBuildVoice, selectBuildScenes, unsupportedVoiceOption } from "./build-options.js";
@@ -349,13 +353,40 @@ async function main() {
   pitch.theme = resolveTheme(pitch.theme);
   const focusBindings = new Map<string, FocusCheck[]>();
   const measuredFocus: MeasuredFocusCheck[] = [];
+  const layout: string[] = [];
+  const preparedClips = new Map<string,string>();
+  const editKey = (scene:BuiltScene) => JSON.stringify([scene.page,scene.trim,scene.speed]);
+  const parallelism = sceneJobs();
   if (!process.argv.includes("--keys-only")) {
     const report = await preflightScenes(taken, pitch, SRC, {
       codeStyle: process.argv.includes("--code-style"),
     });
     const { failures } = report;
+    layout.push(...report.layout);
+    // Only speech-driven edits need to wait for the measured timeline.
+    for (const scene of taken) {
+      if (!scene.video) continue;
+      const path = resolve(SRC,scene.page);
+      try {
+        if (!existsSync(path)) throw new Error(msg("build.noPage",{path}));
+        if (scene.spotlight?.some(cue => cue.slow !== undefined) || (scene.cinematic !== undefined && scene.freezeAt === undefined)) {
+          dur(path);
+          continue;
+        }
+        const clip = prepareClip(path,scene,CACHE,pitch.frame?.fps ?? DEFAULTS.fps);
+        const stop = freezeSecond(scene,scene.speed);
+        const duration = dur(clip);
+        if (!(duration > 0)) throw new Error("Missing video duration");
+        if (stop !== undefined && stop >= duration) throw new Error(msg("build.freezePast",{id:scene.id}));
+        preparedClips.set(editKey(scene),clip);
+      } catch (error) {
+        const reason = (error as Error).message.split("\n")[0]!;
+        const prefix = msg("build.sceneError",{id:scene.id,why:""});
+        failures.push(msg("build.failed",{said:reason.startsWith(prefix) ? reason : prefix + reason}));
+      }
+    }
     if (failures.length) {
-      if (process.argv.includes("--summary")) console.log(JSON.stringify({ phase: "preflight", ...report }));
+      if (process.argv.includes("--result") || process.argv.includes("--summary")) console.log(JSON.stringify({ status:"blocked", phase: "preflight", ...report }));
       for (const failure of failures) console.error(failure);
       process.exitCode = 2;
       return;
@@ -394,8 +425,18 @@ async function main() {
   // Сегмент, собранный в одиночку, обязан быть тем же самым файлом,
   // что и в полном ролике, — иначе предпросмотр показывал бы одно,
   // а готовый ролик содержал другое.
-  const out = arg("out", `${TMP}/pitch.mp4`);
-  if (!process.argv.includes("--keys-only")) mkdirSync(dirname(out), { recursive: true });
+  const requested = arg("out", `${TMP}/pitch.mp4`);
+  if (!only && !pitch.music?.bpm) {
+    const cues = [...(pitch.sfx ?? []),...taken.flatMap(s=>[...s.flash ?? [],...s.shake ?? [],...s.rgb ?? []])];
+    const missing = cues.filter(c=>/^m\d/.test(c.at));
+    if (missing.length) throw new Error(missing.map(c=>msg("build.sfxTempo",{at:c.at})).join(", "));
+  }
+  const exportMode = process.argv.includes("--result") && !process.argv.includes("--keys-only");
+  if (!process.argv.includes("--keys-only")) mkdirSync(dirname(requested), { recursive: true });
+  const targets = exportMode ? await stageOutput(requested,[
+    arg("source-path",""), ...JSON.parse(arg("source-inputs","[]")).map((v:{path:string}) => resolve(SRC,v.path)),
+    ...taken.map(s=>resolve(SRC,s.page))],only) : undefined;
+  const out = targets?.out ?? requested;
   mkdirSync(CACHE, { recursive: true });
   const log: Array<Record<string, unknown>> = [];
   /** места субтитров, выбранные сборкой для сцен с `captions: auto` */
@@ -416,16 +457,37 @@ async function main() {
     const fp = await fingerprint(speech, base);
     const key = voiceKey(speech, base, fp);
     const wav = `${CACHE}/${key}.wav`;
+    // A real recording predating canonical option order remains paid material.
+    if (!existsSync(wav) && engineFor(base).credential) {
+      const old = md5(JSON.stringify(fp ? [speech,base,fp] : [speech,base]));
+      const recording = `${CACHE}/${old}.wav`;
+      if (old !== key && existsSync(recording) && existsSync(recording+".json") && dur(recording)>0) {
+        const saved = JSON.parse(readFileSync(recording+".json","utf8"));
+        if (saved.engine === base.engine) {
+          writeFileSync(wav+".json",JSON.stringify({...saved,file:wav}));
+          try { linkSync(recording,wav); }
+          catch (e) { if ((e as NodeJS.ErrnoException).code!=="EEXIST") throw e; }
+        }
+      }
+    }
     if (!existsSync(wav)) {
       try {
         // Запись идёт во временный файл и встаёт на место переименованием: сборки вариантов идут
         // параллельно в одном кэше, и соседняя читала недописанный файл («Invalid data»).
         const part = `${CACHE}/${key}.${process.pid}-${Date.now()}.part.wav`;
-        try {
-          const said = await engineFor(base).synth(speech, base, part);
+        const engine = engineFor(base);
+        const commit = async () => {
+          try {
+          const said = await engine.synth(speech, base, part);
           writeFileSync(`${wav}.json`, JSON.stringify({ ...said, file: wav }));
           renameSync(part, wav);
-        } finally { rmSync(part, { force: true }); }
+          } finally { rmSync(part, { force: true }); }
+        };
+        if (engine.credential) {
+          const authorized = process.argv.includes("--allow-paid");
+          if (authorized) providerKey(engine,base.key_env == null ? undefined : String(base.key_env));
+          await synthesizeOnce(wav,{authorized,retry:readBuildFlag(process.argv,"retry")},commit);
+        } else await commit();
       } catch (e) {
         if ((e as { engineError?: boolean }).engineError) {
           console.error(String((e as Error).message));
@@ -512,7 +574,9 @@ async function main() {
     let spoken = lead;
     for (const b of s.beats) {
       const speech = preparedSpeech.get(b)!;
-      const got = await voiceOf(speech);
+      const got = await voiceOf(speech).catch(error => {
+        throw new Error(s.id + "/b" + (starts.length+1) + ": " + (error as Error).message);
+      });
       b.__speech = speech;
       b.__wav = got.wav;
       b.__key = got.key;
@@ -596,7 +660,7 @@ async function main() {
     }
     // Клип берётся уже переигранным: и длина сцены, и кадры считаются
     // по тому материалу, который попадёт в ролик.
-    const clip = s.video ? prepareClip(resolve(SRC, s.page), s, CACHE, opts.fps) : "";
+    const clip = s.video ? preparedClips.get(editKey(s)) ?? prepareClip(resolve(SRC, s.page), s, CACHE, opts.fps) : "";
     if (!s.beats.length && s.video && s.freezeAt === undefined && s.duration === undefined) {
       // Длину задаёт сам материал: иначе сцена длилась бы только хвост
       // тишины, то есть мелькала бы. Названная `duration` сильнее файла: клип
@@ -784,7 +848,7 @@ async function main() {
       measuredFocus.push(...focus);
       const failures = focus.filter(row => row.status === "failed").map(focusFailure);
       if (failures.length) {
-        if (process.argv.includes("--summary")) console.log(JSON.stringify({ phase: "timing", focus: measuredFocus, failures }));
+        if (process.argv.includes("--summary") || process.argv.includes("--result")) console.log(JSON.stringify({ status:"blocked", phase: "timing", focus: measuredFocus, failures }));
         for (const failure of failures) console.error(failure);
         process.exitCode = 2;
         return;
@@ -1251,7 +1315,7 @@ async function main() {
   await new Promise<void>((done, fail) => {
     const pump = (): void => {
       if (next >= jobs.length && running === 0) { done(); return; }
-      while (next < jobs.length && running < sceneJobs() && (running === 0 || held + weights[next]! <= budget)) {
+      while (next < jobs.length && running < parallelism && (running === 0 || held + weights[next]! <= budget)) {
         const k = next++, w = weights[k]!;
         held += w; running++;
         jobs[k]!().then(() => { held -= w; running--; pump(); }, fail);
@@ -1550,7 +1614,7 @@ async function main() {
   const stillsDir = `${out.replace(/\.[^./]+$/, "")}.stills`;
   // Предпросмотр одной сцены (`--only`) кадров не снимает и прежних не трогает: его ролик —
   // одна сцена со своим отсчётом времени, а каталог принадлежит полной сборке.
-  if (!only) rmSync(stillsDir, { recursive: true, force: true });
+  // A full public export always renders into an empty staging directory.
   // Keep the sampled frame for checks. The public time is the requested event, rounded for display.
   const stills: Array<{ local: number; entry: { scene: string; moment: string; time: number; note?: string; file: string } }> = [];
   if (!only) taken.forEach((s, i) => {
@@ -1700,7 +1764,7 @@ async function main() {
   // Человеческая строка — в поток ошибок, отчёт — в стандартный вывод:
   // разбирающему нужен чистый JSON, а человеку одна строка вместо того,
   // чтобы искать длительность и путь в двух экранах вывода.
-  process.stderr.write(msg("build.done", {
+  if (!targets) process.stderr.write(msg("build.done", {
     out, secs: dur(out).toFixed(1), w: audit.measured.video?.width ?? opts.width, h: audit.measured.video?.height ?? opts.height, fps: opts.fps,
     scenes: taken.length }) + "\n");
   // Отчёт — ещё и файлом рядом с роликом (`<ролик>.report.json`): поток вывода прочитан
@@ -1805,13 +1869,28 @@ async function main() {
     ...(pitch.reframe ? { reframe: { from: pitch.reframe } } : {}), ...(pitch.lookNote ? { look: pitch.lookNote } : {}),
     // Темп, от которого считались доли: названный автором или найденный в файле.
     ...(tempo ? { tempo } : {}),
-    duration: dur(out), audit, warnings,
+    duration: dur(out), audit, layout, warnings: [...JSON.parse(arg("source-notices","[]")), ...warnings],
     // Где ушло время сборки, секунды: озвучка и расписание сцен (по порядку), кадры и сегменты
     // сцен (одновременно, `jobs` штук), склейка, звук и проход ролика.
     timing: { jobs: Math.min(sceneJobs(), Math.max(1, jobs.length)), plan: Number(((tVoice - t0) / 1000).toFixed(1)), scenes: Number(((tScenes - tVoice) / 1000).toFixed(1)),
       finish: Number(((Date.now() - tScenes) / 1000).toFixed(1)) },
   }, null, 1);
-  writeFileSync(reportFile, report + "\n");
+  if (!targets) writeFileSync(reportFile, report + "\n");
+  if (targets) {
+    const data = JSON.parse(report);
+    const result = await finishFilm(sourcePath,out,data,TMP,JSON.parse(arg("accepted","[]")),focusFailures);
+    const verified = data.beats.filter((b:{observation:{status:string}}) => b.observation.status === "verified").length;
+    if (result.status === "blocked") {
+      process.exitCode = 2;
+      console.log(JSON.stringify({status:"blocked",problems:"problems" in result ? result.problems : [],
+        ...(process.argv.includes("--details") ? {details:data} : {})}));
+      return;
+    }
+    data.verified = verified;
+    await targets.publish(data,result);
+    console.log(process.argv.includes("--details") ? JSON.stringify(data,null,1) : JSON.stringify(result));
+    return;
+  }
   if (process.argv.includes("--summary")) {
     const data = JSON.parse(report);
     console.log(JSON.stringify({contract: data.contract, report: reportFile, storySha256, outputMd5,

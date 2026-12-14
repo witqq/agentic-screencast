@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 const W = 640, H = 360;
 
 test("living kinds and overlay effects build and keep moving", () => {

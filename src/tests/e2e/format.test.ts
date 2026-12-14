@@ -19,7 +19,7 @@ function story(text: string): string {
   writeFileSync(file, text);
   return file;
 }
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 const HEAD = `# F\nvoice: {"engine":"stub","name":"silent","cps":15}\nlang: en\n`;
 const HERO = `\n## a · slides.hero\ntitle: Hi\nduration: 3\n`;
 

@@ -1,8 +1,8 @@
 # Theme tokens shared with agentic-report
 
-When a film belongs inside a Report page, start from their shared theme. Match the roles a viewer will recognise, especially status colours and code. Change a caption treatment if the movie background needs different contrast. Preserve the appearance of captured material. For a standalone film use `help themes` directly.
+When a film belongs inside a Report page, start from their shared theme. Match the roles a viewer will recognise, especially status colours and code. Change a caption treatment if the movie background needs different contrast. Preserve the appearance of captured material. For a standalone film use `references/themes.md` directly.
 
-This table maps `THEME_KEYS` in Screencast’s `src/theme.ts` to `THEME_TOKENS` in Report’s `src/authoring/theme-tokens.ts` (`schema --scope theme`).
+This table maps `THEME_KEYS` in Screencast’s `src/theme.ts` to `THEME_TOKENS` in Report’s `src/authoring/theme-tokens.ts`.
 
 ## Themes
 

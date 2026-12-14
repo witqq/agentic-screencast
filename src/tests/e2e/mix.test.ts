@@ -144,7 +144,7 @@ body: A pause separates the scenes.
 
 A second beat follows after a pause.
 `);
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr);
   return { file: join(dir, "f.mp4"), beats: (JSON.parse(r.stdout) as { beats: Array<{ start: number; spoken: number }> }).beats };
@@ -195,7 +195,7 @@ transition: {"kind":"dots","duration":0.4,"snap":"music"}
 
 ${lines[1]}
 `);
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr);
   const rep = JSON.parse(r.stdout) as { beats: Array<{ start: number; spoken: number }>; transitions: Array<{ at: number; duration: number }> };
@@ -235,7 +235,7 @@ music: {"file":"a.wav","fadeIn":0.2}
 ${scene("one")}
 ${scene("two", "music: stop 1s")}
 ${scene("three", 'music: {"file":"b.wav","fadeIn":0.2}')}`);
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr);
   const film = join(dir, "f.mp4");
@@ -298,7 +298,7 @@ test("speechAt starts the narration later in its scene, and the bed ducks from t
   tone(join(dir, "m.wav"), 220, 10, -6);
   writeFileSync(join(dir, "p.html"), "<html><body style='margin:0;background:#223'></body></html>");
   writeFileSync(join(dir, "story.md"), `# L\nvoice: {"engine":"recorded","dir":"${recs}"}\nframe: {"width":160,"height":90,"fps":10,"scale":1}\nmusic: {"file":"m.wav","fadeIn":0}\n\n## one · page\npage: p.html\nspeechAt: 0.8\n\n${line}\n`);
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr);
   const rep = JSON.parse(r.stdout) as { beats: Array<{ start: number }> };

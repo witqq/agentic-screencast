@@ -77,9 +77,9 @@ In Russian, look for a hidden action inside a chain of nouns. The [language guid
 
 ### Read the speech and visual tracks separately
 
-Read `script --speech --audience` once as continuous speech. For a revision, `--around id` includes the closest spoken passage on each side so you can test both transitions. This strips production notes, captions and headings. If only a title explains a change of topic, carry the missing link into the speech or let an unmistakable action establish it. For intentional silence, inspect the action. Use `script --speech` for what the engine will pronounce. Read difficult phrases aloud. Break a long qualification at a natural breath and keep it beside its claim. State a number with its unit and comparator. Give the listener a name when “it” could refer to two things. For example, on screen write `count >= 20`, in Russian speech say «тираж не меньше двадцати». [Broadcast writing guidance](https://ask.ifas.ufl.edu/publication/WC193) addresses listeners who cannot reread a sentence. [Mayer’s review](https://onlinelibrary.wiley.com/doi/full/10.1111/jcal.12197) concerns learning from words and images. Timing the relevant picture to the spoken idea is especially useful for explanations.
+Read `speechPlan` once as continuous speech. For a revision, `--around id` includes the closest spoken passage on each side so you can test both transitions. This strips production notes, captions and headings. If only a title explains a change of topic, carry the missing link into the speech or let an unmistakable action establish it. For intentional silence, inspect the action. Use `speechPlan` for what the engine will pronounce. Read difficult phrases aloud. Break a long qualification at a natural breath and keep it beside its claim. State a number with its unit and comparator. Give the listener a name when “it” could refer to two things. For example, on screen write `count >= 20`, in Russian speech say «тираж не меньше двадцати». [Broadcast writing guidance](https://ask.ifas.ufl.edu/publication/WC193) addresses listeners who cannot reread a sentence. [Mayer’s review](https://onlinelibrary.wiley.com/doi/full/10.1111/jcal.12197) concerns learning from words and images. Timing the relevant picture to the spoken idea is especially useful for explanations.
 
-Use `script --visual --audience --around id` to include the immediate pictures even where the speech preview skips a silent shot. Use `script --visual --audience` to separate caption and speech channels from authoring notes. For a built film, compare the [export timeline](workflows.md#read-the-cut-as-text) with the words at the cue. Flag any unresolved visual dependency. A reader can open the water log on a page. A viewer who never sees it needs the inflow and withdrawal in a visible label, narration or subtitle. For a musical or wordless piece, trace the action and sound cues in the score. Keep purposeful pauses and ambiguity that belongs to the story.
+Use `visualScript()` to include the immediate pictures even where the speech preview skips a silent shot. Use `visualScript()` to separate caption and speech channels from authoring notes. For a built film, compare the [export timeline](workflows.md#read-the-cut-as-text) with the words at the cue. Flag any unresolved visual dependency. A reader can open the water log on a page. A viewer who never sees it needs the inflow and withdrawal in a visible label, narration or subtitle. For a musical or wordless piece, trace the action and sound cues in the score. Keep purposeful pauses and ambiguity that belongs to the story.
 
 ### Present an open question
 
@@ -152,7 +152,7 @@ range and holds on a landscape screen; on a phone read slower, about 13 characte
 ([the vertical-video guide](vertical-video.md), "Architecture and real interfaces on a phone").
 
 **In the tool.** A beat of narration is one paragraph; at 150 wpm a 25-word beat lasts about ten
-seconds. Use `agentic-screencast script` to count words before paying for speech.
+seconds. Read the prepared words together before paying for speech.
 
 **Motion.** Each genre below closes with the motion it wants: which recipe of [the motion-design
 guide](motion-design.md) ("Composition recipes") fits its scenes, which transitions, how much energy
@@ -374,7 +374,7 @@ spectacle. A wall can instead show breadth, warp can express speed, and fill can
 so find a free track first: [the sound guide](sound.md) lists the sources whose licences allow it.
 A trailer that must stay silent keeps its rhythm in the cut and the type: hard `cut`s on the
 narration's stresses, scenes of two to three seconds in the climax, a kinetic title on the claim,
-the product in every card — and no hits (`lint` names hits with nothing to sound them, `silent-hits`).
+the product in every card — and no hits (`build --check` names hits with nothing to sound them, `silent-hits`).
 `slides.card` slams in with a flash of its own, so a silent trailer sets its words on
 `slides.hero` with a kinetic title instead. The button card holds longer, since no sting ends it.
 
@@ -452,7 +452,7 @@ picture; the split phrase is a row of short `slides.card` scenes joined by `tran
 with a hit; the title is a `slides.titlecard` entered by `transition: dip`; white flashes and shakes
 on the climax's hits are `flash` and `shake`; slow motion with a ramp and drawn frames is `speed`
 with `ramp` and `interpolate`; a hit before the voice is `speechAt`; `theme: blockbuster` gives the
-chrome capitals and the fire. `agentic-screencast help overlay`, `help transitions` and `help sound`
+chrome capitals and the fire. `references/overlay.md`, `references/transitions.md` and `references/sound.md`
 name the fields.
 
 ## Explaining an idea or a concept
@@ -572,7 +572,7 @@ saw (film craft 2 and 56).
 
 **A film about the effects themselves.** When the product is a visual tool and the film shows its
 effects — a showreel, a release of motion features — each effect is the subject of its own shot, not
-decoration. A study of one effect can name it on screen and show it large; a study of a combination can show several coordinated actions around one understandable event. Explain their relationship rather than forcing an animation count. Calm staging choices about transitions, living kinds and backgrounds are conditional choices throughout the playbook; `lint` still counts each as a cliché sign, so name in the handoff which counted signs are
+decoration. A study of one effect can name it on screen and show it large; a study of a combination can show several coordinated actions around one understandable event. Explain their relationship rather than forcing an animation count. Calm staging choices about transitions, living kinds and backgrounds are conditional choices throughout the playbook; `build --check` still counts each as a cliché sign, so name in the handoff which counted signs are
 the film's subject.
 
 ## Vertical short (reel)

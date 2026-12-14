@@ -21,7 +21,7 @@ Use `@focus` for a moving subject, `@hold` for a stable frame around a readable 
 
 If a shot fails, distinguish the words, the address and the time. Leaving out the old rule needs a script edit. Highlighting multiplication during an explanation of equality needs a target edit. Hiding the right line behind the caption needs a layout edit. The inspector can locate a real but irrelevant expression. Only comparing the source, the statement and the visible change establishes relevance.
 
-A standalone page can expose a log under disclosure. A filmed passage must supply the relevant entry itself. Inspect the selected composition before the shot, then use `script --visual --audience --timing-from film.mp4` and the build observations to check timing and placement. Inspect the local frame at the cue, respecting any explicit review restrictions. Page preview time is illustrative. The build rebinds the steps to measured speech. Keep print and reduced-motion versions useful by preserving the final meaning in the page.
+A standalone page can expose a log under disclosure. A filmed passage must supply the relevant entry itself. Inspect the selected composition before the shot, then use `visualScript --audience --timing-from film.mp4` and the build observations to check timing and placement. Inspect the local frame at the cue, respecting any explicit review restrictions. Page preview time is illustrative. The build rebinds the steps to measured speech. Keep print and reduced-motion versions useful by preserving the final meaning in the page.
 
 ## Orient the viewer before focusing on a detail
 
@@ -120,9 +120,9 @@ A named composition uses the same caption-free viewport for its overview, automa
 
 ### Choose the Report compiler
 
-For the packaged examples, source contract 2 and precise timing of isolated models through `sample`, use Node.js 24.18 or newer. Run `npm install --save-dev agentic-report@1.0.0` in the film project. Its compiler takes priority over one installed alongside Screencast. Ordinary `report` scenes and composition review with `script --visual` require Report 1.0.0 or newer.
+For the packaged examples, source contract 2 and precise timing of isolated models through `sample`, use Node.js 24.18 or newer. Run `npm install --save-dev agentic-report@1.0.0` in the film project. Its compiler takes priority over one installed alongside Screencast. Ordinary `report` scenes and composition review with `visualScript` require Report 1.0.0 or newer.
 
-Use a `report` scene to rebuild the Markdown when the source changes and inspect its cues with `script --visual`. If you already have self-contained HTML from that compiler, use `page: model.html` in a `page` scene. The model runtime travels inside the HTML. Rebuild the HTML after changing the source.
+Use a `report` scene to rebuild the Markdown when the source changes and inspect its cues with `visualScript`. If you already have self-contained HTML from that compiler, use `page: model.html` in a `page` scene. The model runtime travels inside the HTML. Rebuild the HTML after changing the source.
 
 ## Show the operation in the real code
 
@@ -144,7 +144,7 @@ Read the Report directed-scenes reference for complete syntax and its real-code 
 
 ## Integrated real-code and pronunciation example
 
-[Directed code execution](../example/directed-code-execution/README.md) combines two actual Report functions with illustrative inputs and their real returned results. One short method sits beside its input/result group; a longer method takes a broad row. The shared Report source has stages with different narration lengths. The scenario selects each stage, annotates the actual operation, traces its returned value and hands focus from code to result. Its dictionary prepares Russian pronunciation while retaining exact identifiers in code and captions. `prepare.mjs`, `script --speech` and `frames` work without a film or paid synthesis; these are tools and examples, not extra approval gates.
+[Directed code execution](../example/directed-code-execution/README.md) combines two actual Report functions with illustrative inputs and their real returned results. One short method sits beside its input/result group; a longer method takes a broad row. The shared Report source has stages with different narration lengths. The scenario selects each stage, annotates the actual operation, traces its returned value and hands focus from code to result. Its dictionary prepares Russian pronunciation while retaining exact identifiers in code and captions. `prepare.mjs`, `speechPlan` and `frames` work without a film or paid synthesis; these are tools and examples, not extra approval gates.
 
 ## Worked directing recipes
 
@@ -229,7 +229,7 @@ Both components now refer to the same value.
 
 A plain HTML scene can reveal a value using CSS under `html[data-sc-moment="accept"]`. The stage removes that attribute for the next unnamed part and after speech ends. Keep the map in its original layout while changing emphasis or a small region of content. An ordinary Report page can use `::cue{at="b2@accept" action="trace" target="caller" to="receiver"}` to show the connection. In the film, the name binds that action to the measured part even after a new line of narration has been inserted before it. The standalone page uses its own b2 timing.
 
-Read `agentic-screencast script --source story.md --visual` alongside the authored scene. The overview resolves Report actions, destinations and expressions; plain HTML remains available at the listed material and target. Repeated focus is a question for the editor. It can be a good choice during an extended reading. The build receipt separately shows which moments and routes were sampled, which result objects were visible, and whether each had active emphasis. A sample can verify geometry and timing. To assess the explanation, identify the operation the viewer can follow from its cause to its consequence. The paired Report and Screencast lifecycle sources are in the [technical views example](../example/technical-views/README.md).
+Read the timeline returned by `build` alongside the authored scene. The overview resolves Report actions, destinations and expressions; plain HTML remains available at the listed material and target. Repeated focus is a question for the editor. It can be a good choice during an extended reading. The build receipt separately shows which moments and routes were sampled, which result objects were visible, and whether each had active emphasis. A sample can verify geometry and timing. To assess the explanation, identify the operation the viewer can follow from its cause to its consequence. The paired Report and Screencast lifecycle sources are in the [technical views example](../example/technical-views/README.md).
 
 Choose the view by the question. A structural view shows ownership and dependency, a dynamic view shows the order in which the same participants collaborate, and separate views can use different scales. Introduce project terms where a reader with the expected technical background first needs them. [C4 diagrams](https://c4model.com/diagrams), [C4 dynamic diagrams](https://c4model.com/diagrams/dynamic), [Google Technical Writing on audience](https://developers.google.com/tech-writing/one/audience).
 

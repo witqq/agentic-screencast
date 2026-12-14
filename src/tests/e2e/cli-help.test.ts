@@ -10,10 +10,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const cli = resolve(here, "../../agentic-screencast.js");
 
 test("video, capture and overlay help expose the working commands", () => {
-  const video = execFileSync(process.execPath, [cli, "help", "video"], { encoding: "utf8" });
-  const capture = execFileSync(process.execPath, [cli, "help", "capture"], { encoding: "utf8" });
-  const overlay = execFileSync(process.execPath, [cli, "help", "overlay"], { encoding: "utf8" });
-  assert.match(video, /scenes --source story.md/);
+  const video = readFileSync(resolve(here,"../../../skills/agentic-screencast/references/video.md"),"utf8");
+  const capture = readFileSync(resolve(here,"../../../skills/agentic-screencast/references/capture.md"),"utf8");
+  const overlay = readFileSync(resolve(here,"../../../skills/agentic-screencast/references/overlay.md"),"utf8");
   assert.match(video, /build --source story.md --only scene-id/);
   assert.match(capture, /recordTake/);
   assert.match(capture, /actual pointerdown event/);
@@ -30,9 +29,9 @@ test("video, capture and overlay help expose the working commands", () => {
 });
 
 test("web, callout and voice help state measured limits and exact authoring fields", () => {
-  const web = execFileSync(process.execPath, [cli, "help", "web"], { encoding: "utf8" });
-  const text = execFileSync(process.execPath, [cli, "help", "text"], { encoding: "utf8" });
-  const voice = execFileSync(process.execPath, [cli, "help", "voice"], { encoding: "utf8" });
+  const web = readFileSync(resolve(here,"../../../skills/agentic-screencast/references/web.md"),"utf8");
+  const text = readFileSync(resolve(here,"../../../skills/agentic-screencast/references/text.md"),"utf8");
+  const voice = readFileSync(resolve(here,"../../../skills/agentic-screencast/references/voice.md"),"utf8");
   assert.match(web, /VP9's size\s+depends on the material/);
   assert.match(web, /larger than H\.264/);
   assert.match(web, /measured bytes/);
@@ -44,10 +43,11 @@ test("web, callout and voice help state measured limits and exact authoring fiel
 });
 
 test("frames help offers an exclusive scene filter or exclusion", () => {
-  const full = execFileSync(process.execPath, [cli, "help"], { encoding: "utf8" });
-  const vertical = execFileSync(process.execPath, [cli, "help", "vertical"], { encoding: "utf8" });
+  const full = execFileSync(process.execPath, [cli, "--help"], { encoding: "utf8" });
+  assert.doesNotMatch(full,/\b(craft|atlas|schema|plan|lint|handover)\b/);
+  const vertical = readFileSync(resolve(here,"../../../skills/agentic-screencast/references/vertical.md"),"utf8");
   const command = execFileSync(process.execPath, [cli, "frames", "--help"], { encoding: "utf8" });
-  for (const output of [full, vertical, command]) assert.match(output, /\[--scene id \| --except id\]/);
+  for (const output of [vertical, command]) assert.match(output, /\[--scene id \| --except id\]/);
   assert.match(vertical, /--except omits one scene from the sheet/);
   assert.match(vertical, /two flags cannot be combined/);
 });

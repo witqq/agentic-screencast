@@ -167,7 +167,7 @@ export function craftRoute(topic: string, full = true): { decision: string; exam
   if (!Array.isArray(route)) return undefined;
   const [decision, file, syntax, fullOnly] = route;
   if (fullOnly && !full) return { decision };
-  return { decision, ...(file && { example: resolve(PRODUCT_ROOT, file) }), ...(syntax && { syntax: "agentic-screencast " + syntax }) };
+  return { decision, ...(file && { example: resolve(PRODUCT_ROOT, file) }), ...(syntax && { syntax: syntax.startsWith("help ") ? "references/"+syntax.slice(5)+".md" : "docs/atlas.md" }) };
 }
 
 export interface CraftRule { rule: string; title: string; text: string; counterexample?: string }

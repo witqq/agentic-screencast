@@ -14,7 +14,7 @@ import { THEMES } from "../../theme.js";
 
 const require = createRequire(import.meta.url);
 const ffmpeg = require("ffmpeg-static") as string;
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 const W = 320, H = 180;
 
 const frame = (file: string, t: number): Buffer => execFileSync(ffmpeg, ["-loglevel", "error", "-ss", String(t), "-i", file,
@@ -31,7 +31,7 @@ const pixel = (f: Buffer, x: number, y: number): [number, number, number] => {
 
 function build(dir: string, story: string): { status: number | null; stderr: string; stdout: string } {
   writeFileSync(join(dir, "story.md"), story);
-  return spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+  return spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
 }
 const HEAD = (extra = ""): string => `# Look\nvoice: {"engine":"stub","name":"silent"}\nframe: {"width":${W},"height":${H},"fps":10,"scale":1}\n${extra}\n`;

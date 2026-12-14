@@ -4,7 +4,7 @@ Decide what the viewer should follow. Name the subject in the source and attach 
 
 Use motion scenes inside the [same Markdown](reference.md#how-the-input-is-organised) as slides, Report and pages. An explicit seam joins adjacent motion scenes. A different provider in between breaks the join.
 
-For your own material, `new pitch --cinematic --title "Your title"` creates one four-second scene and a local `title.html` in a fresh directory. Replace the opening with your material as needed. Run `plan` to see each scene’s direction, `directionFrom` (scene, film, genre or default), theme, captions and effects. Set `direction` on just one scene for a local change. Sound is separate from effects.
+For your own material, `new pitch --cinematic --title "Your title"` creates one four-second scene and a local `title.html` in a fresh directory. Replace the opening with your material as needed. Run `build --check` to see each scene’s direction, `directionFrom` (scene, film, genre or default), theme, captions and effects. Set `direction` on just one scene for a local change. Sound is separate from effects.
 
 ## Try the bakery example
 
@@ -14,10 +14,7 @@ Run in an empty directory with Chromium installed. The starter includes local HT
 
 ```sh
 agentic-screencast new pitch --cinematic
-agentic-screencast schema cinematic
-agentic-screencast scenes --source story.md
-agentic-screencast plan --source story.md --only value
-agentic-screencast script --source story.md --visual --scene value
+agentic-screencast build --check story.md --only value
 agentic-screencast frames --source story.md --scene value --at result --out price.png
 agentic-screencast animatic --source story.md --scene value
 ```
@@ -62,7 +59,7 @@ Give each motion scene an id and kind in the heading, a material source relative
 - On a page with `data-sc-page`, use `data-at="@change"` to bind an animation to the named phrase. For a cue that deliberately follows a position, use `data-at="b2"` with at least two beats. On HTML, set `data-cinematic-target="benefit"` on the element named by `target`. Subsequent beats inherit the target until you name another. Use `<html data-sc-page>` for `data-at="b2"` reveals. Scope styles to the material, for example `[data-cinematic-target="benefit"]`. Broad selectors like `div + div` can also paint over the camera and captions. For custom motion draw the current state from `window.renderAt(t, timeline)` on the [scene clock](directed-scenes.md#javascript-on-the-scene-clock).
 - Omit `motion` for automatic staging. Request `inspect` for a closer look, `highlight` to direct attention, `kinetic` for HTML lettering, or `still` to leave the beat free of added motion. A visible subject is required for the first three. Set `effects: false` on a scene or film to turn off automatic effects. Explicit motion, authored animation and sound have separate controls.
 - An explicit `inspect` takes priority over an automatic move. The plan reserves at least 0.35 seconds to move and 0.8 seconds to hold, even after measuring a short recording. Closer inspections share one view. Give the group either all HTML targets or all areas. To see the targets separately, leave at least 1.15 seconds between moves.
-- `script --visual` lists the planned events. `frames --at` accepts `intro`, `action`, `result`, `outro` for staged subjects, or a beat, named moment, fraction or time. A short scene can share an action and result. For precise selection use `b2+0.3` or `@change`.
+- `visualScript` lists the planned events. `frames --at` accepts `intro`, `action`, `result`, `outro` for staged subjects, or a beat, named moment, fraction or time. A short scene can share an action and result. For precise selection use `b2+0.3` or `@change`.
 - With speech, `duration` is a minimum in seconds. For a pause, give the next scene `duration: 2`. Duration must be positive and at most 600. You can hold a video frame with `freezeAt: @saved` or a numeric second. Keep `mark` for moving takes.
 
 ## Sync a recorded action
@@ -92,15 +89,13 @@ Use WebM, MP4, MOV or MKV. List marks in recording order. The builder aligns the
 - Use `frame: {"width":1080,"height":1920,"fps":30}` for a portrait film. Optional `scale` controls capture density. `zone` accepts `platform` for feed controls or `plain` for even margins. A film or scene `look` accepts a preset or a combination of `preset`, `grade`, `grain` and `vignette`. Letterbox `bars` belong to a wide film.
 - Captions default to `everywhere: true`. Set `captions.style` to `subtitle`, `karaoke`, `bar` or `none`. Use `position` (`auto`, `top`, `middle`, `bottom`), `size` (0.8–1.6) and `look` (`outline`, `plate`). For a separate subtitle file without burned text, set film `captions: {"style":"none","srt":true}`.
 - `sound: false` disables generated music and accents. Tune them together or separately, for example `sound: {"music":"room","accent":false,"level":-28,"duck":16}`. Music choices are `pulse`, `drive`, `groove`, `room` or `false`. Accents are `impact`, `hit`, `key`, `page` or `false`. Level ranges from −50 to −6 dB, ducking under speech from 6 to 40 dB. A scene can override film settings.
-- Omit `voice` for local stub timing or set `voice: {"engine":"stub","cps":13}`. For speech, choose an authorized engine and name. Set `lang` and optional `pronounce` for [pronunciation](pronunciation.md). Preview with `script --speech --json`. A regular build can invoke a configured voice even with `audio: false` or `--keys-only` because timing uses the audio. For a silent build of a voiced film, add `--voice-json '{"engine":"stub"}' --narration silent`.
+- Omit `voice` for local stub timing or set `voice: {"engine":"stub","cps":13}`. For speech, choose an authorized engine and name. Set `lang` and optional `pronounce` for [pronunciation](pronunciation.md). Preview with `speechPlan`. A regular build can invoke a configured voice even with `audio: false` or `--keys-only` because timing uses the audio. For a silent build of a voiced film, add `--voice-json '{"engine":"stub"}' --narration silent`.
 
 ## Check the full film
 
 ```sh
 agentic-screencast build --source story.md --narration silent --out bakery.mp4
-agentic-screencast script --source story.md --visual --audience --timing-from bakery.mp4
-agentic-screencast review --source story.md --film bakery.mp4 --around value
-agentic-screencast handover story.md --film bakery.mp4 --narration silent
+agentic-screencast review bakery.mp4 --around value
 ```
 
 `build --only value` lets you iterate on one scene while keeping the timing allowance for its neighbours. Use a full build for delivery. Keep its report, source pages, referenced assets and mark files intact. `--timing-from` verifies the export and inputs before returning measured timing or the actual frame. Read [the timeline](workflows.md#read-the-cut-as-text) across the change. Check how long the viewer has to understand why four loaves are enough. State any missing visual evidence.

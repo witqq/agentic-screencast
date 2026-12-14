@@ -18,7 +18,7 @@ import { THEMES } from "../../theme.js";
 const require = createRequire(import.meta.url);
 const ffmpeg = require("ffmpeg-static") as string;
 const here = dirname(fileURLToPath(import.meta.url));
-const ENTRY = resolve(here, "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(here, "..", "..", "tests/probe.js");
 const W = 640, H = 360;
 
 /** Кадр ролика в момент t как сырые RGB. */
@@ -62,17 +62,18 @@ duration: 3
 
 Go.
 `);
-  run("build","--summary","--out","join.mp4");
+  run("build","--details","--out","join.mp4");
   const file = join(dir,"join.report.json");
   const receipt = JSON.parse(readFileSync(file,"utf8"));
-  receipt.transitions[0].at = 100;
-  writeFileSync(file, JSON.stringify(receipt));
   const result = run("script","--visual","--around","before","--timing-from","join.mp4");
   assert.deepEqual(result.joins[0].transition,{kind:"leak",seconds:2,filmStart:2});
   assert.deepEqual(result.joins[0].review,{start:0,nextSceneStart:3,end:4});
   const local = run("review", "--film", "join.mp4", "--around", "before", "--json");
   assert.deepEqual(local.entries.find((e: { channel: string }) => e.channel === "edit"),
     { at: 2, until: 4, channel: "edit", text: "leak" });
+  receipt.transitions[0].at = 100;
+  writeFileSync(file,JSON.stringify(receipt));
+  assert.throws(()=>run("review","join.mp4","--json"),/report changed/);
 });
 
 test("a film carries SRT subtitles, a chapter progress bar and a presenter circle", async () => {
@@ -106,7 +107,7 @@ overlay: {"stickers":[{"at":0.3,"image":"spin.gif","point":[0.4,0.4],"size":160,
 The second chapter begins with this sentence.
 `);
   const home = join(dir, ".home");
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "film.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "film.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: home } });
   assert.equal(r.status, 0, r.stderr);
   const report = JSON.parse(r.stdout) as { duration: number; srt: string; chapters: Array<{ name: string; start: number; end: number }>;
@@ -123,7 +124,7 @@ The second chapter begins with this sentence.
   // Кадр без слоёв ролика — тот же сценарий без полосы хода и ведущего (сегменты сцен берутся из кэша):
   // рабочий файл склейки сборка удаляет при выходе.
   writeFileSync(join(dir, "raw.md"), readFileSync(join(dir, "story.md"), "utf8").replace(/^progress: .*\n/mu, "").replace(/^pip: .*\n/mu, ""));
-  const plain = spawnSync("node", [ENTRY, "build", "--source", "raw.md", "--out", "raw.mp4"],
+  const plain = spawnSync("node", [ENTRY, "build","--details", "--source", "raw.md", "--out", "raw.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: home } });
   assert.equal(plain.status, 0, plain.stderr);
   const film = join(dir, "film.mp4"), raw = join(dir, "raw.mp4");
@@ -206,9 +207,9 @@ fade: none
 
 ${caption}
 `);
-    const plan = JSON.parse(execFileSync(process.execPath, [ENTRY, "plan", "--source", source], options));
+    const plan = JSON.parse(execFileSync(process.execPath, [ENTRY, "build","--check", "--source", source], options));
     assert.deepEqual(plan.captions, { style, everywhere: true, srt: true });
-    const report = JSON.parse(execFileSync(process.execPath, [ENTRY, "build", "--source", source, "--out", output], options));
+    const report = JSON.parse(execFileSync(process.execPath, [ENTRY, "build","--details", "--source", source, "--out", output], options));
     const srt = readFileSync(report.srt, "utf8");
     assert.equal(srt.match(/Read the value in the editor\./g)?.length, 2);
     assert.equal(report.srtSha256, createHash("sha256").update(srt).digest("hex"));

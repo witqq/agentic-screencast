@@ -13,7 +13,7 @@ import { createInterface } from "node:readline";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const cli = fileURLToPath(new URL("../../agentic-screencast.js", import.meta.url));
+const cli = fileURLToPath(new URL("../../tests/probe.js", import.meta.url));
 const posix = { skip: process.platform === "win32", timeout: 15_000 };
 
 function workspace(t: TestContext) {

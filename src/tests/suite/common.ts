@@ -110,7 +110,7 @@ export const PUBLIC_READMES = `${README}\n${README_RU}\n${REFERENCE}`;
 export const DOC_CMDS = [...new Set([...PUBLIC_READMES.matchAll(/^(?:npx )?agentic-screencast (.*)$/gm)]
   .map((m) => m[1].replace(/\s+#.*$/, "").trim())
   .filter((line) => !line.endsWith("\\")))];
-export const ENTRY = resolve(HERE, "dist", "agentic-screencast.js");
+export const ENTRY = resolve(HERE,"dist/tests/probe.js");
 export const EXAMPLE = resolve(HERE, "example");
 // Разбор как в оболочке: у одной из команд аргумент — объект в кавычках.
 export const tokenize = (s: string): string[] => [...s.matchAll(/'([^']*)'|"([^"]*)"|(\S+)/g)]
@@ -122,5 +122,5 @@ export const docCmd = (sub: string): string | undefined => DOC_CMDS.find((c) => 
 export const RAN = new Set<string>();
 export const runDoc = (line: string, extra: string[] = [], cwd = EXAMPLE): SpawnSyncReturns<string> => {
   RAN.add(line);
-  return run("node", [ENTRY, ...tokenize(line), ...extra], { cwd });
+  return run("node", [resolve(HERE,"dist/agentic-screencast.js"), ...tokenize(line), ...extra], { cwd });
 };

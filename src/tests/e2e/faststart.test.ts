@@ -18,7 +18,7 @@ test("the built film has its index before the media, with and without film layer
   const scene = `\n## p · page\npage: p.html\n\nOne spoken beat.\n`;
   for (const [name, extra] of [["plain", ""], ["layered", `look: {"grain":0.1}\n`]] as const) {
     writeFileSync(join(dir, "story.md"), head + extra + scene);
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", `${name}.mp4`], { cwd: dir, encoding: "utf8",
+    const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", `${name}.mp4`], { cwd: dir, encoding: "utf8",
       env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr.slice(-400));
     const atoms = topAtoms(join(dir, `${name}.mp4`));

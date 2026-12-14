@@ -15,7 +15,7 @@ import { rawOf } from "../support.js";
 import { selfHash } from "../../self-hash.js";
 
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 
 test("a scene names its stills and the build writes them beside the film at the named moments", (t) => {
   // Хеш исходников инструмента входит в ключ каждого сегмента: правка `src` между двумя сборками
@@ -43,7 +43,7 @@ The second beat follows it right away.
 file: take.mp4
 stills: @done :: the take is done, even if @done appears in the note | @done+0.2 :: shortly after the mark | 0.5
 `);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-600));
   const report = JSON.parse(r.stdout) as { beats: Array<{ scene: string; start: number }>; scenes: Array<{ id: string; frames: number }>;
@@ -75,7 +75,7 @@ stills: @done :: the take is done, even if @done appears in the note | @done+0.2
   assert.ok(!raws[0]!.equals(raws[2]!), "a page moment and a take moment are different frames");
   // Новая редакция сценария без кадров не оставляет прежних.
   writeFileSync(join(dir, "story.md"), readFileSync(join(dir, "story.md"), "utf8").replace(/^stills: .*$/gm, ""));
-  const again = spawnSync("node", [ENTRY, "build", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8",
+  const again = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(again.status, 0, again.stderr.slice(-400));
   assert.equal(existsSync(stillsDir), false, "stills of the previous edition are removed");
@@ -118,7 +118,7 @@ test("stills: every 1s samples the scene at that step, beside the named moments,
   assert.throws(() => parseStills("every 30", "s"), /the step is 0\.25–10 seconds|шаг должен быть от 0,25 до 10 секунд/);
   const dir = mkdtempSync(join(tmpdir(), "sc-every-"));
   writeFileSync(join(dir, "story.md"), `# E\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n## a · slides.chapter\ntitle: Sampling\nbody: A frame a second\nduration: 5\nstills: every 1s | 50% :: the middle\n`);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-600));
   const report = JSON.parse(r.stdout) as { stills: Array<{ moment: string; time: number; file: string }> };

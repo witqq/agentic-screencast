@@ -43,7 +43,7 @@ test("the presenter circle shrinks while the camera pushes in and returns to its
   execFileSync(ffmpeg, ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=0x00ff00:s=320x320:d=6:r=25", "-pix_fmt", "yuv420p", join(dir, "me.mp4")]);
   writeFileSync(join(dir, "p.html"), `<!doctype html><body style="margin:0;background:#101826"><div id="t" style="position:absolute;left:300px;top:300px;width:400px;height:200px;background:#445"></div></body>`);
   writeFileSync(join(dir, "story.md"), `# P\nvoice: {"engine":"stub","name":"silent","cps":15}\npip: {"file":"me.mp4","corner":"bottom-right","size":0.2}\n\n## a · page\npage: p.html\nduration: 5\noverlay: {"camera":[{"at":1,"move":0.6,"hold":1.6,"target":"#t","return":0.6}]}\n`);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-400));
   const green = (t: number): number => {
     const raw = execFileSync(ffmpeg, ["-loglevel", "error", "-ss", String(t), "-i", join(dir, "f.mp4"), "-frames:v", "1", "-vf", "crop=600:600:1320:480", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 16 * 1024 * 1024 });

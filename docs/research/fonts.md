@@ -1,6 +1,6 @@
 # Choose a typeface for the film
 
-Use the existing theme if it covers the script and reads well at the delivery size. If glyphs are missing or forms close up, check the actual characters, weight and size against the measurements below. The study covers eight themes. Check `help themes` for current choices.
+Use the existing theme if it covers the script and reads well at the delivery size. If glyphs are missing or forms close up, check the actual characters, weight and size against the measurements below. The study covers eight themes. Check [the theme reference](../../skills/agentic-screencast/references/themes.md) for current choices.
 
 Scope: typography for rendered slides, titles, cards and burned-in subtitles in Russian and English films, rendered by Chromium. Every font must be free for commercial use, embeddable offline, and cover Cyrillic.
 

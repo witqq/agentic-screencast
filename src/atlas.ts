@@ -46,9 +46,8 @@ export function atlasCatalog() {
   const capture=readFileSync(join(PRODUCT_ROOT,'src/capture.ts'),'utf8');
   return {
     commands:[...new Set([...cli.matchAll(/^\s*case "([a-z][\w-]+)":/gmu)].map(m=>m[1]!))],
-    helpTopics:[...new Set([...cli.matchAll(/topic === "([\w-]+)"/gu)].map(m=>m[1]!))],
     capture:[...capture.matchAll(/^export (?:async )?function ([\w-]+)/gmu)].map(m=>m[1]!),
-    kinds:allKinds().map(({provider,kind,spec})=>({name:kind===provider?provider:`${provider}.${kind}`,about:spec.about,fields:spec.fields,required:spec.required,silent:spec.silentOk??false,help:`schema ${kind===provider?provider:`${provider}.${kind}`}`})),
+    kinds:allKinds().map(({provider,kind,spec})=>({name:kind===provider?provider:`${provider}.${kind}`,about:spec.about,fields:spec.fields,required:spec.required,silent:spec.silentOk??false,help:provider==="slides"?"references/slides.md":"references/video.md"})),
     entrances:ENTERS,kinetic:KINETIC,backgrounds:BACKGROUNDS,moves:MOVES,alive:ALIVE,easing:EASES,waves:WAVES,
     transitions:{...Object.fromEntries(Object.entries(TRANSITIONS).map(([name,k])=>[name,{about:k.about,joint:k.joint??false}])),[MORPH]:{about:'Carry one named shared object between scenes; requires element.',joint:false},[CUT]:{about:'Direct seam with no overlap or scene fades.',joint:true}},
     overlay:overlayCatalog(),actions:ACTION_KINDS,cameraStyles:CAMERA_STYLES,overlayEasing:OVERLAY_EASES,
@@ -72,12 +71,12 @@ export function findAtlas(phrase: string) {
 export function atlasMarkdown(): string {
   const c=atlasCatalog();
   const code=(s:string)=>'`'+s.replaceAll('|','\\|')+'`';
-  const lines=['# Tools and examples atlas','', 'Generated from the provider registries, accepted field lists and source examples. Run `agentic-screencast atlas --out ./atlas` for local moving previews; `atlas --json` returns the live machine-readable catalog. Development regeneration: `node dist/atlas.js --markdown > docs/atlas.md`. Do not edit the generated tables by hand.','', 'Choose staging with [directing](directing.md) and [combinations](combinations.md), then use this atlas to inspect the implementation. For complete parameter semantics use the listed schema/help route. A technique list is not a recipe quota.','', '## Material kinds','', '| Kind | Purpose | Required material | API |','| --- | --- | --- | --- |'];
+  const lines=['# Tools and examples atlas','', 'Generated from the provider registries, accepted field lists and source examples. Use the fields and media references below to design a scene.','', 'Choose staging with [directing](directing.md) and [combinations](combinations.md), then use this atlas to inspect the implementation. For complete parameter semantics use the listed schema/help route. A technique list is not a recipe quota.','', '## Material kinds','', '| Kind | Purpose | Required material | API |','| --- | --- | --- | --- |'];
   for(const k of c.kinds) lines.push(`| ${code(k.name)} | ${k.about.replaceAll('|','\\|')} | ${k.required.map(g=>g.join(' or ')).join(', ')} | ${code(k.help)} |`);
   lines.push('','## Effect families','', '| Family | Actual accepted names | API and combinations |','| --- | --- | --- |');
-  for(const [family,names,api] of [['Entrances',c.entrances,'enter:; help slides — grouped reveal, then reading'],['Kinetic titles',c.kinetic,'text: or overlay.titles.style; help text — claim emphasis with a result'],['Backgrounds',c.backgrounds,'background:; help slides — subordinate atmosphere'],['Slide camera',c.moves,'move:; schema <kind> — supported fields differ by kind'],['Idle motion',c.alive,'alive:; help slides — keep it subordinate during reading'],['Entrance curves',c.easing,'ease:; help slides — coordinate groups'],['Group order',c.waves,'wave:; help slides — related objects arrive together'],['Transitions',Object.keys(c.transitions),'transition:; help transitions — shared object, direction or deliberate change of topic']] as const) lines.push(`| ${family} | ${names.map(code).join(', ')} | ${api} |`);
-  lines.push('','## Overlay families','', 'All overlays share scene time. Targets on pages follow material geometry; frame text is drawn at output size. A real capture is evidence; actions on a saved page are reconstruction. See `help overlay` for numeric limits, anchors and compatibility.','', '| Family | Recognized keys (constraints in help) | API |','| --- | --- | --- |');
-  for(const [name,fields] of Object.entries(c.overlay)) lines.push(`| ${code(name)} | ${fields.map(code).join(', ')||'named curve'} | ${code('help overlay')} |`);
+  for(const [family,names,api] of [['Entrances',c.entrances,'enter:; references/slides.md — grouped reveal, then reading'],['Kinetic titles',c.kinetic,'text: or overlay.titles.style; references/text.md — claim emphasis with a result'],['Backgrounds',c.backgrounds,'background:; references/slides.md — subordinate atmosphere'],['Slide camera',c.moves,'move:; Scene fields — supported fields differ by kind'],['Idle motion',c.alive,'alive:; references/slides.md — keep it subordinate during reading'],['Entrance curves',c.easing,'ease:; references/slides.md — coordinate groups'],['Group order',c.waves,'wave:; references/slides.md — related objects arrive together'],['Transitions',Object.keys(c.transitions),'transition:; references/transitions.md — shared object, direction or deliberate change of topic']] as const) lines.push(`| ${family} | ${names.map(code).join(', ')} | ${api} |`);
+  lines.push('','## Overlay families','', 'All overlays share scene time. Targets on pages follow material geometry; frame text is drawn at output size. A real capture is evidence; actions on a saved page are reconstruction. See `references/overlay.md` for numeric limits, anchors and compatibility.','', '| Family | Recognized keys (constraints in help) | API |','| --- | --- | --- |');
+  for(const [name,fields] of Object.entries(c.overlay)) lines.push(`| ${code(name)} | ${fields.map(code).join(', ')||'named curve'} | ${code('references/overlay.md')} |`);
   lines.push('','## Scene fields','', '| Field | Accepted authoring form |','| --- | --- |');
   for(const [name,form] of Object.entries(c.fields)) lines.push(`| ${code(name)} | ${form.replaceAll('|','\\|')} |`);
   lines.push('','## Film fields','', '| Field | Authoring form |','| --- | --- |');
@@ -86,8 +85,7 @@ export function atlasMarkdown(): string {
   for(const file of [...c.examples,...c.templates]) lines.push(`- [${file}](../${file})`);
   lines.push('','## Operation and capture routes','',
     'CLI commands from the actual dispatcher: '+c.commands.map(code).join(', ')+'.',
-    '', 'Help topics: '+c.helpTopics.map(t=>code('help '+t)).join(', ')+'.',
-    '', 'Public functions from '+code('agentic-screencast/capture')+': '+c.capture.map(code).join(', ')+'. Read '+code('help capture')+' and the [recording contract](reference.md#recording-real-actions); [live-capture.mjs](../example/live-capture.mjs) is the executable capture example. A narrative voice recording and a product screen capture are different inputs.', '');
+    '', 'Public functions from '+code('agentic-screencast/capture')+': '+c.capture.map(code).join(', ')+'. Read '+code('references/capture.md')+' and the [recording contract](reference.md#recording-real-actions); [live-capture.mjs](../example/live-capture.mjs) is the executable capture example. A narrative voice recording and a product screen capture are different inputs.', '');
   lines.push('','## Preview and composition limits','', 'The live atlas uses the same slide components and scene layer as rendering, with play, pause and seek. Previews are technique studies. They do not prove a real product works, demonstrate the final narration timing or approve a combination. Use the examples and their READMEs for real capture, Report, portrait framing and complete films.','', 'Transitions need two scenes and some need a named shared element; the atlas provides buildable two-scene scenarios for every accepted kind, including cut and morph. Overlay actions need their target controls; loupe and camera need a meaningful target. Coordinate lead/support/ambient roles rather than disabling existing effects by genre.','');
   return lines.join('\n');
 }
@@ -134,7 +132,7 @@ export function buildAtlas(out:string) {
   const overlay={...(name==='torch'?{pointer:OVERLAY_FIXTURES.pointer}:name==='ease'?{cards:OVERLAY_FIXTURES.cards}:{}),[name]:OVERLAY_FIXTURES[name]};const normalized=parseOverlay(JSON.stringify(overlay));
   const id='overlay-'+name,file=join(preview,id+'.html');writeFileSync(file,base);
   animate(file,{duration:6,theme,overlay:normalized,effects:{zoom:{scale:1},caption:{from:9999},spot:{from:9999},fade:{in:0,out:0}}});
-  entries.push({name:'overlay.'+name,file:'previews/'+id+'.html',source:'overlay: '+JSON.stringify(overlay),about:'Timed scene annotation; help overlay gives parameters and limits.'});
+  entries.push({name:'overlay.'+name,file:'previews/'+id+'.html',source:'overlay: '+JSON.stringify(overlay),about:'Timed scene annotation; references/overlay.md gives parameters and limits.'});
  }
  for(const kind of Object.keys(c.transitions)){
   const file='transition-'+kind+'.md';

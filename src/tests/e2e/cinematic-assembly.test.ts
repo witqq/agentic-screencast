@@ -80,7 +80,7 @@ test("silent exports sample only visible caption text, including cached video la
     };
     writeFileSync(join(dir, "story.md"), filmMarkdown(demo));
     const run = () => {
-      const result = spawnSync(process.execPath, [entry, "build", "story.md", "--out", "film.mp4"],
+      const result = spawnSync(process.execPath, [entry, "build","--details", "story.md", "--out", "film.mp4"],
         { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
       assert.equal(result.status, 0, result.stderr);
       return JSON.parse(result.stdout).scenes;
@@ -165,7 +165,7 @@ test("a named loupe survives a frozen device scene and reaches the lens composit
    writeFileSync(join(dir,"take.mp4.marks.json"),JSON.stringify({trimmed:0,marks:{box:.5},size:{width:160,height:160},rects:{box:[.05,.05,.9,.9]},clicks:[]}));
    writeFileSync(join(dir,"story.md"),['# Lens','lang: en','frame: {"width":320,"height":180,"fps":10}',"","## visit · video","file: take.mp4","device: frame","freezeAt: 0.5","duration: 3",
     'overlay: {"loupe":[{"at":0.2,"area":"@box","scale":3,"hold":1}]}',"","The badge."].join("\n"));
-   const result=spawnSync(process.execPath,[entry,"build","story.md","--out","film.mp4","--narration","silent"],{cwd:dir,encoding:"utf8"});
+   const result=spawnSync(process.execPath,[entry,"build","--details","story.md","--out","film.mp4","--narration","silent"],{cwd:dir,encoding:"utf8"});
    assert.equal(result.status,0,result.stderr);
    const [lens]=JSON.parse(result.stdout).scenes[0].loupes;
    assert.equal(lens.asked,3);
@@ -180,7 +180,7 @@ test("a loupe on a playing take samples the projected device subject after zoom"
    writeFileSync(join(dir,"take.mp4.marks.json"),JSON.stringify({trimmed:0,marks:{box:.5},size:{width:160,height:160},rects:{box:[.1,.2,.1,.1],lower:[.1,.8,.05,.05]},clicks:[]}));
    writeFileSync(join(dir,"story.md"),['# Camera','lang: en','frame: {"width":640,"height":360,"fps":10}',"","## visit · video","file: take.mp4","device: frame","duration: 6",
     'overlay: {"camera":[{"at":0.1,"area":"@box","scale":3,"hold":3}],"loupe":[{"at":1.5,"area":"@box","scale":3,"hold":1},{"at":2.7,"area":"@lower","scale":3,"hold":1}]}',"","The badge."].join("\n"));
-   const result=spawnSync(process.execPath,[entry,"build","story.md","--out","film.mp4","--narration","silent"],{cwd:dir,encoding:"utf8"});
+   const result=spawnSync(process.execPath,[entry,"build","--details","story.md","--out","film.mp4","--narration","silent"],{cwd:dir,encoding:"utf8"});
    assert.equal(result.status,0,result.stderr);
    const [lens]=JSON.parse(result.stdout).scenes[0].loupes;
    assert.equal(lens.asked,3);
@@ -208,7 +208,7 @@ test("automatic captions avoid the actual device screen subject",()=>{
    writeFileSync(join(dir,"story.md"),['# Camera','lang: en','frame: {"width":960,"height":540,"fps":8}',
     'captions: {"style":"subtitle","everywhere":true,"position":"auto"}',"","## visit · video","file: take.mp4","device: browser","duration: 3",
     'overlay: {"camera":[{"at":0.1,"area":"@box","scale":1,"hold":1}]}',"","The badge."].join("\n"));
-   const result=spawnSync(process.execPath,[entry,"build","story.md","--out","film.mp4","--narration","silent"],{cwd:dir,encoding:"utf8"});
+   const result=spawnSync(process.execPath,[entry,"build","--details","story.md","--out","film.mp4","--narration","silent"],{cwd:dir,encoding:"utf8"});
    assert.equal(result.status,0,result.stderr);
    assert.deepEqual(JSON.parse(result.stdout).captionPlaces,[{scene:"visit",position:"top"}]);
  } finally {rmSync(dir,{recursive:true,force:true});}

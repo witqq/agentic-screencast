@@ -2,7 +2,7 @@
 
 Identify the most prominent element at the intended size from framing, scale and contrast. If the answer is a badge, decoration or caption rather than the intended subject, change the hierarchy. If the scene already reads well, keep its design. Repeat a stable frame when viewers need to compare two states.
 
-Use `agentic-screencast help themes` for controls and [visual assets](visual-assets.md) for material. The references distinguish web measurements from film guidance.
+Use `references/themes.md` for controls and [visual assets](visual-assets.md) for material. The references distinguish web measurements from film guidance.
 
 ## Why a film looks generated
 
@@ -28,7 +28,7 @@ mesh gradient is the heir of the indigo gradient; dithering and ASCII art are th
 template; quality needs a positive standard — material, depth, composition and considered motion.
 Film craft 48 gives the corresponding recommendation for a film whose concept does not serve its purpose.
 
-**Interpreting the signs.** The source proposes a four-sign threshold [1], but a count cannot establish the quality of a film. Each sign can also be an intentional choice. Judge whether the material, hierarchy, movement and reading work for this subject; do not remove effects simply to reduce the count. `agentic-screencast lint` counts the signs a scenario shows in its `cliches`
+**Interpreting the signs.** The source proposes a four-sign threshold [1], but a count cannot establish the quality of a film. Each sign can also be an intentional choice. Judge whether the material, hierarchy, movement and reading work for this subject; do not remove effects simply to reduce the count. `agentic-screencast build --check` counts the signs a scenario shows in its `cliches`
 field, and `agentic-screencast frames` names an ordinary drawn frame with an empty third in `empty`
 (trailer cards are intentionally sparse); the rest only the frames show.
 
@@ -208,7 +208,7 @@ Closest to a product that is a process: Temporal, Warp, Inngest, n8n [4].
 ## Choosing the scheme
 
 Every shipped theme but `blockbuster` comes in a light and a dark scheme (`scheme: light|dark` in the
-header, `help themes`); the two share the theme's fonts, shapes and accent hue, and their colours are
+header, `references/themes.md`); the two share the theme's fonts, shapes and accent hue, and their colours are
 the same ones agentic-report uses for a page in that theme and scheme.
 
 **The material chooses, not the mood.** A film made of live takes wears the scheme the product was

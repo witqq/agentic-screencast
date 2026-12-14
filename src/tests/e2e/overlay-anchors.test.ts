@@ -35,7 +35,7 @@ test("an overlay moment named by a beat lands at that beat's start plus the offs
   const overlay = '{"camera":[{"at":"b2+0.5","hold":1.2,"target":"#t","scale":1.5}]}';
   const film = (cps: number): string => {
     const out = join(dir, `f${cps}.mp4`);
-    const r = spawnSync("node", [ENTRY, "build", story(dir, cps, overlay), "--out", out],
+    const r = spawnSync("node", [ENTRY, "build","--details", story(dir, cps, overlay), "--out", out],
       { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr.slice(-600));
     assert.ok(toPitch(parseSource(join(dir, `s${cps}.md`))).scenes[0]!.overlayRaw, "the scene keeps its anchored overlay for the build");

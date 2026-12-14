@@ -29,81 +29,22 @@ On Linux, Chromium may also require operating-system packages. Playwright can in
 
 From a source checkout, `npm install` builds `dist/` and `npm link` puts the `agentic-screencast` command on `PATH`, which the skill expects. Without the link, run the same CLI as `node dist/agentic-screencast.js`.
 
-## Try a short film
-
-Can a bakery halve the price of its remaining bread and still make the same money? A working example tests that idea against the number of loaves sold. Run these commands in an empty project directory. They use local pages and a silent timing voice. No account or Report installation is needed.
-
-```sh
-agentic-screencast new pitch --cinematic
-agentic-screencast plan --source story.md
-agentic-screencast script --source story.md --visual --scene value --audience
-agentic-screencast animatic --source story.md --scene value
-agentic-screencast build --source story.md --narration silent --out bakery.mp4
-```
-
-The sample words and pages are in Russian. Edit them together. The animatic previews the turn in the story and its joins, with generated sound by default. The last command makes a full MP4 without an audio track. See [Cinematic scenes](docs/cinematic.md) or `agentic-screencast help cinematic` for naming subjects, syncing a recording and controlling effects.
-
-For a single shot with your own heading use `agentic-screencast new pitch --title "Your title"`. Add `--cinematic` for a motion scene and `title.html`. `plan` reports the source of each cinematic direction. For slides, Report or detailed camera instructions, `agentic-screencast new pitch` creates a Markdown starter. Replace its prompts or save the [example below](#scenario-format) as `story.md`. Add `--checklist` to either starter if you want a checklist.
-
-## Capture real browser actions
-
-Use the public `agentic-screencast/capture` module. `recordTake` owns a browser; `capturePage` attaches to an existing Playwright page. The `prepare` callback runs before recording, so authentication and private setup do not appear in the video. Actions operate on Playwright locators, which auto-wait and scroll. The cursor follows real pointer movement, and the click ripple starts on the actual `pointerdown` event. No timestamp or frame coordinate is authored.
-
-```js
-import { recordTake } from "agentic-screencast/capture";
-
-await recordTake({
-  output: "captures/run.webm",
-  prepare: async (page) => { await page.goto("https://your-app.example/run"); },
-}, async (take) => {
-  await take.click(take.page.getByRole("tab", { name: "Graph" }));
-  await take.type(take.page.getByLabel("Search"), "example");
-  await take.withFocusCard(take.page.getByRole("tab", { name: "Graph" }),
-    { title: "The graph answers a different question",
-      body: "It exposes the exact links between steps.", reveal: "type" },
-    async () => { await take.click(take.page.getByRole("tab", { name: "Graph" })); });
-});
-```
-
-A take can also push in on an element, place an explanation card beside it while the real action runs, name a moment for the scenario to refer to, and wait for an asynchronous result without a guessed delay. `type` refuses password fields; perform credential entry in `prepare`. [The runnable local example](example/live-capture.mjs) shows the complete flow without a live service, and `agentic-screencast help capture` is the API guide. The output WebM is a normal `video` scene input.
-
-Capture writes `<take>.marks.json` beside the WebM. Named moments and element rectangles let the scenario address a recorded action with `@name`; `cameraMoves` records focus and unfocus motion already visible in the take, so `lint` can distinguish it from an unexplained screen change. The marks file also names the script that recorded the take. When the scene supports live camera recording, the build re-runs that script with the camera performed in the browser, keeping small text sharp. `help capture` lists the supported scenes and the fallback to a push-in over the recorded pixels.
-
 ## Build a video
 
-For a filmed code walkthrough, the build report links spoken beats to sampled browser frames and the decoded export size. [Reading code-tour frame observations](docs/reference.md#code-tour-frames-and-narration).
-
-Start with `agentic-screencast plan --source story.md` to see the selected scenes, frame, output, effective voice, narration and caption settings before build. Use `captions: {"style":"none","srt":true}` for a clean picture and a separate subtitle file. The plan reads built-in source metadata without generating files, calling the voice engine or executing external scene providers. A scenario that uses one of those providers needs the ordinary build path for provider validation.
-
-Use `agentic-screencast voices --all` to compare built-in voices without calling a speech service. For OpenAI, the plan shows the voice and model. For SpeechKit, it shows the name, synthesis language and speed. For `say`, it shows the effective system voice. For `recorded`, planning and preparation check the recordings needed by the selected beats.
-
-The scenario is the assembly source. Generated slides and build data live beside it and are replaced on the next build; recorded clips are referenced from it.
+Agentic Screencast builds one local film from one Markdown file. The author chooses the story, assets, pace and style. The compiler resolves cues, prepares pages, checks targets, caches speech and matching scenes, encodes the film and reads the export.
 
 ```sh
-agentic-screencast build --source story.md --out video.mp4
+agentic-screencast build story.md --out video.mp4
 ```
 
-Build uses the free local `stub` if no voice is configured. To preview an explicitly voiced story at no cost, select the stub and its deterministic pace:
+Read the JSON result. `ready` means the technical checks passed. `draft` means a selection, timing voice, or unresolved finding. `blocked` requires a correction before delivery. A file left by an interrupted build or a previous run is never proof of success. Keep the report, original source, material and subtitles together. A build does not establish that the viewer can follow the argument.
 
-```sh
-agentic-screencast build \
-  --source story.md \
-  --voice-json '{"engine":"stub","name":"silent","cps":15}' \
-  --out draft.mp4
-```
-
-Read `script --source story.md --speech --audience` as one continuous narration before synthesis. For an edit, add `--around id` to read the passage with its neighbours. Use [`script --visual --around id`](docs/reference.md#review-a-join) for neighbouring shots, including silent ones. Add `--timing-from film.mp4` for playback ranges. [Develop an analysis](docs/scenario-playbook.md#build-the-argument-before-the-shots) before assigning screen time. Timed subtitles can span several cues per recording.
-Preview prepared narration for free with `script --source story.md --speech --json`; [pronunciation](docs/pronunciation.md) keeps exact identifiers and captions separate from spoken variants. `schema pronounce` describes dictionary rules.
-
-Copy a scenario into your video workspace first; the command does not invent `story.md`. `--keys-only` returns keys instead of an MP4, but still synthesizes missing audio. Keep the explicit stub voice for a free check.
-
-Build one scene from the scenario below during iteration, with an explicit free voice:
-
-```sh
-agentic-screencast build --source story.md --only e1 --out e1.mp4 --voice-json '{"engine":"stub","name":"silent","cps":15}'
-```
-
-Preview frames without synthesizing speech: `frames --source story.md --scene e1 --out e1.png` renders only that scene, while `frames --source story.md --except e1 --out sheet.png` makes a sheet of the others. A video preview applies the configured subtitles and overlays. The sheet reports a large flat empty band for drawn scenes, except intentional trailer cards.
+- Read `timeline` for the whole sequence. It separates planned moves, sampled text before encoding, and changes measured on the export. Read `audience` alone for independent comprehension. Missing observations describe a limit of the evidence. Neither file is a transcript.
+- Fix the named location and repeat the same build. Reuse shared data for recurring labels. Warnings are observations. If a listed editorial exception is intentional, pass `--accept <returned-key>` with the exact returned value. Unlisted problems, missing permission and invalid exports cannot be waived.
+- When cost or output settings matter, `build story.md --check` gives a read-only preview. Before sending words to a network provider obtain permission to send and spend. Only then add `--allow-paid`. Treat a request of uncertain outcome as potentially paid. Confirm usage and permission for a possible second charge before adding the returned `--retry` token. Never retry by changing the cache or rewriting a line to defeat this protection. External programs and pages must be trusted.
+- A timing draft uses `voice: {"engine":"stub"}`. Use `--narration silent` with stub for a deliberately silent film. Use `--narration spoken` with a real voice for measured speech. Voice text comes from the script. A matching audio sample cannot confirm pronunciation.
+- Use `--only id` for one scene or `--details` for raw technical data. `--keys-only` computes actual voice keys and may synthesize speech. It is not a cost preview.
+- To inspect a saved export locally, run `agentic-screencast review video.mp4`. Supply `--source path.md` when the source differs from story.md. Select `--around id` or `--scene id` only for a local question. `--audience` omits production cues. `--json` returns the entries for an editor.
 
 ## Scenario format
 
@@ -137,76 +78,44 @@ Use `@moment break-even` to name a beat. On an authored page, `@hold price` foll
 
 On `<html data-sc-page>`, use `window.renderAt(t, timeline)` for a seekable drawing. The optional [page helpers](docs/directed-scenes.md#javascript-on-the-scene-clock) compute progress and a shared crop. TypeScript authors can import `AuthoredPageTimeline` from `agentic-screencast/page`.
 
-To integrate a workflow, use `agentic-screencast slides --source story.md --json` for [prepared scene files](docs/reference.md#prepared-scenes). It prepares the material without synthesizing narration. Use `plan` for a settings check that writes nothing.
+## Choose the material
 
-Speech normally sets the length of a scene. A silent page or chapter uses `duration` in seconds. Use these guides to choose the material and timing.
+A bare heading such as `## Platform` gives you a styled slide. Give the scene a stable id and type to control the layout. Use `page` for HTML or `video` for a recording. A single shared page can render multiple states with `window.screencast.state` and `window.screencast.data`. A `motion.proof` scene directs a subject inside HTML or a recording. In a project with Report installed, `report` renders its source and keeps the selected composition in sync. [Source syntax](docs/reference.md#one-scenario) and [motion examples](docs/cinematic.md) show the details.
 
-| To learn about | Read |
-|---|---|
-| Scene kinds, build flags and the commands that check a scenario | `agentic-screencast help video` |
-| Timed HTML and clips in a `.md` film | `agentic-screencast help cinematic` and `agentic-screencast schema cinematic` |
-| Real browser actions recorded with Playwright | `agentic-screencast help capture` |
-| Camera, spotlight, cards, loupe, slowing and stopping time | `agentic-screencast help overlay` |
-| Slide kinds, live backgrounds and device frames | `agentic-screencast help slides` |
-| A vertical or square film, and legibility on a phone | `agentic-screencast help vertical` |
-| Subtitles, titles, callouts, stickers, hand-drawn marks | `agentic-screencast help text` |
-| Transitions between scenes | `agentic-screencast help transitions` |
-| Music, sound accents and loudness | `agentic-screencast help sound` |
-| Themes, fonts and colour grading | `agentic-screencast help themes`; which look a film should have and which clichés to avoid — [the visual-design guide](docs/visual-design.md) |
-| Motion: order, curves, springs, transitions, named effects, composition recipes by genre | [the motion-design guide](docs/motion-design.md) |
-| Narration: engines, pace, pronunciation, your own voice | `agentic-screencast help voice` |
-| A film for a web page | `agentic-screencast help web` |
-| The machine-readable contract of every scene kind | `agentic-screencast schema` |
-| The scenario grammar, provider and voice-engine contracts, environment variables | [the reference](docs/reference.md) (in Russian: [README.ru.md](README.ru.md)) |
-| How to make a film worth watching, genre by genre | [the skill](skills/agentic-screencast/SKILL.md) and the documents it points to |
+Start with the [skill](skills/agentic-screencast/SKILL.md). The [knowledge map](docs/knowledge.md) links each decision to its source. Use the [field tables](docs/atlas.md) for precise names, the [offline guides](skills/agentic-screencast/references/) for techniques, and [the integration reference](docs/reference.md#checks) for `agentic-screencast/compiler` and `agentic-screencast/diagnostics`.
+
+The CLI shows only options for a requested operation. Try `agentic-screencast build --help`. To inspect a saved film with the scenario above, run the following in the same folder.
 
 ```sh
-agentic-screencast help video
-agentic-screencast help capture
-agentic-screencast help overlay
-agentic-screencast help slides
-agentic-screencast help vertical
-agentic-screencast help text
-agentic-screencast help transitions
-agentic-screencast help sound
-agentic-screencast help themes
-agentic-screencast help voice
+agentic-screencast review video.mp4 --around e1
+agentic-screencast review video.mp4 --audience
 ```
 
-Inspect the machine-readable contract and parsed scenes before a paid or lengthy build:
+Other operations produce their own artifacts. `new` writes optional starter material, `animatic` creates a short motion preview, `frames` or `sheet` exports stills, `theme` derives a palette, `snapshot` saves a page, `record` records a person's voice, `voices` selects or configures engines, and `web` prepares playback assets. Run each only when that output is useful.
 
-```sh
-agentic-screencast schema
-agentic-screencast scenes --source story.md
-agentic-screencast script --source story.md --visual --scene e1
-agentic-screencast script --source story.md --visual --audience
+## Capture real browser actions
+
+Use the public `agentic-screencast/capture` module. `recordTake` owns a browser; `capturePage` attaches to an existing Playwright page. The `prepare` callback runs before recording, so authentication and private setup do not appear in the video. Actions operate on Playwright locators, which auto-wait and scroll. The cursor follows real pointer movement, and the click ripple starts on the actual `pointerdown` event. No timestamp or frame coordinate is authored.
+
+```js
+import { recordTake } from "agentic-screencast/capture";
+
+await recordTake({
+  output: "captures/run.webm",
+  prepare: async (page) => { await page.goto("https://your-app.example/run"); },
+}, async (take) => {
+  await take.click(take.page.getByRole("tab", { name: "Graph" }));
+  await take.type(take.page.getByLabel("Search"), "example");
+  await take.withFocusCard(take.page.getByRole("tab", { name: "Graph" }),
+    { title: "The graph answers a different question",
+      body: "It exposes the exact links between steps.", reveal: "type" },
+    async () => { await take.click(take.page.getByRole("tab", { name: "Graph" })); });
+});
 ```
 
-## Discover tools and stage the material
+A take can also push in on an element, place an explanation card beside it while the real action runs, name a moment for the scenario to refer to, and wait for an asynchronous result without a guessed delay. `type` refuses password fields; perform credential entry in `prepare`. [The runnable local example](example/live-capture.mjs) shows the complete flow without a live service, and `references/capture.md` is the API guide. The output WebM is a normal `video` scene input.
 
-Start with the [knowledge map](docs/knowledge.md), [directing](docs/directing.md) and [combinations](docs/combinations.md): material, viewer understanding and feeling, development, staging, coordinated actions, then tools. The [complete atlas](docs/atlas.md) lists the runtime vocabulary and every packaged scenario and template. It preserves the original craft rules, counterexamples and research as linked references.
-
-```sh
-agentic-screencast atlas --out ./tool-atlas
-agentic-screencast atlas --find slides.hero
-agentic-screencast atlas --json
-agentic-screencast help directing
-agentic-screencast help combinations
-agentic-screencast craft overview
-agentic-screencast craft pitch
-agentic-screencast craft opening
-agentic-screencast craft --find "continuity"
-```
-
-Open `tool-atlas/index.html` to play native slide and overlay previews. Add `--transitions` to render transition films through the normal builder; the default gallery is fast and silent. Examples demonstrate possibilities, not a universal film recipe.
-
-## Compose explanations and interface scenes
-
-Use `agentic-screencast craft page` to design an original model or `craft story` for a silent image. Compare short measurements at a shared scale. Follow the [production routes](docs/workflows.md) for local review and delivery.
-
-[Directed scenes](docs/directed-scenes.md), also available as `agentic-screencast help composition`, maps a viewer's question to Report compositions, including predicate branches and event-driven lifecycles, stable groups/slots and ten timed actions. A report scene binds those actions to measured narration: values copy, move, change and reach their consumer beside the relevant code. The [three complete examples](example/directed-compositions/README.md) combine them with existing perspective, dolly, 3D entrances and transitions. All `report` scenes require Agentic Report 1.0.0 or newer. For source contract 2 and precise timing of isolated models, [install Agentic Report 1.0.0](docs/directed-scenes.md#choose-the-report-compiler) in the film project.
-
-Use a whole application view when the viewer needs to locate a control or result, then move toward the named detail. Automatic portrait conversion of pages and capture takes now fits the whole opening screen and smoothly enters the detail path without removing initial actions. Captions stay at output size. The [interface overview example](example/interface-overview/README.md) shows the full screen, travel and close-up. Native portrait pages can establish their own overview. Unmarked supplied clips keep their existing crop path.
+Capture writes `<take>.marks.json` beside the WebM. Named moments and element rectangles let the scenario address a recorded action with `@name`; `cameraMoves` records focus and unfocus motion already visible in the take, so `build --check` can distinguish it from an unexplained screen change. The marks file also names the script that recorded the take. When the scene supports live camera recording, the build re-runs that script with the camera performed in the browser, keeping small text sharp. `references/capture.md` lists the supported scenes and the fallback to a push-in over the recorded pixels.
 
 ## Record narration
 
@@ -220,44 +129,11 @@ The page opens while video takes, mark files, or other scene material are still 
 
 By default, cache, recordings, and output live in `.agentic-screencast/` under the current working directory. Set `AGENTIC_SCREENCAST_HOME` to choose another location; the other environment variables are listed in the [Russian reference](README.ru.md).
 
-## Verify the result
-
-```sh
-agentic-screencast check --source story.md
-agentic-screencast order --source story.md
-agentic-screencast verify
-agentic-screencast voice-check
-agentic-screencast provider-check 'python3 /path/provider.py'
-```
-
-Use `check` for layout, readability and focus bindings on drawn pages. It reports supplied video separately. `order` checks reveal timing, skips MHTML and video and exits with code 2 when nothing applies. `verify` checks deterministic rendering, animation, frozen time and seeking in Chromium.
-
-Source checks use estimated beat times. To inspect the final cut, keep the full build report beside the MP4 and use the same source. The commands below verify the inputs and export before using measured times. Start with the [local timeline](docs/workflows.md#read-the-cut-as-text). Use `review --audience` with the same files to prepare a first retelling without production hints.
-
-```sh
-agentic-screencast review --source story.md --film video.mp4
-agentic-screencast delivery --source story.md --out video.mp4
-agentic-screencast script --source story.md --visual --audience --timing-from video.mp4
-agentic-screencast frames --source story.md --scene e1 --at @break-even --timing-from video.mp4 --out price.png
-```
-
-
-The build report beside the MP4 includes `audit.expected` and `audit.measured` for decoded video frames, final audio/video durations and WebVTT chapter cues. Review `audit.issues` and `warnings`: a mismatch is named with its measured values. For measurable sound, `audio.encoded.truePeak` comes from the final AAC and must be at most −1 dBTP; `audio.loudness.measured` is the achieved final level. Silence has a null peak, and `audio: false` has no sound measurement. An empty audit confirms the measured properties. Use current captions, authored scenes and beat observations to check meaning and synchronization.
-
-Run `agentic-screencast handover story.md --film video.mp4` for the full technical checks, lint and `checklist.md` headed `# Film checklist`. Other lists are advisory. Add `--checklist` to require the file or use `--technical` to skip standalone lint and the optional checklist. See [production routes](docs/workflows.md).
-
-Pass the requested `--narration spoken|silent` to both build and handover. Spoken mode checks samples of each beat against the encoded mix. Pronunciation remains unverified. Silent mode requires the stub and omits the audio stream. Setting `audio: false` on its own can still invoke a paid voice for timing. For a filmed code walkthrough, add `--code-style` to both commands to measure syntax colours and contrast. Use `code-fragment --file source.ts --lines 3-10` in custom HTML.
-
-For a website, `agentic-screencast web video.mp4 --out web` carries a verified build SRT into a WebVTT captions track separate from chapters. Supply `--captions edited.vtt` or `--captions edited.srt` for your own text. `--mute` drops audio.
-
-
-Use `stills: @saved :: confirm the result` in a video scene to request a control frame at a named take mark. A full build writes these frames beside the MP4 and reports each frame's `scene`, `moment`, film `time`, note, and file. `lint` also flags a clip piece that crosses an unnamed mark, an abrupt unmarked screen change, a top title over an interface, and text typed too quickly to read.
-
 ## Voice and secret boundary
 
-For OpenAI, try `agentic-screencast plan --source story.md --voice-json '{"engine":"openai","name":"marin"}'`. Planning is free. Building sends uncached narration to the selected service and can incur charges. Tell listeners when the voice is AI-generated.
+For OpenAI, try `agentic-screencast build --check story.md --voice-json '{"engine":"openai","name":"marin"}'`. Planning is free. Building sends uncached narration to the selected service and can incur charges. Tell listeners when the voice is AI-generated.
 
-On macOS or Linux, run `agentic-screencast voices --setup openai` or `agentic-screencast voices --setup speechkit` on your own machine. Open the printed local link and enter your key there. The form saves a private plain-text file outside the project. Run `agentic-screencast paths` to locate it. The environment and local `.env` take priority. For Windows or automation set `OPENAI_API_KEY` or `CLOUD_KEY` in the environment. See `help voice` and [voice permissions](docs/workflows.md#voice-and-permissions).
+On macOS or Linux, run `agentic-screencast voices --setup openai` or `agentic-screencast voices --setup speechkit` on your own machine. Open the printed local link and enter your key there. The form saves a private plain-text file outside the project. Run `AGENTIC_SCREENCAST_HOME` to locate it. The environment and local `.env` take priority. For Windows or automation set `OPENAI_API_KEY` or `CLOUD_KEY` in the environment. See `references/voice.md` and [voice permissions](docs/workflows.md#voice-and-permissions).
 
 Keep secrets out of chat, scenarios and command arguments. Voice data contributes to cache identity and build reports. Local voices and the silent draft need no API key.
 

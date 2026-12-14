@@ -6,7 +6,7 @@ import { parseOverlay } from "../../overlay.js";
 
 test("focused lookup links to the schema without dumping the catalog", () => {
  const [item] = findAtlas("slides.hero");
- assert.ok(item && "help" in item && item.help === "schema slides.hero");
+ assert.ok(item && "help" in item && item.help === "references/slides.md");
  assert.ok(!("fields" in item));
 });
 

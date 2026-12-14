@@ -81,7 +81,7 @@ set and its licence in the film's end credits or description.
   model or property release [1][4][7][82].
 
 **In a film.** A photo goes into `slides.photo` or behind a headline in `slides.hero`, a product
-screenshot into `slides.shot` (`agentic-screencast help slides`). Pictures are embedded into the
+screenshot into `slides.shot` (`references/slides.md`). Pictures are embedded into the
 generated page, so replacing a file under the same name rebuilds the scene.
 
 ## Video clips
@@ -107,8 +107,7 @@ file's.
 Write the file's title, author, source URL and licence into the film's credits as you download it,
 not afterwards — a clip without a known licence does not go into the film.
 
-**In a film.** A clip is a `video` scene; `from`, `to` and `fit` are in `agentic-screencast help
-video`. Lay the clip out with `agentic-screencast sheet clip.webm` before writing the scenario: the
+**In a film.** A clip is a `video` scene; `from`, `to` and `fit` are in the [video reference](../skills/agentic-screencast/references/video.md). Lay the clip out with `agentic-screencast sheet clip.webm` before writing the scenario: the
 sheet shows its frames with their seconds, so the pieces are chosen from what is really in the file.
 
 ## Illustrations and abstract backgrounds
@@ -185,7 +184,7 @@ empty box ("tofu"). Draw emoji as images from a named set so the frame is the sa
 
 **In a film.** A sticker takes a GIF, a WebM with transparency or an animated PNG directly and
 plays it on scene time; an emoji the bundled Noto set lacks comes from a folder of your own
-(`agentic-screencast help text`). Do not put a GIF into your own page scene instead: the browser
+(`references/text.md`). Do not put a GIF into your own page scene instead: the browser
 plays it on its own timer, and the film stops being reproducible frame by frame.
 
 **Not supported, and the way around.** Animated WebP cannot be decoded by the bundled ffmpeg, and a
@@ -240,7 +239,7 @@ duration: 5
 - **Bundled with the tool** — the themes' font families (`assets/fonts`, Latin and Cyrillic,
   OFL-1.1, listed in `assets/fonts/README.md`) are embedded into every rendered page, so no font
   needs to be installed and no network is used. A theme names them in `--display`, `--sans` and
-  `--mono`; to use another bundled family, name it there (`agentic-screencast help themes`). Cyrillic coverage, licence conditions and font selection guidance,
+  `--mono`; to use another bundled family, name it there (`references/themes.md`). Cyrillic coverage, licence conditions and font selection guidance,
   including the lack of Cyrillic in Bebas Neue, Space Grotesk, Orbitron and Fraunces, are in
   [the fonts research](research/fonts.md).
 - **Google Fonts** — open licences (mostly OFL), commercial use on any surface; text rendered into

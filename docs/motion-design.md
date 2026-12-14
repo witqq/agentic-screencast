@@ -64,13 +64,13 @@ board" into a living thing [10]. Keep it off tables and code, where the tone mus
 **One understandable focus.** Several unrelated simultaneous animations split attention [11]. Coordinated movements can instead show one relation: an object travels, its code highlights and its destination responds. Give these a clear lead and supporting roles; separate independent reading tasks. See [combinations](combinations.md).
 
 **How to write it here.** Items of a slide take their moments from `at:` — a list of beat anchors
-(`b2`, `b2+0.3`, `b3.end`), seconds or percentages (`help slides`). Write moments so groups start
+(`b2`, `b2+0.3`, `b3.end`), seconds or percentages (`references/slides.md`). Write moments so groups start
 together (`b2 b2 b2+0.07`) and so the key item lands last. Without `at:` items arrive one per beat or
 at an even step over the first 60 % of the speech. On a page you write, `data-at` gives each element
-its moment and `window.renderAt(t)` draws from it (`help video`, `page`). `wave: center | edges |
+its moment and `window.renderAt(t)` draws from it (`references/video.md`, `page`). `wave: center | edges |
 random` hands the same moments to the items in another order — a wave from the middle, from both
 edges, or scattered — and `stagger: 0.07` spaces them by a fixed step from the first item's moment
-(`help slides`).
+(`references/slides.md`).
 
 ## Timing and curves
 
@@ -123,10 +123,10 @@ that opened it, a dialog from the centre [18].
 before a caption goes [24], about 1.2 s after a click before a zoom returns [25].
 
 **How to write it here.** The entrances of slide items (`enter:` — `rise`, `pop`, `word`,
-`tilt`, `bounce`, `swing` and more, `help slides`) each carry their own curve and duration: `rise`,
+`tilt`, `bounce`, `swing` and more, `references/slides.md`) each carry their own curve and duration: `rise`,
 `word`, `tilt` and `zoom` decelerate strongly, `pop` overshoots, `fade` is the gentle
 one. Overlay cards take `motion: rise | pop | glide | fly` and `enter`/`exit` durations 0.2–2.5 s
-(`help overlay`); the camera takes `style: gentle | snappy` or explicit `move` and `return`.
+(`references/overlay.md`); the camera takes `style: gentle | snappy` or explicit `move` and `return`.
 `ease:` on a slide replaces the curve of every entrance: `standard` (`0.2, 0, 0, 1`), `emphasized`
 (`0.05, 0.7, 0.1, 1`), `expressive` (`0.16, 1, 0.3, 1`), `spring` (damped, barely overshooting) and
 `bouncy` (visibly springy) — and with a named curve, larger elements take up to 40 % longer and small
@@ -167,7 +167,7 @@ hands its motion to the next one. *In the tool:* `flow: auto` in the header give
 its own transition such a connected one (push inside a part, whip at a new part, zoom into a chapter
 or the outro, a hard cut into a trailer card or title card; up instead of left in a tall frame); name
 `morph` yourself where two scenes share an object, and `cut` where a beat must land hard
-(`help transitions`).
+(`references/transitions.md`).
 
 ## Kinetic type
 
@@ -183,7 +183,7 @@ never less than about 5/6 s per event [24].
 `spin`, `fly`, `slide`, `zoom`, `bounce`, `glitch`, `beat`, `aurora`, `sparkle`,
 `swarm`, `drop`, `wave`, `split`, `flip`, `blur`, `swirl`, `flap`, `arc` (`help
 slides` says what each does); the fast ones smear along their path as a shutter would, and settle
-sharp; a merged name is refused with the one to write (`help slides`). Overlay titles take `style: rise | slam | type | split` or any of the
+sharp; a merged name is refused with the one to write (`references/slides.md`). Overlay titles take `style: rise | slam | type | split` or any of the
 same styles; cards take `reveal`. `slides.counter` and `slides.number` roll their numbers; karaoke
 captions light each word as it is spoken. `enter: mask` raises each item from under its own lower
 edge — the line mask — and a title rotates a word with `{a|b|c}` (`swap: morph` makes the words
@@ -208,11 +208,11 @@ stack cards, feature cards, bento cells and `flip3d`/`tilt3d` entrances stand in
 throughout.
 
 **How to write it here.** `move: drift | push | still | dolly | pan | orbit3d | handheld` on
-full-frame slides (`help slides`); `shake` on a scene for a jolt (scene or music anchors);
+full-frame slides (`references/slides.md`); `shake` on a scene for a jolt (scene or music anchors);
 `spotlight` and `overlay.camera` for push-ins with a hold, `pan` along a wide subject, `autoZoom` on
-takes (`help overlay`, `help capture`); `slides.parallax`, `slides.perspective`, `slides.layers` and
+takes (`references/overlay.md`, `references/capture.md`); `slides.parallax`, `slides.perspective`, `slides.layers` and
 `slides.wall` for depth; `motionBlur` in the header blurs camera moves, and fast slide entrances
-carry their own directional blur. `lint` names a push-in faster than about a doubling in 0.58 s
+carry their own directional blur. `build --check` names a push-in faster than about a doubling in 0.58 s
 (`harsh-push`) and a push-in stacked on a slide's own camera move or a title flying in during it
 (`motion-stack`). The first is a speed/readability concern; the second is an observation of overlap. Judge whether the movements support one event or compete (film craft 66 and [combinations](combinations.md)).
 
@@ -228,21 +228,21 @@ pass, a riser before a reveal, a click under every shown click — each once, no
 before a beat (the pre-hit); `sfx`, `flash`, `shake` and `rgb` (the colour channels split and come
 back) take music anchors (`m16`) as well as scene anchors; `text: beat` lands a phrase word by word
 on the music's beats; `pace: calm | brisk | snap` sets a slide's tempo, so a fast run can be
-followed by a calm scene; `speechAt` lets a hit come before the voice (`help sound`, `help
-transitions`, `help overlay`, `help slides`).
+followed by a calm scene; `speechAt` lets a hit come before the voice (`references/sound.md`, `help
+transitions`, `references/overlay.md`, `references/slides.md`).
 
 ## A living frame
 
 Choose slow ambient movement when atmosphere helps the scene, and keep it away from what is being read: slow changes without a shift of position pull attention far less than sliding does, so they can suit the background [39]. A long frame may stay still for orientation, comparison or reading; it needs no ambient movement merely because it is long. A drifting gradient, a slow grid, a sheen that crosses a card once, a little grain.
 **Secondary action** happens once, at the climax: a status dot blinks, a check mark trembles [16].
 
-**How to write it here.** `background:` on a slide or `--bg-motion` in the theme (`help slides`,
-`help themes`) — note that the default `neutral` and `frost` themes have no live background, on
+**How to write it here.** `background:` on a slide or `--bg-motion` in the theme (`references/slides.md`,
+`references/themes.md`) — note that the default `neutral` and `frost` themes have no live background, on
 purpose (visual design, "The tool's own defaults"). The quiet one is `grid`; `waves` is calm; the
 others say something and belong where that is the point: `rays` and `lamp` — a solemn reveal of a
 title; `meteors` — depth and energy at night; `flicker` —
 technical and alive; `beams` — flow, data, AI; `warp` — speed, a breakthrough; `vortex` — a pull
-into the middle, a call to action; `aurora`, `particles`, `bokeh` — atmosphere. `lint`
+into the middle, a call to action; `aurora`, `particles`, `bokeh` — atmosphere. `build --check`
 counts every one of them but `grid` and `waves` as a decorative background. `overlay.glints` for a
 sheen, `overlay.bursts` for confetti and sparks, `look: {"grain": …}` for grain.
 
@@ -251,7 +251,7 @@ sheen, `overlay.bursts` for confetti and sparks, `look: {"grain": …}` for grai
 The effects below are the named devices that make product films feel alive. Each line says what the
 effect tells the viewer, how it is built, and how to get it here. **In the tool** means a field
 exists; **On a page** means you write it on a `page` scene of your own (`<html data-sc-page>`), where
-CSS animations, Web Animations and `window.renderAt(t)` run on the scene's clock (`help video`,
+CSS animations, Web Animations and `window.renderAt(t)` run on the scene's clock (`references/video.md`,
 `page`). Keep each effect to its meaning: the same device five times in a film is a tic (film craft
 45).
 
@@ -397,7 +397,7 @@ CSS animations, Web Animations and `window.renderAt(t)` run on the scene's clock
 ### Transitions
 
 *In the tool:* `whip`, `zoom`, `wipe`, `cube`, `flip`, `glitch`, `dip`, `push`, `melt`, `leak`, `clock`,
-`curl`, `tiles`, `blur`, `mask`, `dots`, `pixelate`, `morph`, `cut`, and `flow: auto` for a whole film (`help transitions`). Choose by the
+`curl`, `tiles`, `blur`, `mask`, `dots`, `pixelate`, `morph`, `cut`, and `flow: auto` for a whole film (`references/transitions.md`). Choose by the
 table in "Transitions" above. Two of these state a relation: `mask` grows the next scene out
 of an element of the first, and `curl` turns a page — the next item of a list, a new version.
 `leak` is a light over the cut that keeps the film's length. The rest — liquid `melt`, `tiles`,

@@ -167,8 +167,8 @@ function spotlightFinding(why: string): string {
  * Находки сценария. `info.seconds` получает оценку длины ролика: сумма сцен по оценке речи минус
  * перекрытия переходов — длину сверяют с брифом до первой сборки.
  */
-export function lint(file: string, info?: { seconds?: number }, edition?: Pick<SourceReadOptions, "lang" | "format">): Finding[] {
-  const src = parseSource(file, edition);
+export function lint(file: string | import("./source.js").Source, info?: { seconds?: number }, edition?: Pick<SourceReadOptions, "lang" | "format">): Finding[] {
+  const src = typeof file === "string" ? parseSource(file, edition) : file;
   if (src.cinematicFilm) {
     const missing = src.cinematicFilm.scenes.flatMap((scene,index) =>
       existsSync(resolve(src.dir, scene.material.source)) ? [] :
@@ -544,13 +544,10 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
     const sound = filmMusic || Boolean(x.music) || (x.sfx?.length ?? 0) > 0 || Boolean((s.transition as { sound?: string } | undefined)?.sound);
     return hits > 0 && !sound;
   });
-  if (silentHits.length) {
-    out.push({ scene: "(film)", index: 0, ...finding("silent-hits", msg("lint.silentHits", { scenes: silentHits.slice(0, 4).map((s) => s.id).join(", ") })) });
-  }
-  // Немой ролик без речи (audio: false) субтитров и не ждёт: он читается картинкой и карточками.
-  if (unsubtitled.length && src.audio !== false) {
-    out.push({ scene: "(film)", index: 0, ...finding("no-subtitles", msg("lint.noSubtitles", { count: unsubtitled.length, scenes: unsubtitled.slice(0, 4).join(", ") })) });
-  }
+  for (const {id} of silentHits) out.push({scene:id,index:pitch.scenes.findIndex(s=>s.id===id)+1,
+    ...finding("silent-hits",msg("lint.silentHits",{scenes:id}))});
+  if (src.audio !== false) for (const id of unsubtitled) out.push({scene:id,index:pitch.scenes.findIndex(s=>s.id===id)+1,
+    ...finding("no-subtitles",msg("lint.noSubtitles",{count:1,scenes:id}))});
   return out;
 }
 

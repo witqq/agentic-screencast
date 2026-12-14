@@ -19,7 +19,7 @@ import { BACKGROUNDS } from "../../provider/slides/index.js";
 import { THEME_NAMES } from "../../theme.js";
 import { rawOf } from "../support.js";
 
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 
 const W = 480, H = 270;
 const OPTS = { width: 960, height: 540 };

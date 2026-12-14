@@ -4,10 +4,8 @@ For all paired examples, put this directory in a project with `agentic-report@1.
 
 ```sh
 agentic-report inspect policy.md --composition boundary --at b2+1
-agentic-screencast script --source policy-story.md --visual --scene threshold
 agentic-screencast frames --source policy-story.md --scene threshold --at @equality --out price.png
-agentic-screencast build policy-story.md --out policy.mp4 --summary
-agentic-screencast script cycle-story.md --visual --audience
+agentic-screencast build policy-story.md --out policy.mp4 --details
 ```
 
 The price example checks 19, 20 and 21 prints. The exact comparison in `price.mjs` explains the switch. Try changing just the comparison to a strict inequality in a private copy and compare the total at 20. The water log separates a ten-litre reduction in storage from a thirty-litre withdrawal. Both scenarios include captions with silent draft timing. For a page player that displays an external track, set the burned style to `none` while keeping `srt: true`.

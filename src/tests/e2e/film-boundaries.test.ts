@@ -1,0 +1,80 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
+import {existsSync,rmSync,mkdtempSync,writeFileSync,readFileSync,mkdirSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
+import { feedback } from "../../film-result.js";
+import { finding } from "../../rules.js";
+
+test("an exception only applies to the selected occurrence in this revision",()=>{
+ const a = {scene:"one",...finding("still-in-fade","First")};
+ const b = {...a,message:"Second"};
+ const [token] = feedback([a,b],[],"first").exceptions;
+ assert.deepEqual(feedback([a,b],[token!],"first").open,[b]);
+ assert.deepEqual(feedback([a,b],[token!],"second").open,[a,b]);
+});
+
+test("bad inputs never send speech and a late failure preserves the prior export and usable recordings",t=>{
+ const cwd = mkdtempSync(join(tmpdir(),"sc-transaction-"));
+ t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+ const file = (name:string)=>join(cwd,name);
+ const cli = fileURLToPath(new URL("../../agentic-screencast.js",import.meta.url));
+ const loader = new URL("../realtime-fixture.js",import.meta.url);
+ writeFileSync(file(".env"),"OPENAI_API_KEY=test-personal-openai\n");
+ const build = (s:string,out="film.mp4",extra:string[]=[],jobs="1")=>{
+   writeFileSync(file("story.md"),s);
+   return spawnSync(process.execPath,[cli,"build","story.md","--out",out,"--allow-paid",...extra],{cwd,encoding:"utf8",
+     env:{AGENTIC_SCREENCAST_JOBS:jobs,PATH:process.env.PATH,HOME:process.env.HOME,PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH,LANG:"en",TEST_TAKE:"echo",NODE_OPTIONS:"--experimental-loader="+loader.href}});
+ };
+ const head='# Trip\nlang: en\nframe: {"width":640,"height":360,"fps":10}\n';
+ const voice='voice: {"engine":"openai","name":"marin"}\n';
+ const page='## trip · page\npage: route.html\n';
+ writeFileSync(file("route.html"),'<html data-sc-page><p data-scene-target="city">Hello</p></html>');
+ for (const field of ["flash: m2","mustRead: #absent"]) {
+   const r=build(head+voice+page+field+"\n\nOne.");
+   assert.equal(JSON.parse(r.stdout).status,"blocked");
+   assert.match(r.stdout,field.startsWith("flash") ? /m2/ : /mustRead/);
+ }
+ const secret=build(head+voice+page+"\n@focus absent :: PRIVATE_SENTENCE\nOne.");
+ assert.match(secret.stdout,/target-missing/);
+ assert.doesNotMatch(secret.stdout+secret.stderr,/PRIVATE_SENTENCE/);
+ const missing=build(head+voice+"## a · page\npage: a.html\n\nOne.\n## b · page\npage: b.html\n\nTwo.");
+ assert.match(missing.stdout,/a.html.*b.html/);
+ writeFileSync(file("route.html"),'<html data-sc-page><p data-at="@missing">Hello</p></html>');
+ assert.match(build(head+voice+page+"\nOne.").stdout,/missing/i);
+ assert.ok(!existsSync(file("requests")));
+ writeFileSync(file("route.html"),"<html><p>Hello</p></html>");
+ const ok=build(head+"audio: false\n"+page+"duration: 2");
+ assert.equal(ok.status,0,ok.stderr);
+ const original=readFileSync(file("film.mp4")),report=readFileSync(file("film.report.json"));
+ const same=build(head+voice+"## clip · video\nfile: film.mp4\n\nOne.");
+ assert.equal(same.status,2);
+ for (const [source,flags,jobs,reason] of [
+   ["## clip · video\nfile: missing.mp4\n\nOne.",["--only","clip"],"1",/missing.mp4/],
+   ["## clip · video\nfile: film.mp4\nfreezeAt: 9\n\nOne.",[],"1",/freeze/i],
+   ['## clip · video\nfile: film.mp4\nfreezeAt: 9\nspotlight: {"area":[0.1,0.1,0.3,0.3],"at":0.2}\n\nOne.',[],"1",/freezeAt/],
+   [page+"\nOne.",[],"0",/AGENTIC_SCREENCAST_JOBS/],
+ ] as const) {
+   const result=build(head+voice+source,"check.mp4",[...flags],jobs);
+   assert.equal(JSON.parse(result.stdout).status,"blocked");
+   assert.match(result.stdout,reason);
+ }
+ assert.ok(!existsSync(file("requests")));
+ mkdirSync(file("other.stills"));writeFileSync(file("other.stills/user"),"own");
+ assert.equal(build(head+voice+page+"\nOne.","other.mp4").status,2);
+ assert.equal(readFileSync(file("other.stills/user"),"utf8"),"own");
+ // The fake transport supplies an almost silent constant sample. Speech evidence fails after encoding.
+ const spoken=head+voice+page+"\nOne.\n\nTwo.";
+ const count=()=>readFileSync(file("requests"),"utf8").trim().split("\n").length/2;
+ const failed=build(spoken);
+ assert.equal(JSON.parse(failed.stdout).status,"blocked");
+ assert.equal(count(),2);
+ assert.equal(build(spoken.replace('{"engine":"openai","name":"marin"}','{"name":"marin","engine":"openai"}')).status,2);
+ assert.equal(count(),2);
+ assert.equal(build(spoken.replace("Two.","Three.")).status,2);
+ assert.equal(count(),3);
+ assert.deepEqual(readFileSync(file("film.mp4")),original);
+ assert.deepEqual(readFileSync(file("film.report.json")),report);
+});

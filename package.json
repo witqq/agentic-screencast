@@ -33,6 +33,8 @@
       "types": "./dist/capture.d.ts",
       "import": "./dist/capture.js"
     },
+    "./diagnostics": {"types":"./dist/diagnostics.d.ts","import":"./dist/diagnostics.js"},
+    "./compiler": {"types":"./dist/compiler.d.ts","import":"./dist/compiler.js"},
     "./page": {
       "types": "./dist/page.d.ts",
       "import": "./dist/page.js"
@@ -52,12 +54,9 @@
     "e2e": "npm run build && npm run e2e:tests && npm run suite && npm run site:check",
     "suite": "node --import ./dist/tests/locale.js dist/tests/suite.js",
     "matrix:transitions": "node --import ./dist/tests/locale.js dist/tests/transitions-matrix.js",
-    "check": "node dist/agentic-screencast.js check",
-    "verify": "node dist/agentic-screencast.js verify",
     "voices": "node dist/agentic-screencast.js voices",
     "test": "npm run build && npm run types && npm run lint && npm run unit",
     "voice-check": "node dist/voice-check.js",
-    "schema": "node dist/agentic-screencast.js schema",
     "record": "node dist/agentic-screencast.js record",
     "pack:check": "npm run build && node scripts/check-package.mjs",
     "history:check": "node scripts/check-public-history.mjs",
@@ -91,11 +90,16 @@
   "files": [
     "dist",
     "!dist/tests",
+    "!dist/atlas.*",
+    "!dist/craft.*",
     "src",
     "!src/tests",
+    "!src/atlas.ts",
+    "!src/craft.ts",
     "assets",
     "templates",
     "docs/knowledge.md",
+    "skills/agentic-screencast/references",
     "docs/workflows.md",
     "docs/technique-selection.md",
     "docs/assembly.md",

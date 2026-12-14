@@ -33,9 +33,6 @@ curl -L -o silero/v5_ru.pt https://models.silero.ai/models/tts/ru/v5_ru.pt
 
 Проверить реализацию на соответствие договору:
 
-```bash
-agentic-screencast voice-check "external/.venv/bin/python external/silero/voice.py"
-```
 
 Подключить к сборке:
 

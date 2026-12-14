@@ -16,7 +16,7 @@ import { THEME_NAMES } from "../../theme.js";
 const here = dirname(fileURLToPath(import.meta.url));
 const CLOCK = readFileSync(resolve(here, "..", "..", "browser", "clock.js"), "utf8");
 const STAGE = readFileSync(resolve(here, "..", "..", "browser", "stage.js"), "utf8");
-const ENTRY = resolve(here, "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(here, "..", "..", "tests/probe.js");
 
 const DATA = "month,orders\nJan,1200\nFeb,1850\nMar,1600\nApr,2400\nMay,2100\nJun,3050\n";
 const story = (dir: string, extra = "", data = DATA): string => {

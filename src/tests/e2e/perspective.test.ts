@@ -122,7 +122,7 @@ test("without WebGL the page shows the flat screenshot and does not claim WebGL"
 
 test("the build report names the WebGL renderer of the perspective scene", () => {
   const file = scenario(), dir = dirname(file);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-400));
   const report = JSON.parse(r.stdout) as { scenes: Array<{ id: string; renderer?: string }> };

@@ -10,7 +10,6 @@ Copy this directory into a consumer workspace with Screencast installed. Use Nod
 ```sh
 npm install --save-dev agentic-report@1.0.0
 node prepare.mjs
-agentic-screencast script story.md --speech --json
 agentic-screencast frames story.md --scene address --at b2+1 --out address.png
 agentic-screencast frames story.md --scene source-lines --at b3+1.7 --out source-lines.png
 ```

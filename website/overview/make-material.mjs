@@ -71,12 +71,12 @@ function outputs() {
     rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true });
     const made = tool(L, ["new", "product-demo"], { cwd: tmp }).out.split(dirname(tmp)).join("~");
     writeFileSync(join(OUT, `new${s}.txt`), made);
-    writeFileSync(join(OUT, `typo${s}.txt`), tool(L, ["lint", "demo/typo.md"], { ok: true }).err.trim());
-    writeFileSync(join(OUT, `untranslated${s}.json`), tool(L, ["lint", "demo/untranslated.md", "--lang", "en"], { ok: true }).out);
+    writeFileSync(join(OUT, `typo${s}.txt`), tool(L, ["build","--check", "demo/typo.md"], { ok: true }).err.trim());
+    writeFileSync(join(OUT, `untranslated${s}.json`), tool(L, ["build","--check", "demo/untranslated.md", "--lang", "en"], { ok: true }).out);
     writeFileSync(join(OUT, `voices${s}.json`), tool(L, ["voices", "--voice-json", '{"engine":"speechkit"}']).out);
     writeFileSync(join(OUT, `theme${s}.txt`), tool(L, ["theme", "--from", "assets/flow-logo.png"]).out);
-    writeFileSync(join(OUT, `lint-bad${s}.json`), tool(L, ["lint", "demo/bad.md"], { ok: true }).out);
-    writeFileSync(join(OUT, `lint-film${s}.json`), tool(L, ["lint", "story.md", ...(L === "en" ? ["--lang", "en"] : [])], { ok: true }).out);
+    writeFileSync(join(OUT, `lint-bad${s}.json`), tool(L, ["build","--check", "demo/bad.md"], { ok: true }).out);
+    writeFileSync(join(OUT, `lint-film${s}.json`), tool(L, ["build","--check", "story.md", ...(L === "en" ? ["--lang", "en"] : [])], { ok: true }).out);
   }
   rmSync(dirname(tmp), { recursive: true, force: true });
   // Beat keys of the sample scene, before and after one sentence is rewritten, and at a slower pace.
@@ -265,7 +265,7 @@ function pages() {
       const j = JSON.parse(read(`untranslated${s}.json`));
       const lines = JSON.stringify(j, null, 1).split("\n").map((x) => (/"rule"|"message"/.test(x) ? { t: x, cls: "hl" } : x));
       write("term-untranslated", s, shell(L, "lint --lang", `<div class="wrap">${terminal([
-        { cmd: "agentic-screencast lint demo/untranslated.md --lang en", at: "b1", lines },
+        { cmd: "agentic-screencast build --check demo/untranslated.md --lang en", at: "b1", lines },
       ], "demo")}</div>`));
     }
 
@@ -274,7 +274,7 @@ function pages() {
       const err = short(read(`typo${s}.txt`));
       write("term-typo", s, shell(L, "typo", `<div class="wrap">${terminal([
         { cmd: "sed -n 12,15p demo/typo.md", at: "b1", lines: ["## open · slides.hero", "part: Начало", "kicker: Пример ролика", { t: "titel: Доска задач за полминуты", cls: "warn" }] },
-        { cmd: "agentic-screencast lint demo/typo.md", at: "b1+2.2", lines: [{ t: err, cls: "hl" }] },
+        { cmd: "agentic-screencast build --check demo/typo.md", at: "b1+2.2", lines: [{ t: err, cls: "hl" }] },
       ], "demo")}</div>`));
     }
 
@@ -312,7 +312,7 @@ ${terminal([{ cmd: "agentic-screencast theme --from flow-logo.png", at: "b1+0.6"
 
     // lint: a flawed scenario, then this film.
     {
-      const bad = JSON.parse(read(`lint-bad${s}.json`)).findings;
+      const bad = JSON.parse(read(`lint-bad${s}.json`)).findings ?? [];
       const seen = new Set(), lines = [];
       for (const f of bad) {
         if (seen.has(f.id)) continue;
@@ -323,8 +323,8 @@ ${terminal([{ cmd: "agentic-screencast theme --from flow-logo.png", at: "b1+0.6"
       try { film = JSON.parse(read(`lint-film${s}.json`)); }
       catch { console.warn(`term-lint${s}: lint of story.md gave no JSON yet (run again once every take exists)`); film = null; }
       if (film) write("term-lint", s, shell(L, "lint", `<div class="wrap">${terminal([
-        { cmd: "agentic-screencast lint demo/bad.md", at: "b1", lines, every: 0.3 },
-        { cmd: "agentic-screencast lint story.md", at: "b3", lines: JSON.stringify(film, null, 1).split("\n").map((x) => ({ t: x, cls: "acc" })) },
+        { cmd: "agentic-screencast build --check demo/bad.md", at: "b1", lines, every: 0.3 },
+        { cmd: "agentic-screencast build --check story.md", at: "b3", lines: JSON.stringify(film, null, 1).split("\n").map((x) => ({ t: x, cls: "acc" })) },
       ], "overview")}</div>`, `.term pre{font-size:24px}`));
     }
 
@@ -546,7 +546,7 @@ function portraitPages(onlyName, onlyLang) {
       const portraitChecks = [
         { source: "Every dimension of the brief", ru: "У каждого решения в брифе есть источник", en: "Each brief decision has a source" },
         { source: "The capability table", ru: "Возможности сверены со сценами", en: "Capabilities are matched to scenes" },
-        { source: "`agentic-screencast lint story.md`", ru: "Результат lint разобран", en: "Lint findings are accounted for" },
+        { source: "`agentic-screencast build --check story.md`", ru: "Результат lint разобран", en: "Lint findings are accounted for" },
       ];
       for (const item of portraitChecks) {
         if (!checks.split("\n").some((line) => line.startsWith(`- [x] ${item.source}`)))

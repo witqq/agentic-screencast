@@ -290,8 +290,15 @@ export function encodeForWeb(input: string, opts: {
   const stem = source.replace(/\.[^./]+$/u, "");
   const builtReport = stem + ".report.json";
   const receipt = existsSync(builtReport) ? JSON.parse(readFileSync(builtReport, "utf8")) as {
-    lang?: string; srtSha256?: string; outputMd5?: string;
+    lang?: string; srtSha256?: string; outputMd5?: string; artifacts?:Record<string,string>;
   } : undefined;
+  const chapters = stem + ".chapters.vtt";
+  if (receipt?.artifacts && !opts.chapters) {
+    const expected = receipt.artifacts[basename(chapters)];
+    const actual = existsSync(chapters) ? createHash("sha256").update(readFileSync(chapters)).digest("hex") : undefined;
+    if (expected !== actual || (expected && receipt.outputMd5 !== videoDigest(source)))
+      throw new Error("Cannot attach changed automatic chapters to a web export.");
+  }
   const lang = opts.lang ?? receipt?.lang;
   // Never pick up an unrelated .srt next to a later build with captions disabled.
   const captions = opts.captions ? captionTrack(opts.captions) : receipt?.srtSha256

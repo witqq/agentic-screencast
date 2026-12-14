@@ -13,7 +13,7 @@ const cli = fileURLToPath(new URL("../../agentic-screencast.js", import.meta.url
 function workspace(t: TestContext, command = "voices") {
   const dir = mkdtempSync(join(tmpdir(), "sc-voices-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const run = (...args: string[]) => spawnSync(process.execPath, [cli, command, ...args], {
+  const run = (...args: string[]) => spawnSync(process.execPath, [cli, command, ...(command === "build" ? ["--check"] : []), ...args], {
     cwd: dir, encoding: "utf8", timeout: 15_000,
     env: { PATH: process.env.PATH, HOME: dir, USERPROFILE: dir, LANG: "en_US.UTF-8" },
   });
@@ -26,7 +26,7 @@ function workspace(t: TestContext, command = "voices") {
 }
 
 test("plan identifies OpenAI network synthesis without credentials and rejects invalid settings", t => {
-  const { dir, run, json } = workspace(t, "plan");
+  const { dir, run, json } = workspace(t, "build");
   writeFileSync(join(dir, "story.md"), [
     "# Trip", 'voice: {"engine":"openai","name":"marin","pitch":-2}', "",
     "## stop · slides.number", "values: 1 :: stop", "", "One stop.",

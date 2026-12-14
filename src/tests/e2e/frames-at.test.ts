@@ -47,7 +47,7 @@ test("frames --help prints the command's help instead of drawing, and a missing 
   const help = spawnSync("node", [ENTRY, "frames", "--help"], { cwd: dir, encoding: "utf8", env });
   assert.equal(help.status, 0, help.stderr);
   assert.match(help.stdout, /agentic-screencast frames .*--at/);
-  assert.match(help.stdout, /More: agentic-screencast help/);
+  assert.doesNotMatch(help.stdout, /agentic-screencast help/);
   writeFileSync(join(dir, "story.md"), `# F\nlang: en\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n## a · slides.shot\nimage: missing.png\n\nOne beat.\n`);
   const miss = spawnSync("node", [ENTRY, "frames", "--source", "story.md"], { cwd: dir, encoding: "utf8", env });
   assert.notEqual(miss.status, 0);

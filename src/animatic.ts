@@ -102,6 +102,8 @@ async function main(): Promise<void> {
   const ffmpeg = require("ffmpeg-static") as string;
   const build = spawnSync(process.execPath, [resolve(dirname(fileURLToPath(import.meta.url)), "build.js"),
     "--pitch", prepared.pitchFile, "--out", full, "--voice-json", JSON.stringify(voice),
+    ...(args.includes("--allow-paid") ? ["--allow-paid"] : []),
+    ...(readBuildFlag(args,"retry") ? ["--retry",readBuildFlag(args,"retry")!] : []),
     ...(narration ? ["--narration", narration] : [])], {
     encoding: "utf8", maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: home, AGENTIC_SCREENCAST_NO_LIVE_CAMERA: "1" },

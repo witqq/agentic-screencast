@@ -257,7 +257,7 @@ test("building one scene preserves both joins and the complete film's segment ke
     writeFileSync(join(dir, "page.html"), '<html data-sc-page><main data-cinematic-target="screen">Screen</main></html>');
     const entry = resolve("dist/agentic-screencast.js");
     const keys = (...args: string[]) => JSON.parse(execFileSync(process.execPath,
-      [entry, "build", "--source", source, "--keys-only", ...args], { cwd: dir, encoding: "utf8",
+      [entry, "build","--details", "--source", source, "--keys-only", ...args], { cwd: dir, encoding: "utf8",
         env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, "home") } })).keys;
     const full = keys();
     const selected = keys("--only", "answer");

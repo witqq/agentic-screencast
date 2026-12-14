@@ -39,7 +39,7 @@ spotlight: [{"area":[0.1,0.1,0.4,0.4],"at":"@done"}]
 
 The take slows down, then the focus lands on the finished state.
 `);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "out.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "out.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-800));
   const report = JSON.parse(r.stdout) as { scenes: Array<{id:string; spotlights?: Array<{at:number}>}>; marks?: Array<{ scene: string; mark: string; clip: number; film: number }>;
@@ -60,4 +60,6 @@ The take slows down, then the focus lands on the finished state.
   assert.ok(report.chaptersFile && existsSync(report.chaptersFile), `the report names the chapters file (${report.chaptersFile})`);
   // Тот же отчёт лежит файлом рядом с роликом: поток вывода читают один раз, файл — когда угодно.
   assert.equal(readFileSync(join(dir, "out.report.json"), "utf8").trim(), r.stdout.trim());
+  writeFileSync(report.chaptersFile!, "WEBVTT\n\nchanged".trim());
+  assert.throws(()=>review("--json"),/companion differs/);
 });

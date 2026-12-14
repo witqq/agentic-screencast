@@ -55,7 +55,7 @@ Apply these rules to authored prose, narration, captions and code explanations. 
 
 Before handoff, check that the person can tell who acts, where the data comes from and why each operation exists without reading the conversation. For Russian, use natural grammar and full sentences; do not mechanically import English word limits or grammar rules. Diagrams, tables and code support the explanation rather than replacing its missing context. These are authoring rules, not a claim of formal ASD-STE100 compliance.
 
-Use the native code scene with a file and lines, or generate HTML with `code-fragment --file source.ts --lines 3-10`. Put the excerpt inside a named target. Keep stable code for detailed reading. Use `--code-style` on build and handover to check visible syntax colours independently of focus. For standalone compiled HTML, `check-code-page --file page.html` scrolls visible code blocks into view and returns the sampled colour measurements.
+Use the native code scene with a file and lines, or generate HTML with `codeFragment(source, "3-10")` from `agentic-screencast/compiler`. Put the excerpt inside a named target. Keep stable code for detailed reading. Use `--code-style` on build to check visible syntax colours independently of focus. For standalone compiled HTML, `await checkCodePage("page.html")` from `agentic-screencast/diagnostics` scrolls visible code blocks into view and returns the sampled colour measurements.
 
 ## Make the scene develop with the speech
 
