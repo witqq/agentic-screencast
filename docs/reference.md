@@ -22,6 +22,28 @@ Ready pages are rendered at the assigned moments, and live Playwright actions
 are recorded to WebM together with the cursor and the click response.
 Unchanged build scenes are taken from the cache.
 
+## One scenario
+
+A second-level heading on its own makes a styled slide using that heading. Write the narration as prose. Prefix a line with `> ` when it might look like a field or a cue. Give a scene an explicit type for more control. Interleave motion scenes with pages, recordings, Report or slides.
+
+```md
+# Tickets
+page: station.html
+data:
+  fare: 12
+
+## Platform
+
+The train arrives at six.
+
+## counter · page
+state: open
+
+A ticket costs {{fare}} coins.
+```
+
+A trusted local page can read `window.screencast.state` and `window.screencast.data.fare` at load time. State defaults to the scene id. Override page per scene. Keep secrets out of data because page scripts receive it. Scalar placeholders work in narration, title, body, note and kicker. Indent nested values or use inline JSON. Keep named cues across translations. Preserve the beat count for positional references.
+
 ## Handing the job to an agent
 
 It is enough to name the product or feature: the agent finds the available sources,
@@ -283,7 +305,7 @@ With `--timing-from film.mp4`, the interval from `review.start` to `review.end` 
 
 ## How the input is organised
 
-For one shot use `new pitch --title "Your title"` with a single line of text. Markdown uses `slides.hero`. With `--cinematic` the command writes JSON and `title.html`. Use a fresh directory. `plan` shows `directionFrom` (scene, film, genre or default), theme and effects per cinematic scene. Omit `--title` for a filled starter. Add `--checklist` if you want a checklist. The CLI looks for `story.md` first and falls back to `film.cinematic.json` if present. Name the source explicitly when working with variants. Edit the scenario and its assets. Regenerate derived files.
+For one shot use `new pitch --title "Your title"` with a single line of text. Markdown uses `slides.hero`. With `--cinematic` the command writes Markdown and `title.html`. Use a fresh directory. `plan` shows `directionFrom` (scene, film, genre or default), theme and effects per cinematic scene. Omit `--title` for a filled starter. Add `--checklist` if you want a checklist. The default source is `story.md`. Name the source explicitly when working with variants. Edit the scenario and its assets. Regenerate derived files.
 
 ### Cinematic HTML and video
 
@@ -292,37 +314,36 @@ For a working example, run the following in a fresh directory. It tells a bakery
 ```sh
 agentic-screencast new pitch --cinematic
 agentic-screencast schema cinematic
-agentic-screencast scenes --source film.cinematic.json
-agentic-screencast plan --source film.cinematic.json --only value
-agentic-screencast script --source film.cinematic.json --visual --scene value
-agentic-screencast frames --source film.cinematic.json --scene value --at result --out price.png
-agentic-screencast animatic --source film.cinematic.json --scene value
+agentic-screencast scenes --source story.md
+agentic-screencast plan --source story.md --only value
+agentic-screencast script --source story.md --visual --scene value
+agentic-screencast frames --source story.md --scene value --at result --out price.png
+agentic-screencast animatic --source story.md --scene value
 ```
 
-The suffix `.cinematic.json` selects this input, including with `new pitch --out bakery.cinematic.json`. The starter text and pages are in Russian. `--lang` sets the language tag. Localize both the JSON and HTML for another audience. Choose `--format vertical` or `--format square` to create that layout.
+The starter writes story.md. Choose --cinematic for motion scenes. Edit the words and the supplied HTML.
 
-Save this example as `price.cinematic.json` beside the generated film. It uses the same page. Inspect the second beat with `agentic-screencast frames --source price.cinematic.json --scene value --at @break-even --out total.png`.
+Save this example as `price.md` beside the generated film. It uses the same page. Inspect the second beat with `agentic-screencast frames --source price.md --scene value --at @change --out total.png`.
 
-```json
-{
-  "lang": "ru",
-  "sound": false,
-  "scenes": [{
-    "id": "value",
-    "kind": "transformation",
-    "material": {"source": "pages/pitch-discount.html"},
-    "beats": [
-      {"text": "После семи снижаем цену вдвое.", "target": "product", "motion": "still"},
-      {"text": "Четыре буханки по 60 рублей дадут те же 240.",
-       "moment": "break-even", "target": "benefit", "motion": "highlight"}
-    ]
-  }]
-}
+```md
+# Цена хлеба
+lang: ru
+sound: false
+
+## value · motion.transformation
+material:
+  source: pages/pitch-discount.html
+
+@cue {target: product, motion: still}
+После семи снижаем цену вдвое.
+
+@cue {moment: change, target: benefit, motion: highlight}
+Четыре буханки по 60 рублей дадут те же 240.
 ```
 
-- `scenes` is the only required film field. Each scene takes a unique `id`, a `kind` (`reveal`, `transformation`, `assembly`, `proof`, `mechanism`, `contrast`), a relative `material.source` and `beats`. Each beat takes `text`, optional spoken variant `speech`, unique scene-local `moment`, `target`, `mark` and `motion`. For a pause, use `"beats": [], "duration": 2`. A duration is a positive minimum of up to 600 seconds. Use `freezeAt` with a video second or `"@saved"` to hold one frame.
+- Choose `motion.reveal`, `motion.transformation`, `motion.assembly`, `motion.proof`, `motion.mechanism` or `motion.contrast`. Name the material, then write the speech below each `@cue`. For a wordless shot set `duration` in seconds. Use `~ ` below a phrase to change pronunciation.
 - HTML exposes a subject with `data-cinematic-target="benefit"`. A beat inherits the previous target. Use `still`, `highlight`, `inspect` or HTML-only `kinetic` for an explicit motion. `effects: false` disables automatic staging and defaults the outgoing join to a cut. Explicit motion, page animation and sound have separate controls. An explicit `inspect` takes priority over automatic moves. See [camera timing and shared views](cinematic.md#write-one-scene).
-- For WebM, MP4, MOV or MKV a beat can say `{"text":"Both seats are booked.","mark":"@saved","target":"receipt"}`. The mark names a time in the take and the target names the visible region. The builder reads `booking.webm.marks.json` beside `booking.webm` and maps rectangles to the centred cover crop. Override entries with `material.marks` such as `{"saved":3.2}` and `material.targets` such as `{"receipt":{"area":[0.2,0.3,0.4,0.15]}}` in fitted frame fractions (left, top, width, height). Marks follow recording order. The builder fits the intervening footage to the words and holds the last marked frame. Repeating a mark creates a hold. Use an explicit `mark` to anchor time even when its name matches the target. Keep beat marks for moving clips without `freezeAt`.
+- For WebM, MP4, MOV or MKV write `@cue {mark: "@saved", target: receipt}` above the phrase. The mark names a time in the take and the target names the visible region. The builder reads `booking.webm.marks.json` beside `booking.webm` and maps rectangles to the centred cover crop. Override entries with `material.marks` such as `{"saved":3.2}` and `material.targets` such as `{"receipt":{"area":[0.2,0.3,0.4,0.15]}}` in fitted frame fractions (left, top, width, height). Marks follow recording order. The builder fits the intervening footage to the words and holds the last marked frame. Repeating a mark creates a hold. Use an explicit `mark` to anchor time even when its name matches the target. Keep beat marks for moving clips without `freezeAt`.
 - A scene `direction` overrides film `direction`, then the genre default. `product-demo` or no genre selects `product-cinema`, `pitch` and `release` select `pitch`, `explainer` selects `technical`, `reel` and `trailer` select `vertical-burst`. Other directions are `kinetic-poster`, `warm-terminal` and `editorial`. Put `seam` on the incoming scene. Choose `cut`, `reveal`, `scale`, `surge`, `dissolve` or `continuity`. The latter morphs a shared HTML target across a join or uses a push.
 - Set `frame` with `width`, `height`, `fps` and optional `scale`. Set `zone` to `platform` or `plain`. Set a film or scene `look` by preset or object. Only a wide film takes `bars`. Captions default to `everywhere: true`, with scene overrides for `style`, `position`, `size`, `look` and `everywhere`. Only film captions take `srt`.
 - Omit `voice` for the local stub or select an authorized engine. Set `lang` and optional `pronounce`. Film or scene `sound: false` turns off generated music and accents. Set `sound.music` to `pulse`, `drive`, `groove`, `room` or `false`, `sound.accent` to `impact`, `hit`, `key`, `page` or `false`. `level` is −50 to −6 dB, `duck` is 6 to 40 dB under speech.
@@ -331,13 +352,13 @@ Save this example as `price.cinematic.json` beside the generated film. It uses t
 Check the full timeline and its joins with `review`. `build --only value` keeps the timing allowance for adjacent transitions but only renders one scene. Verification requires a complete export.
 
 ```sh
-agentic-screencast build --source film.cinematic.json --narration silent --out bakery.mp4
-agentic-screencast script --source film.cinematic.json --visual --audience --timing-from bakery.mp4
-agentic-screencast frames --source film.cinematic.json --scene value --at b2 --timing-from bakery.mp4 --out total.png
-agentic-screencast handover film.cinematic.json --film bakery.mp4 --narration silent
+agentic-screencast build --source story.md --narration silent --out bakery.mp4
+agentic-screencast script --source story.md --visual --audience --timing-from bakery.mp4
+agentic-screencast frames --source story.md --scene value --at b2 --timing-from bakery.mp4 --out total.png
+agentic-screencast handover story.md --film bakery.mp4 --narration silent
 ```
 
-Editable examples include [type](../example/motion/kinetic-typography.cinematic.json), [mask](../example/motion/masked-reveal.cinematic.json), [mechanism](../example/motion/mechanism-data.cinematic.json), [continuity](../example/motion/transformation-continuity.cinematic.json) and [portrait](../example/motion/vertical-reel.cinematic.json). Keep their sibling `pages/` folder.
+Editable examples include [type](../example/motion/kinetic-typography.md), [mask](../example/motion/masked-reveal.md), [mechanism](../example/motion/mechanism-data.md), [continuity](../example/motion/transformation-continuity.md) and [portrait](../example/motion/vertical-reel.md). Keep their sibling `pages/` folder.
 
 ### Markdown scenes
 
@@ -380,7 +401,7 @@ In the scene heading the provider comes before the dot and its kind after it:
 `## e1 · slides.compare`. A provider with a single kind is written without
 a dot: `## s09 · page`.
 
-Only the `report` provider needs Agentic Report. Ordinary pages require version 0.22.0 or newer. For source contract 2 and precise timing of isolated models via `sample`, [install 0.25.0](directed-scenes.md#choose-the-report-compiler) in the film project or use its self-contained HTML in a `page` scene.
+Only `report` scenes need Agentic Report 1.0.0 or newer. Local HTML in a `page` scene works independently. For source contract 2 and precise timing of isolated models via `sample`, [install 1.0.0](directed-scenes.md#choose-the-report-compiler) in the film project or use its self-contained HTML in a `page` scene.
 
 | Kind | What for | Required fields |
 |---|---|---|
@@ -416,7 +437,7 @@ Only the `report` provider needs Agentic Report. Ordinary pages require version 
 | `slides.cloud` | labels or icons on a turning sphere, the near ones large and bright | `items` |
 | `slides.shell` | a working terminal: commands type after the prompt, a spinner turns, output appears | `items` |
 | `page` | a ready page: an interface snapshot or your own layout | `page` |
-| `report` | a page agentic-report builds from its original Markdown for every scene, preserving its block targets and source; its top bar, review, scheme toggle and theme switcher are off unless the report's metadata names those keys; needs agentic-report >=0.22.0 in the project | `report` |
+| `report` | a page agentic-report builds from its original Markdown for every scene, preserving its block targets and source; its top bar, review, scheme toggle and theme switcher are off unless the report's metadata names those keys; needs agentic-report >=1.0.0 in the project | `report` |
 | `video` | a ready video file instead of a drawn page | `file` |
 
 For `page`, `pageVertical` may name a separate HTML file laid out for a 9:16 frame.
@@ -702,7 +723,7 @@ On `<html data-sc-page>`, use `window.renderAt(t, timeline)` for a seekable draw
 
 ### Prepared scenes
 
-`agentic-screencast slides --source story.md --json` prepares pages from Markdown or a Cinematic scenario without calling a speech engine. Use the same language, format, voice override and narration policy as the intended build. Cinematic may also prepare local sound effects. Without `--json`, the command prints the slides directory. For settings alone use `plan`.
+`agentic-screencast slides --source story.md --json` prepares pages from Markdown without calling a speech engine. Use the same language, format, voice override and narration policy as the intended build. Cinematic may also prepare local sound effects. Without `--json`, the command prints the slides directory. For settings alone use `plan`.
 
 Read the JSON object with `contract: "prepared-scenes/1"`. Paths are relative to the scenario directory. Digests are SHA-256. A caller with a workspace boundary must check paths and symlinks before opening them.
 
@@ -755,7 +776,7 @@ npm run e2e                                   # browser and video checks
 
 `handover story.md --film <film>.mp4` checks full-film evidence, current input and export digests, audit findings, warnings and requested stills. The receipt supplies the language and format. It runs `lint` and checks `checklist.md` headed `# Film checklist`. Other lists are advisory. `--checklist` requires the file and blocks open boxes regardless of heading. `--technical` skips standalone lint and the optional checklist. An explicit `--checklist` still applies. The `--narration spoken|silent` and `--code-style` flags require their measured evidence. A `build --only` report fails. The command prints `{verdict, checks, advisories}` and exits 1 on a failed check.
 
-Use `schema` with the scenes returned by `scenes --source story.md` for Markdown. Use `schema cinematic` with the whole film returned by `scenes --source film.cinematic.json`. Both schemas use JSON Schema draft 2020-12. For a field summary use `schema slides.steps`.
+Schemas describe parsed objects. For authoring use the headings and prose shown above.
 
 `check` measures right on the frame, and takes the thresholds and the content criterion
 **from the provider and from the page itself**:
@@ -898,7 +919,7 @@ command arguments, scenarios, logs, Git and deployments.
 ### OpenAI Realtime
 
 Set `voice: {"engine":"openai","name":"marin"}` in Markdown or use the same object
-as `voice` in Cinematic JSON. Pick a name from `voices --engine openai`. Only `pitch` and
+as `voice` in Markdown. Pick a name from `voices --engine openai`. Only `pitch` and
 `rules` are optional. The model is [`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
 
 The engine sends each uncached beat separately. Spell out numbers in the spoken variant

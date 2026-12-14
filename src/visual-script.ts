@@ -48,7 +48,7 @@ export async function visualScript(path: string, input: Source, options: {
     const i = first + offset;
     const raw = selected[i]!;
     const staged = pitch.scenes[i]!;
-    const directed = timeline?.scenes[i];
+    const directed = timeline?.scenes.find(d => d.id === scene.id);
     const actual = receipt?.scenes.find(s => s.id === scene.id);
     const measured = receipt?.beats.filter(b => b.scene === scene.id);
     const estimate = estimated[i]!;
@@ -87,7 +87,7 @@ export async function visualScript(path: string, input: Source, options: {
         observation:beat?.observation, captionSamples:actual ? snippets : undefined };
     });
     const tail = tailForTransition(staged.tail ?? pitch.tail, pitch.scenes[i + 1]?.transition);
-    const duration = actual ? actual.end - actual.start : directed?.duration ??
+    const duration = actual ? actual.end - actual.start : (directed ? Math.max(staged.duration ?? 0,directed.duration) : undefined) ??
       (scene.beats.length ? Math.max(staged.duration ?? 0, estimate.spoken + tail) : staged.duration);
     const fields = specOf(raw, source.providers ?? {}).shown ?? [];
     const authoredText = Object.fromEntries(fields.flatMap(key => raw.fields[key] ? [[key,raw.fields[key]]] : []));

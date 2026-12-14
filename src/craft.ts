@@ -154,12 +154,12 @@ const routes: Record<string, [decision: string, file?: string, syntax?: string, 
   landing: ["Give the page a useful poster and one self-contained action or story beat. Export captions beside chapters.", "example/storytelling/story.md", "help web"],
   report: ["Use a selected Agentic Report composition when its objects already explain the relationship.", "example/directed-compositions/change-event.md", "schema report"],
   camera: ["Establish the wider layout before approaching a detail. Keep the final state readable.", "example/interface-overview/story.md", "help overlay"],
-  cinematic: ["Use named subjects when the event, framing and speech need independent timing.", "example/motion/mechanism-data.cinematic.json", "schema cinematic"],
-  reveal: ["Uncover the consequence after the subject is recognizable.", "example/motion/masked-reveal.cinematic.json", "schema cinematic"],
-  transformation: ["Preserve one landmark across the change.", "example/motion/transformation-continuity.cinematic.json", "schema cinematic"],
-  contrast: ["Keep both states on the same scale while their difference appears.", "example/motion/kinetic-typography.cinematic.json", "schema cinematic"],
-  mechanism: ["Move only what the operation changes. Keep the owner visible.", "example/motion/mechanism-data.cinematic.json", "schema cinematic"],
-  vertical: ["Check the result at phone width, including any player controls.", "example/motion/vertical-reel.cinematic.json", "help vertical"],
+  cinematic: ["Use named subjects when the event, framing and speech need independent timing.", "example/motion/mechanism-data.md", "schema cinematic"],
+  reveal: ["Uncover the consequence after the subject is recognizable.", "example/motion/masked-reveal.md", "schema cinematic"],
+  transformation: ["Preserve one landmark across the change.", "example/motion/transformation-continuity.md", "schema cinematic"],
+  contrast: ["Keep both states on the same scale while their difference appears.", "example/motion/kinetic-typography.md", "schema cinematic"],
+  mechanism: ["Move only what the operation changes. Keep the owner visible.", "example/motion/mechanism-data.md", "schema cinematic"],
+  vertical: ["Check the result at phone width, including any player controls.", "example/motion/vertical-reel.md", "help vertical"],
 };
 export function craftRoute(topic: string, full = true): { decision: string; example?: string; syntax?: string } | undefined {
   topic = topicName(topic);

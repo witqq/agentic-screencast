@@ -18,6 +18,28 @@ Agentic Screencast выполняет сборку: создаёт слайды,
 Playwright записываются в WebM вместе с курсором и откликом клика.
 Неизменные сцены сборки берутся из кэша.
 
+## Один сценарий
+
+Заголовок второго уровня без типа создаёт оформленный слайд с этим заголовком. Речь пишется обычными абзацами. Если фраза похожа на поле или директиву, поставьте перед ней `> `. Для точной постановки задайте явный тип сцены. Между motion-сценами можно вставить слайд, запись, Report или страницу.
+
+```md
+# Tickets
+page: station.html
+data:
+  fare: 12
+
+## Platform
+
+The train arrives at six.
+
+## counter · page
+state: open
+
+A ticket costs {{fare}} coins.
+```
+
+На доверенной локальной странице читайте `window.screencast.state` и `window.screencast.data.fare` при загрузке. Состояние по умолчанию совпадает с именем сцены. Поле page у отдельной сцены заменяет общее. Данные видит код страницы, секреты сюда не передавайте. Подстановка скалярных значений доступна в речи и в title, body, note, kicker. Вложенные параметры пишутся с отступом или в строке как JSON. Для разных переводов сохраните именные метки. При ссылках по номерам сохраняйте такты.
+
 ## Поручить агенту
 
 Достаточно назвать продукт или функцию: агент найдёт доступные источники,
@@ -280,7 +302,7 @@ agentic-screencast web pitch.mp4 --out web
 
 ## Как устроен вход
 
-Для одной сцены укажите однострочный заголовок в `new pitch --title "Заголовок"`. В Markdown получится `slides.hero`, с флагом `--cinematic` появятся JSON и `title.html`. Используйте пустой каталог. Для каждой сцены JSON команда `plan` показывает источник режиссуры `directionFrom` (сцена, фильм, жанр или значение по умолчанию), тему и эффекты. Без `--title` команда создаёт готовый пример. Добавьте `--checklist`, если нужен чеклист. По умолчанию CLI ищет `story.md`. Если его нет, берёт `film.cinematic.json` при наличии. Когда рядом несколько версий, указывайте путь явно. Правьте сам сценарий и материалы. Производные файлы пересобирайте.
+Для одной сцены укажите однострочный заголовок в `new pitch --title "Заголовок"`. В Markdown получится `slides.hero`, с флагом `--cinematic` появятся Markdown и `title.html`. Используйте пустой каталог. Для каждой постановочной сцены команда `plan` показывает источник режиссуры `directionFrom` (сцена, фильм, жанр или значение по умолчанию), тему и эффекты. Без `--title` команда создаёт готовый пример. Добавьте `--checklist`, если нужен чеклист. По умолчанию CLI ищет `story.md`. Когда рядом несколько версий, указывайте путь явно. Правьте сам сценарий и материалы. Производные файлы пересобирайте.
 
 ### Режиссура HTML и видео в cinematic
 
@@ -289,37 +311,36 @@ agentic-screencast web pitch.mp4 --out web
 ```sh
 agentic-screencast new pitch --cinematic
 agentic-screencast schema cinematic
-agentic-screencast scenes --source film.cinematic.json
-agentic-screencast plan --source film.cinematic.json --only value
-agentic-screencast script --source film.cinematic.json --visual --scene value
-agentic-screencast frames --source film.cinematic.json --scene value --at result --out price.png
-agentic-screencast animatic --source film.cinematic.json --scene value
+agentic-screencast scenes --source story.md
+agentic-screencast plan --source story.md --only value
+agentic-screencast script --source story.md --visual --scene value
+agentic-screencast frames --source story.md --scene value --at result --out price.png
+agentic-screencast animatic --source story.md --scene value
 ```
 
-Формат задаёт окончание имени `.cinematic.json`. Подойдёт и `new pitch --out bakery.cinematic.json`. Текст и страницы в заготовках русские. Параметр `--lang` задаёт код языка. Для другой аудитории переведите текст в JSON и в HTML. Выберите `--format vertical` или `--format square` для вертикального или квадратного кадра.
+Флаг --cinematic выбирает постановочные сцены в story.md. Адаптируйте текст и страницы под задачу.
 
-Сохраните пример как `price.cinematic.json` рядом с созданным сценарием. Он использует ту же страницу. Посмотрите второй такт командой `agentic-screencast frames --source price.cinematic.json --scene value --at @break-even --out total.png`.
+Сохраните пример как `price.md` рядом с созданным сценарием. Он использует ту же страницу. Посмотрите второй такт командой `agentic-screencast frames --source price.md --scene value --at @change --out total.png`.
 
-```json
-{
-  "lang": "ru",
-  "sound": false,
-  "scenes": [{
-    "id": "value",
-    "kind": "transformation",
-    "material": {"source": "pages/pitch-discount.html"},
-    "beats": [
-      {"text": "После семи снижаем цену вдвое.", "target": "product", "motion": "still"},
-      {"text": "Четыре буханки по 60 рублей дадут те же 240.",
-       "moment": "break-even", "target": "benefit", "motion": "highlight"}
-    ]
-  }]
-}
+```md
+# Цена хлеба
+lang: ru
+sound: false
+
+## value · motion.transformation
+material:
+  source: pages/pitch-discount.html
+
+@cue {target: product, motion: still}
+После семи снижаем цену вдвое.
+
+@cue {moment: change, target: benefit, motion: highlight}
+Четыре буханки по 60 рублей дадут те же 240.
 ```
 
-- У фильма обязательно только поле `scenes`. Для каждой сцены задайте уникальный `id`, вид `kind` (`reveal`, `transformation`, `assembly`, `proof`, `mechanism`, `contrast`), путь `material.source` относительно сценария и массив тактов `beats`. У такта обязателен `text`. Можно задать произношение `speech`, уникальное в сцене имя `moment`, цель `target`, метку `mark` и движение `motion`. Для паузы укажите `"beats": [], "duration": 2`. Минимальная длительность `duration` должна быть положительной, до 600 секунд включительно. Для стоп-кадра укажите в `freezeAt` секунду видео или `"@saved"`.
+- Выберите `motion.reveal`, `motion.transformation`, `motion.assembly`, `motion.proof`, `motion.mechanism` или `motion.contrast`. Укажите материал, а речь напишите под `@cue`. Для немой сцены задайте `duration` в секундах. Строка с `~ ` под фразой задаёт произношение.
 - В HTML обозначьте объект атрибутом `data-cinematic-target="benefit"`. Следующий такт наследует цель предыдущего. Для явного движения выберите `still`, `highlight`, `inspect` или, только для HTML, `kinetic`. Поле `effects: false` отключает автоматические эффекты и по умолчанию даёт прямую склейку со следующей сценой. Явное движение, анимация страницы и звук управляются отдельно. Команда `inspect` важнее автоматического наезда. Для движения и удержания план оставляет минимум 1,15 с даже при короткой записи. Более близкие цели попадают в общий план. Задайте их все областями или все именами элементов HTML.
-- Для WebM, MP4, MOV или MKV можно задать такт `{"text":"Оба места забронированы.","mark":"@saved","target":"receipt"}`. Метка задаёт время в дубле, цель указывает на область экрана. Сборка читает `booking.webm.marks.json` рядом с `booking.webm` и пересчитывает прямоугольники с учётом центральной обрезки до размера кадра. Для замены отдельных значений используйте `material.marks`, например `{"saved":3.2}`, и `material.targets`, например `{"receipt":{"area":[0.2,0.3,0.4,0.15]}}`. Отступы слева и сверху, ширина и высота заданы в долях кадра после обрезки. Метки должны идти в порядке записи. Сборка подгоняет фрагменты между ними под речь, затем удерживает последний отмеченный кадр. Повтор метки создаёт паузу. Указывайте время через `mark`, даже если метка и цель называются одинаково. Метки тактов применимы только к движущемуся видео без `freezeAt`.
+- Для WebM, MP4, MOV или MKV запишите `@cue {mark: "@saved", target: receipt}` над фразой. Метка задаёт время в дубле, цель указывает на область экрана. Сборка читает `booking.webm.marks.json` рядом с `booking.webm` и пересчитывает прямоугольники с учётом центральной обрезки до размера кадра. Для замены отдельных значений используйте `material.marks`, например `{"saved":3.2}`, и `material.targets`, например `{"receipt":{"area":[0.2,0.3,0.4,0.15]}}`. Отступы слева и сверху, ширина и высота заданы в долях кадра после обрезки. Метки должны идти в порядке записи. Сборка подгоняет фрагменты между ними под речь, затем удерживает последний отмеченный кадр. Повтор метки создаёт паузу. Указывайте время через `mark`, даже если метка и цель называются одинаково. Метки тактов применимы только к движущемуся видео без `freezeAt`.
 - Режиссура `direction` сцены важнее настройки фильма, затем учитывается жанр. При `product-demo` или без жанра используется `product-cinema`, для `pitch` и `release` — `pitch`, для `explainer` — `technical`, для `reel` и `trailer` — `vertical-burst`. Также доступны `kinetic-poster`, `warm-terminal` и `editorial`. Стык `seam` задаётся у входящей сцены. Выберите `cut`, `reveal`, `scale`, `surge`, `dissolve` или `continuity`. Последний переносит общий HTML-объект через стык, при его отсутствии сдвигает кадр.
 - В `frame` укажите `width`, `height`, `fps` и при необходимости `scale`. Для `zone` доступны `platform` и `plain`. Поле `look` фильма или сцены принимает имя оформления или объект. Каше `bars` доступно только у широкого фильма. Субтитры по умолчанию включают `everywhere: true`. В сцене задаются `style`, `position`, `size`, `look` и `everywhere`, а `srt` только у фильма.
 - Без `voice` используется локальная заглушка. Для речи выберите разрешённый движок, задайте `lang` и при необходимости `pronounce`. Поле `sound: false` у фильма или сцены отключает генерируемые музыку и акценты. Для `sound.music` доступны `pulse`, `drive`, `groove`, `room` или `false`, для `sound.accent` — `impact`, `hit`, `key`, `page` или `false`. Уровень `level` от −50 до −6 дБ, приглушение под речью `duck` от 6 до 40 дБ.
@@ -328,13 +349,13 @@ agentic-screencast animatic --source film.cinematic.json --scene value
 Проверьте хронологию и стыки через `review`. Команда `build --only value` учитывает время соседних переходов, но рисует одну сцену. Для проверки готового выпуска соберите весь ролик.
 
 ```sh
-agentic-screencast build --source film.cinematic.json --narration silent --out bakery.mp4
-agentic-screencast script --source film.cinematic.json --visual --audience --timing-from bakery.mp4
-agentic-screencast frames --source film.cinematic.json --scene value --at b2 --timing-from bakery.mp4 --out total.png
-agentic-screencast handover film.cinematic.json --film bakery.mp4 --narration silent
+agentic-screencast build --source story.md --narration silent --out bakery.mp4
+agentic-screencast script --source story.md --visual --audience --timing-from bakery.mp4
+agentic-screencast frames --source story.md --scene value --at b2 --timing-from bakery.mp4 --out total.png
+agentic-screencast handover story.md --film bakery.mp4 --narration silent
 ```
 
-Примеры для редактирования показывают [типографику](example/motion/kinetic-typography.cinematic.json), [маску](example/motion/masked-reveal.cinematic.json), [механизм](example/motion/mechanism-data.cinematic.json), [перенос объекта](example/motion/transformation-continuity.cinematic.json) и [вертикальный ролик](example/motion/vertical-reel.cinematic.json). Сохраните рядом каталог `pages/`.
+Примеры для редактирования показывают [типографику](example/motion/kinetic-typography.md), [маску](example/motion/masked-reveal.md), [механизм](example/motion/mechanism-data.md), [перенос объекта](example/motion/transformation-continuity.md) и [вертикальный ролик](example/motion/vertical-reel.md). Сохраните рядом каталог `pages/`.
 
 ### Сцены Markdown
 
@@ -377,7 +398,7 @@ body: В кассе десять монет, на полке одна бухан
 `## e1 · slides.compare`. Поставщик с единственным видом пишется без
 точки: `## s09 · page`.
 
-Для сцен `report` нужен Agentic Report версии 0.22.0 или новее. Для формата исходников 2 и точной синхронизации моделей через `sample` [установите Agentic Report 0.25.0](docs/directed-scenes.md#choose-the-report-compiler) в проект ролика. Готовый автономный HTML можно использовать в сцене `page`.
+Для сцен `report` нужен Agentic Report версии 1.0.0 или новее. Для формата исходников 2 и точной синхронизации моделей через `sample` [установите Agentic Report 1.0.0](docs/directed-scenes.md#choose-the-report-compiler) в проект ролика. Готовый автономный HTML можно использовать в сцене `page`.
 
 | Вид | Для чего | Обязательные поля |
 |---|---|---|
@@ -413,7 +434,7 @@ body: В кассе десять монет, на полке одна бухан
 | `slides.cloud` | подписи или значки на вращающейся сфере, ближние крупнее и ярче | `items` |
 | `slides.shell` | работающий терминал: команды набираются после приглашения, крутится спиннер, появляется вывод | `items` |
 | `page` | готовая страница: снимок интерфейса или своя вёрстка | `page` |
-| `report` | страница, которую agentic-report собирает из исходного Markdown заново для каждой сцены, сохраняя идентификаторы блоков и исходник; верхняя панель, ревью и переключатели схемы и темы выключены, если метаданные отчёта сами не называют эти ключи; нужен agentic-report >=0.22.0 в проекте | `report` |
+| `report` | страница, которую agentic-report собирает из исходного Markdown заново для каждой сцены, сохраняя идентификаторы блоков и исходник; верхняя панель, ревью и переключатели схемы и темы выключены, если метаданные отчёта сами не называют эти ключи; нужен agentic-report >=1.0.0 в проекте | `report` |
 | `video` | готовый видеофайл вместо нарисованной страницы | `file` |
 
 У сцены `page` необязательное `pageVertical` называет отдельный HTML-файл,
@@ -722,7 +743,7 @@ npx agentic-screencast provider-check 'python3 /путь/provider.py'
 
 ### Подготовленные сцены
 
-Команда `agentic-screencast slides --source story.md --json` готовит материалы Markdown или Cinematic без синтеза речи. Для предварительной проверки настроек без записи файлов используйте `plan`. Передавайте те же параметры языка, формата, голоса и режима озвучки, что при сборке.
+Команда `agentic-screencast slides --source story.md --json` готовит материалы Markdown без синтеза речи. Для предварительной проверки настроек без записи файлов используйте `plan`. Передавайте те же параметры языка, формата, голоса и режима озвучки, что при сборке.
 
 В ответе `prepared-scenes/1` пути отсчитываются от каталога сценария. Поля `source` и `inputs` содержат пути и контрольные суммы SHA-256. Учитываются файлы стикеров и выбор авторских эмодзи. Если у необязательного файла `digest: null`, его появление меняет вход. В `scenes` у каждой сцены есть идентификатор, вид, `material`, созданные файлы `artifacts`, зависимости компилятора, привязки реплик, цели и ограничения. Метки `take` заданы в секундах исходной записи. В Cinematic реплика может наследовать цель. Поля `mark` и `clipAt` определяют её время независимо от цели. Момент остановки задают `freezeMark` и `freezeAt`. Если скорость зависит от речи через `spotlight.slow`, до расчёта реплик именованная отметка остаётся во времени исходной или обрезанной записи. Поле `freezeTimeBase` различает секунды дубля, обрезанного и изменённого по скорости фрагмента. В Markdown исходные выражения сохраняются в `take.authored`, границы исходного дубля в `take.trim`. Области с учётом кадрирования, имена и назначение элементов накладки и `spotlight` доступны в `targets.bindings`. Селекторы `focus` и `mustRead` передаются отдельно. В рамке устройства камера и `spotlight` используют доли клипа, обычные отметки и стикеры — доли кадра. Ссылки `magnet`, `drag` и `glide` сохраняются отдельно. Сверяйте пути с границами своего проекта.
 
@@ -750,7 +771,7 @@ npm run e2e                                  # полные браузерные
 
 `handover story.md --film <ролик>.mp4` сверяет отчёт полной сборки, хеши исходников и экспорта, аудит, предупреждения и запрошенные контрольные кадры. Язык и формат выпуска команда берёт из отчёта. Команда запускает `lint` и учитывает открытые пункты `checklist.md` с заголовком `# Film checklist`. Для остальных списков она выводит предупреждение. Флаг `--checklist` требует наличия файла и закрытия пунктов при любом заголовке. Флаг `--technical` пропускает отдельный lint и необязательный чеклист. Явное требование `--checklist` действует и в этом режиме. Флаги `--narration spoken|silent` и `--code-style` требуют измерений для выбранного звука и подсветки. Отчёт `build --only` отклоняется. Результат проверки приходит как `{verdict, checks, advisories}`, код 1 означает провал.
 
-Для Markdown используйте `schema` со сценами из `scenes --source story.md`. Для cinematic используйте `schema cinematic` с полным фильмом из `scenes --source film.cinematic.json`. Обе схемы соответствуют JSON Schema draft 2020-12. Краткую справку о полях даёт, например, `schema slides.steps`.
+Схемы описывают данные после разбора файла. Для записи используйте заголовки сцен и речь из примера выше.
 
 `check` меряет прямо на кадре, а пороги и признак содержания берёт
 **у поставщика и у самой страницы**:
@@ -891,7 +912,7 @@ SpeechKit — `CLOUD_KEY`. Сначала движок проверяет окр
 ### OpenAI Realtime
 
 Укажите `voice: {"engine":"openai","name":"marin"}` в Markdown или задайте тот же объект
-в поле `voice` сценария Cinematic JSON. Выберите имя из `voices --engine openai`.
+в поле `voice` сценария Markdown. Выберите имя из `voices --engine openai`.
 Дополнительно допустимы только `pitch` и `rules`. Движок использует модель
 [`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
 

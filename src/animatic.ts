@@ -4,10 +4,10 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { prepareCinematic } from "./cinematic-source.js";
+import { generate } from "./generate.js";
 import { cinematicEvent, cinematicMeasuredTiming, planCinematicFilm, selectCinematicScenes, type CinematicFilm } from "./cinematic.js";
 import { marksOf } from "./marks.js";
-import { parseCinematicFilm } from "./cinematic-schema.js";
+import { parseSource } from "./source.js";
 import { buildAudioEnabled, readBuildFlag, resolveBuildVoice } from "./build-options.js";
 import { narrationMode } from "./narration.js";
 import { durationFrames } from "./assemble.js";
@@ -25,7 +25,7 @@ export function selectAnimaticScene(film: CinematicFilm, requested?: string): st
     ?? film.scenes[0])?.id ?? (() => { throw new Error("cinematic film has no scenes"); })();
 }
 
-export function animaticSceneIds(film: CinematicFilm, target: string): string[] {
+export function animaticSceneIds(film: {scenes: {id:string}[]}, target: string): string[] {
   const index = film.scenes.findIndex(scene => scene.id === target);
   if (index < 0) throw new Error(`unknown cinematic scene: ${target}`);
   return film.scenes.slice(Math.max(0, index - 1), index + 2).map(scene => scene.id);
@@ -81,17 +81,19 @@ interface BuildReport {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const source = readBuildFlag(args, "source") ?? args.find(value => value.endsWith(".cinematic.json"));
-  if (!source) throw new Error("animatic --source <film.cinematic.json> [--scene id] [--narration silent|spoken]");
+  const source = readBuildFlag(args, "source") ?? args.find(value => value.endsWith(".md"));
+  if (!source) throw new Error("animatic --source <film.md> [--scene id] [--narration silent|spoken]");
   const path = resolve(source);
-  const film = parseCinematicFilm(path);
+  const src = parseSource(path);
+  const film = src.cinematicFilm;
+  if (!film) throw new Error("Animatic needs a motion scene.");
   const target = selectAnimaticScene(film, readBuildFlag(args, "scene"));
-  const ids = animaticSceneIds(film, target);
+  const ids = animaticSceneIds(src, target);
   const narration = narrationMode(readBuildFlag(args, "narration"));
   const audio = buildAudioEnabled(narration, film.audio);
   const voice = resolveBuildVoice(narration === "spoken" ? film.voice
     : { engine: "stub", name: "nullvoice", cps: film.voice?.cps, rules: film.voice?.rules }, narration, audio);
-  const prepared = prepareCinematic(path, { sceneIds: ids, sound: audio });
+  const prepared = generate({...src, scenes:src.scenes.filter(s => ids.includes(s.id))}, {sound:audio});
   const home = process.env.AGENTIC_SCREENCAST_HOME ?? resolve(dirname(path), ".agentic-screencast");
   const out = resolve(home, "animatic", `${target}.mp4`);
   mkdirSync(dirname(out), { recursive: true });
@@ -138,8 +140,8 @@ async function main(): Promise<void> {
     process.exit(converted.status ?? 1);
   }
   const approximate = ids.flatMap(id => {
-    const semantic = film.scenes.find(item => item.id === id)!;
-    return /\.(?:webm|mp4|mov|mkv)$/i.test(semantic.material.source) && marksOf(resolve(dirname(path), semantic.material.source))?.script
+    const raw = prepared.src.scenes.find(item => item.id === id)!;
+    return raw.provider === "video" && raw.fields.file && marksOf(resolve(src.dir,raw.fields.file))?.script
       ? ["live-camera is not rebaked"] : [];
   });
   if (voice.engine === "stub" && report.beats.length) approximate.push("speech durations estimated with stub");

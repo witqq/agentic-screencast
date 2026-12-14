@@ -1,3 +1,5 @@
+import { parseSource } from "../../source.js";
+import { filmMarkdown } from "../../film-markdown.js";
 // Мелочи CLI: язык заготовки, язык описаний в schema, высота голоса.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -22,11 +24,11 @@ test("an original title keeps the chosen frame and exposes the cinematic directi
   assert.equal(plan.format, "vertical");
   assert.equal(plan.scenes.length, 1);
   assert.equal(plan.scenes[0].directionFrom, "genre");
-  const source = join(dir, "film.cinematic.json");
-  const film = JSON.parse(readFileSync(source, "utf8"));
+  const source = join(dir, "story.md");
+  const film = parseSource(source).cinematicFilm!;
   film.direction = "editorial";
   film.scenes[0].direction = "technical";
-  writeFileSync(source, JSON.stringify(film));
+  writeFileSync(source, filmMarkdown(film));
   const scene = JSON.parse(run("plan")).scenes[0];
   assert.deepEqual([scene.direction,scene.directionFrom], ["technical","scene"]);
 });

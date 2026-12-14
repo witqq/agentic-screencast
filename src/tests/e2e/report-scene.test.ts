@@ -38,20 +38,20 @@ test("the scene builder and visual script reject unsupported Report compilers be
   writeFileSync(join(compiler, "index.js"), "throw new Error('The incompatible compiler must not run');\n");
   writeFileSync(join(dir, "report.md"), REPORT);
   const fields = { report: "report.md" };
-  for (const version of ["0.19.0", "0.20.0", "0.21.9", "0.22.0-rc.1"]) {
+  for (const version of ["0.19.0", "0.20.0", "0.21.9", "0.22.0-rc.1", "0.25.0", "1.0.0-rc.1"]) {
     writeFileSync(join(compiler, "package.json"), JSON.stringify({ version, type: "module", exports: { ".": "./index.js" } }));
-    const refused = (error: unknown) => error instanceof Error && error.message.includes("need agentic-report >=0.22.0. Found " + version);
+    const refused = (error: unknown) => error instanceof Error && error.message.includes("need agentic-report >=1.0.0. Found " + version);
     assert.throws(() => reportProvider.page!({ id: "r", provider: "report", kind: "report", fields } as never,
       join(dir, "slides"), { dir } as never), refused);
     await assert.rejects(reviewCompositions(dir, fields), refused);
   }
 });
 
-test("Report 0.22 must supply the actual build inputs even when inspection could list different files", () => {
+test("Report 1.0 must supply the actual build inputs even when inspection could list different files", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-report-inputs-"));
   const compiler = join(dir, "node_modules", "agentic-report");
   mkdirSync(compiler, { recursive: true });
-  writeFileSync(join(compiler, "package.json"), JSON.stringify({ version: "0.22.0", type: "module", exports: { ".": "./index.js" } }));
+  writeFileSync(join(compiler, "package.json"), JSON.stringify({ version: "1.0.0", type: "module", exports: { ".": "./index.js" } }));
   writeFileSync(join(compiler, "index.js"), `
     import { writeFileSync } from "node:fs";
     export function buildReport({output}) { writeFileSync(output, "page"); return {}; }

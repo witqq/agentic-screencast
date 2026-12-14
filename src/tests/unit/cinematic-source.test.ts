@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
@@ -6,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { planCinematicFilm, type CinematicFilm } from "../../cinematic.js";
-import { prepareCinematic } from "../../cinematic-source.js";
+import { prepareCinematic } from "../../generate.js";
 import { animaticActionAt, animaticSceneIds, animaticWindows, selectAnimaticScene } from "../../animatic.js";
 import { parseSource, toPitch, type Pitch } from "../../source.js";
 import { generate, generateFrom } from "../../generate.js";
@@ -29,8 +30,8 @@ const film: CinematicFilm = {
 test("cinematic source prepares the ordinary pitch consumed by build and frames", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-source-"));
   try {
-    const source = join(dir, "demo.cinematic.json");
-    writeFileSync(source, JSON.stringify(film));
+    const source = join(dir, "demo.md");
+    writeFileSync(source, filmMarkdown(film));
     writeFileSync(join(dir, "page.html"), '<!doctype html><html><body><main data-cinematic-target="screen">Source</main></body></html>');
     const prepared = prepareCinematic(source);
     const pitch = JSON.parse(readFileSync(prepared.pitchFile, "utf8")) as Pitch;
@@ -60,12 +61,12 @@ test("cinematic source prepares the ordinary pitch consumed by build and frames"
 test("clip material maps semantic events to source marks without authored seconds", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-clip-"));
   try {
-    const source = join(dir, "clip.cinematic.json");
+    const source = join(dir, "clip.md");
     const current = { ...film, scenes: [{ ...film.scenes[0]!, material: {
       source: "take.webm", marks: { opening: 3, finished: 8 },
       targets: { result: { area: [0.1, 0.1, 0.8, 0.8] as [number, number, number, number] } },
     }, beats: [{ text: "Открытие.", mark: "@opening" }, { text: "Финиш.", mark: "@finished", target: "result" }] }] };
-    writeFileSync(source, JSON.stringify(current));
+    writeFileSync(source, filmMarkdown(current));
     const pitch = JSON.parse(readFileSync(prepareCinematic(source).pitchFile, "utf8")) as Pitch;
     assert.deepEqual(pitch.scenes[0]!.trim, { from: 3, to: 8.04 });
     const speed = pitch.scenes[0]!.speed;
@@ -89,11 +90,11 @@ test("matching names do not retime a clip or turn a mark into a visible target",
 test("an unknown clip target names the scene and beat instead of dropping its cue", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-target-"));
   try {
-    const source = join(dir, "clip.cinematic.json");
+    const source = join(dir, "clip.md");
     const current = { ...film, scenes: [{ ...film.scenes[0]!, material: {
       source: "take.webm", marks: { opening: 3 }, targets: { finished: { area: [0.1, 0.1, 0.8, 0.8] as [number, number, number, number] } },
     }, beats: [{ text: "Открытие.", mark: "@opening" }, { text: "Финиш.", target: "finsh" }] }] };
-    writeFileSync(source, JSON.stringify(current));
+    writeFileSync(source, filmMarkdown(current));
     assert.throws(() => prepareCinematic(source), /scene opening: beat 1: unknown clip target "finsh"/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -101,14 +102,14 @@ test("an unknown clip target names the scene and beat instead of dropping its cu
 test("planning reads independent time and focus from one take without writing, then delivery binds that same sidecar", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-take-"));
   try {
-    const source = join(dir, "film.cinematic.json");
+    const source = join(dir, "film.md");
     const sidecar = join(dir, "take.mp4.marks.json");
     execFileSync(createRequire(import.meta.url)("ffmpeg-static"),["-v","error","-nostdin","-f","lavfi","-i","color=size=160x160:d=0.1",join(dir,"take.mp4")]);
     writeFileSync(sidecar, JSON.stringify({
       marks: { open: 1, saved: 4, badge: 2 }, clicks: [], trimmed: 0,
       size: { width: 1000, height: 1000 }, rects: { badge: [0.2, 0.3, 0.1, 0.2] },
     }));
-    writeFileSync(source, JSON.stringify({
+    writeFileSync(source, filmMarkdown({
       frame: { width: 160, height: 100, fps: 25 }, direction: "warm-terminal",
       scenes: [{ id: "demo", kind: "proof", material: { source: "take.mp4" },
         beats: [{ text: "Working", mark: "@open" },
@@ -137,9 +138,9 @@ test("planning reads independent time and focus from one take without writing, t
 test("a silent pause on a take mark needs neither a dummy beat nor the other scenes' footage", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-pause-"));
   try {
-    const source = join(dir, "film.cinematic.json");
+    const source = join(dir, "film.md");
     writeFileSync(join(dir, "missing.mp4.marks.json"), "{bad");
-    writeFileSync(source, JSON.stringify({
+    writeFileSync(source, filmMarkdown({
       zone: "plain", frame: { width: 1080, height: 1920, fps: 25 },
       captions: { style: "none", srt: true }, effects: false, audio: false,
       scenes: [
@@ -173,8 +174,8 @@ test("a silent pause on a take mark needs neither a dummy beat nor the other sce
 test("a quiet scene stops preceding music while explicit motion survives disabled defaults", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-quiet-"));
   try {
-    const file = join(dir, "film.cinematic.json");
-    writeFileSync(file, JSON.stringify({
+    const file = join(dir, "film.md");
+    writeFileSync(file, filmMarkdown({
       ...film, effects: false, sound: { music: "room", level: -30, accent: false },
       scenes: [film.scenes[0], { ...film.scenes[1], sound: false, captions: { position: "top" },
         beats: [{ text: "Читайте здесь.", target: "answer", motion: "highlight" }] }],
@@ -197,12 +198,12 @@ test("a quiet scene stops preceding music while explicit motion survives disable
 test("editing another scene preserves the first scene and its music identity", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-sound-key-"));
   try {
-    const source = join(dir, "demo.cinematic.json");
-    writeFileSync(source, JSON.stringify(film));
+    const source = join(dir, "demo.md");
+    writeFileSync(source, filmMarkdown(film));
     const before = JSON.parse(readFileSync(prepareCinematic(source).pitchFile, "utf8")) as Pitch;
     const changed = structuredClone(film);
     changed.scenes[1]!.beats[0]!.text += " Ещё одна фраза.";
-    writeFileSync(source, JSON.stringify(changed));
+    writeFileSync(source, filmMarkdown(changed));
     const after = JSON.parse(readFileSync(prepareCinematic(source).pitchFile, "utf8")) as Pitch;
     assert.deepEqual(sceneForSegmentKey({ ...before.scenes[0]! }), sceneForSegmentKey({ ...after.scenes[0]! }));
     assert.equal(before.scenes[0]!.music?.file, after.scenes[0]!.music?.file);
@@ -246,13 +247,13 @@ test("the animatic shows the first semantic action even after two long introduct
 test("building one scene preserves both joins and the complete film's segment key", () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-joins-"));
   try {
-    const source = join(dir, "film.cinematic.json");
+    const source = join(dir, "film.md");
     const story = structuredClone(film);
     story.scenes[1]!.direction = "technical";
     story.scenes[1]!.sound = false;
     story.scenes[2]!.seam = "dissolve";
     story.captions = { position: "bottom" };
-    writeFileSync(source, JSON.stringify(story));
+    writeFileSync(source, filmMarkdown(story));
     writeFileSync(join(dir, "page.html"), '<html data-sc-page><main data-cinematic-target="screen">Screen</main></html>');
     const entry = resolve("dist/agentic-screencast.js");
     const keys = (...args: string[]) => JSON.parse(execFileSync(process.execPath,
@@ -264,11 +265,31 @@ test("building one scene preserves both joins and the complete film's segment ke
     assert.equal(selected[0].duration, full[1].duration);
     assert.equal(selected[0].key, full[1].key);
 
+    const mixed = filmMarkdown(story).replace("## close", "## middle · page\npage: page.html\ntransition: push 0.6 left\n\nAnother page.\n\n## close").replace("seam: dissolve\n","");
+    writeFileSync(source,mixed);
+    const all = keys();
+    const just = keys("--only","answer");
+    assert.equal(just[0].duration, all[1].duration);
+    assert.equal(just[0].key, all[1].key);
+    assert.equal(keys("--only","middle")[0].key,all[2].key);
+    writeFileSync(source,mixed.replace("# Film","# Film\nflow: auto"));
+    const auto = keys();
+    assert.equal(keys("--only","close")[0].key,auto[3].key);
+    assert.equal(keys("--only","middle")[0].key,auto[2].key);
+    writeFileSync(source,mixed.replace("## middle", "## before · page\npage: page.html\n\nBefore.\n\n## middle"));
+    const pair = keys();
+    for (const [i,id] of ["before","middle"].entries()) {
+      const row = keys("--only",id)[0];
+      assert.equal(row.key,pair[2+i].key);
+      assert.equal(row.duration,pair[2+i].duration);
+    }
+    writeFileSync(source,filmMarkdown(story));
+
     // Omission changes which files are loaded, without connecting formerly disjoint scenes.
     const original = toPitch(parseSource(source));
     story.scenes[1]!.material.source = "missing.mp4";
     writeFileSync(join(dir, "missing.mp4.marks.json"), "{bad");
-    writeFileSync(source, JSON.stringify(story));
+    writeFileSync(source, filmMarkdown(story));
     for (const result of [generateFrom(source, { exceptScene: "answer" }),
       generate(parseSource(source, { recording: true }), { recording: true })]) {
       const pitch = JSON.parse(readFileSync(result.pitchFile, "utf8")) as Pitch;

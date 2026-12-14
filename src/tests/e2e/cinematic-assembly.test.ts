@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -77,9 +78,9 @@ test("silent exports sample only visible caption text, including cached video la
         beats: [{ text: "Visible words." }],
       })),
     };
-    writeFileSync(join(dir, "story.cinematic.json"), JSON.stringify(demo));
+    writeFileSync(join(dir, "story.md"), filmMarkdown(demo));
     const run = () => {
-      const result = spawnSync(process.execPath, [entry, "build", "story.cinematic.json", "--out", "film.mp4"],
+      const result = spawnSync(process.execPath, [entry, "build", "story.md", "--out", "film.mp4"],
         { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
       assert.equal(result.status, 0, result.stderr);
       return JSON.parse(result.stdout).scenes;

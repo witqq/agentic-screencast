@@ -118,6 +118,13 @@ export async function mountScenePage(browser: Browser, scene: RenderScene,
     await ctx.addInitScript({ content: options.inspectFocus
       ? STAGE + "\n;(" + watchAuthoredMotion.toString() + ")();" : STAGE });
     const page = await ctx.newPage();
+    if (scene.pageInput && !scene.__overlayOnly) {
+      const url = pathToFileURL(resolve(scene.__src ?? HERE,scene.page)).href;
+      await page.addInitScript(({url, input}) => {
+        if (window === window.top && location.href === url)
+          Object.defineProperty(window,"screencast",{ value:JSON.parse(input) });
+      },{url, input:JSON.stringify(scene.pageInput)});
+    }
     const renderInputs = options.trackInputs ? recordRenderInputs(page, scene.__src ?? HERE) : async () => [];
     // Снимок интерфейса самодостаточен: сеть в прогоне запрещена, чтобы
     // «работает» не означало «дотянулось до живого сервера».

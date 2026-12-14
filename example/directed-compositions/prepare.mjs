@@ -9,7 +9,7 @@ const { buildReport } = await import(pathToFileURL(entry).href);
 mkdirSync('reports', {recursive:true}); mkdirSync('assets', {recursive:true});
 for (const name of ['first-edit','theme-color','change-event']) {
  const original=resolve(root,'examples',`directed-${name}`), target=resolve('reports',name);
- if (!existsSync(original)) throw new Error('Install agentic-report@0.25.0 to use the packaged directed-composition examples.');
+ if (!existsSync(original)) throw new Error('Install agentic-report@1.0.0 to use the packaged directed-composition examples.');
  if (!existsSync(target)) cpSync(original,target,{recursive:true});
  await buildReport({input:resolve(target,'report.md'),output:resolve('assets',`${name}.html`)});
 }

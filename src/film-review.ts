@@ -115,7 +115,7 @@ export async function reviewFilm(args: string[], defaultSource: string) {
     const transition = pitch.scenes[i].transition;
     if (!audience) {
       const part = raw.fields.part;
-      const directed = direction?.scenes[i];
+      const directed = direction?.scenes.find(d => d.id === id);
       if (directed) {
         const cues = new Set<string>();
         for (const event of directed.events) {

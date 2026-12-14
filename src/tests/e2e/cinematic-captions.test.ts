@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -26,8 +27,8 @@ test("every cinematic direction places captions away from the occupied material 
         beats: [{ text: "Смотрим на материал.", target: "subject" }, { text: "Читаем результат." }],
       })),
     };
-    const source = join(dir, "film.cinematic.json");
-    writeFileSync(source, JSON.stringify(film));
+    const source = join(dir, "film.md");
+    writeFileSync(source, filmMarkdown(film));
     const result = spawnSync("node", [ENTRY, "build", "--source", source, "--out", "film.mp4"], {
       cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") },
     });
@@ -41,8 +42,8 @@ test("every cinematic direction places captions away from the occupied material 
         `caption lane intersects the semantic material: ${JSON.stringify(place)}`);
     }
 
-    const verticalSource = join(dir, "vertical.cinematic.json");
-    writeFileSync(verticalSource, JSON.stringify({ ...film,
+    const verticalSource = join(dir, "vertical.md");
+    writeFileSync(verticalSource, filmMarkdown({ ...film,
       scenes: film.scenes.filter(scene => ["low-warm-terminal", "high-editorial"].includes(scene.id)) }));
     const vertical = spawnSync("node", [ENTRY, "build", "--source", verticalSource, "--out", "vertical.mp4", "--format", "vertical"], {
       cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") },

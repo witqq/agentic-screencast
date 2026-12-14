@@ -311,6 +311,7 @@ async function main() {
   const SRC = dirname(PITCH_FILE);
   const pitch = JSON.parse(readFileSync(PITCH_FILE, "utf8")) as {
     scenes: BuiltScene[]; tail?: number;
+    selection?: {incoming?:Transition;outgoing?:Transition};
     authoredParts?: string[];
     frame?: Partial<RenderOpts>; encode?: Partial<typeof ENCODE>; theme?: Record<string, string>;
     pronounce?: unknown; lang?: string; dir?: string; format?: string;
@@ -610,7 +611,8 @@ async function main() {
     // не короче перехода, иначе последние слова реплики ушли бы под чужую
     // картинку и наложились на речь следующей сцены.
     const index = pitch.scenes.indexOf(s);
-    const into = pitch.scenes[index + 1]?.transition;
+    const into = pitch.scenes[index + 1]?.transition ?? pitch.selection?.outgoing;
+    const incoming = index > 0 ? s.transition : pitch.selection?.incoming;
     const tail = tailForTransition(s.tail ?? pitch.tail, into);
     let frames = durationFrames(s.cinematic !== undefined ? s.duration : Math.max(spoken + tail, s.duration ?? 0,
       s.overlay ? overlayEnd(s.overlay) + 0.25 : 0), opts.fps);
@@ -631,10 +633,10 @@ async function main() {
     s.__at = clock;
     clock += s.duration - (into ? overlapFrames(into, opts.fps) / opts.fps : 0);
     // На стыке с переходом затемнения нет: переход сам ведёт из сцены в сцену.
-    if ((s.transition && index > 0) || into) {
+    if (incoming || into) {
       const fx: Record<string, unknown> = Object.assign({}, s.effects);
       const fade = { ...(fx.fade as Record<string, unknown> | undefined) };
-      if (s.transition && index > 0) fade.in = 0;
+      if (incoming) fade.in = 0;
       if (into) fade.out = 0;
       fx.fade = fade;
       s.effects = fx;

@@ -9,6 +9,7 @@ Agentic Screencast depends on the following runtime projects directly. Their own
 | Playwright | 1.66.0 | Apache-2.0 | https://github.com/microsoft/playwright |
 | React / React DOM | 19.3.1 | MIT | https://github.com/react/react |
 | ws | 8.23.2 | MIT | https://github.com/websockets/ws |
+| yaml | 2.9.1 | ISC | https://github.com/eemeli/yaml |
 
 Bundled assets, shipped inside the package with their licence texts beside them:
 

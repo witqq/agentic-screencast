@@ -819,8 +819,19 @@ window.__stage = (() => {
     // явно отданной ему меткой `data-sc-page` на корне: у чужой вёрстки те же имена значат своё
     // (у agentic-report `data-type="body"` — роль блока), и без метки слой её не трогает.
     own = document.documentElement.hasAttribute("data-sc-page");
+    function pageBeat(name:string) {
+      const names = s.beatMoments ?? [];
+      const index = names.indexOf(name);
+      if (!name || index < 0 || names.lastIndexOf(name) !== index)
+        throw new Error("Missing or ambiguous authored page moment: " + name);
+      return "b" + (index + 1);
+    }
     for (const node of own ? document.querySelectorAll<HTMLElement>("[data-at]") : []) {
-      node.dataset.at = String(at(node.dataset.at, 0));
+      const token = node.dataset.at!.trim();
+      const ordinal = /^b(\d+)(?:\.end|\s*[+-]|$)/i.exec(token);
+      if (ordinal && (Number(ordinal[1]) < 1 || Number(ordinal[1]) > (s.beats ?? s.starts?.length ?? 0)))
+        throw new Error("Page data-at=" + token + " refers to a missing beat. Use @name with a named moment.");
+      node.dataset.at = String(at(token.startsWith("@") ? pageBeat(token.slice(1)) : token, 0));
     }
     // Шрифты темы из поставляемого набора: правила @font-face с вшитыми файлами приходят со сценой.
     if (s.__fontCss) {
@@ -993,12 +1004,7 @@ window.__stage = (() => {
     // никогда не появятся — они ждут именно её.
     const pageRenderAt = typeof window.renderAt === "function" ? window.renderAt : null;
     const pageTimeline: AuthoredPageTimeline | undefined = own && pageRenderAt ? createPageTimeline(s.duration, (name: string) => {
-        const names = s.beatMoments ?? [];
-        const index = names.indexOf(name);
-        if (!name || index < 0 || names.lastIndexOf(name) !== index) {
-          throw new Error(`Missing or ambiguous authored page moment: ${name}`);
-        }
-        const beat = `b${index + 1}`;
+        const beat = pageBeat(name);
         return { start: at(beat), end: at(`${beat}.end`) };
     }) : undefined;
     window.renderAt = (t: number): void => {

@@ -43,12 +43,12 @@ import { msg, useLang } from "./msg.js";
 import { KINDS as TRANSITIONS } from "./transition.js";
 import { KINETIC } from "./overlay.js";
 import { brandTheme, dominantColors, parseHex } from "./brand.js";
-import { cinematicJsonSchema, parseCinematicFilm } from "./cinematic-schema.js";
+import { cinematicJsonSchema } from "./cinematic-schema.js";
 import { directionChoice } from "./cinematic.js";
 import { DIRECTION_PROFILES } from "./cinematic-compiler.js";
 import { cinematicStarter } from "./genre-starters.js";
 import { CINEMATIC_GENRES } from "./genre.js";
-import { isCinematicSource } from "./cinematic-source.js";
+import { filmMarkdown } from "./film-markdown.js";
 import { frameOf, parseFormat } from "./format.js";
 import { THEME_GROUPS } from "./theme.js";
 import { craft, craftRoute, findCraft, TOPICS } from "./craft.js";
@@ -103,7 +103,7 @@ Build reproducible videos from one declarative scenario.
 Usage:
   agentic-screencast new <genre> --cinematic [--format vertical|square]
   agentic-screencast schema cinematic
-  agentic-screencast animatic --source film.cinematic.json [--scene id]
+  agentic-screencast animatic --source film.md [--scene id]
   agentic-screencast slides [--source story.md] [--json [--narration spoken|silent] [--voice-json '{...}']]
      Prepare materials without speech synthesis. JSON reports prepared-scenes/1,
      scene files, marks and input digests. Capture observations require a build.
@@ -199,9 +199,9 @@ agentic-screencast schema <kind> prints a kind's fields.
   report  report: page.md — a report, presentation or landing written for
           agentic-report, rebuilt from its source for every scene, so the
           film shows the latest edit. All report scenes need agentic-report
-          >=0.22.0 and the Node version it requires. For the packaged examples,
+          >=1.0.0 and the Node version it requires. For the packaged examples,
           contractVersion: 2 or isolated model timing via sample, install
-          Agentic Report 0.25.0 in the film project
+          Agentic Report 1.0.0 in the film project
           or use its single-file HTML as a page. See help composition. The
           camera frames its blocks by id (#section-id) or
           [data-review-target=…]; target, mustRead, zoom, spotFrom and focus
@@ -1782,7 +1782,7 @@ function sourceArg(): string {
     if (!token.startsWith("-")) return token;
     if (!switches.has(token)) i++;
   }
-  return !existsSync("story.md") && existsSync("film.cinematic.json") ? "film.cinematic.json" : "story.md";
+  return "story.md";
 }
 
 // Команда работает в своём процессе, а тот — в своей группе процессов: прерывание команды
@@ -1807,7 +1807,7 @@ function plannedCaptions(film?: Captions, scenes?: readonly {captions?:Captions}
 function productionSource(source:string, narration:ReturnType<typeof narrationMode>,
   override: ReturnType<typeof readVoiceOverride>, only?:string, readingPlan=false) {
   const prepared = readSource(source, {
-    builtinProvidersOnly: readingPlan, onlyScene: isCinematicSource(source) ? only : undefined,
+    builtinProvidersOnly: readingPlan, onlyScene: only,
     beforeSceneValidation: (header, scenes) => {
       const voice = resolveBuildVoice(override ?? header.voice, narration, header.audio);
       const selected = selectBuildScenes(scenes, only, narration);
@@ -2052,7 +2052,7 @@ switch (cmd) {
     // сценарий это текст, схема проверяет JSON, и подать ей на вход было
     // бы нечего. Печатается ровно то, что вернул разбор, без второй формы.
     const path = sourceArg();
-    console.log(JSON.stringify(isCinematicSource(path) ? parseCinematicFilm(path) : readSource(path).scenes, null, 1));
+    console.log(JSON.stringify(readSource(path).scenes, null, 1));
     break;
   }
   case "delivery": {
@@ -2103,8 +2103,8 @@ switch (cmd) {
           ...(buildAudioEnabled(narration, prepared.audio) && scenes.some(s => s.beats.length)
             ? { storyReview: msg("plan.storyReview") } : {}),
           scenes: scenes.map(({id, provider, kind, beats}, i) => ({id, provider,
-            kind: directed?.cinematicFilm?.scenes[i]?.kind ?? kind, beats: beats.length,
-            ...(directed ? { ...directions?.[i], captions: directed.scenes[i]!.captions } : {})})),
+            kind: film?.scenes.find(s => s.id === id)?.kind ?? kind, beats: beats.length,
+            ...(directed && directed.scenes[i]!.cinematic !== undefined ? { ...directions?.[directed.scenes[i]!.cinematic!], captions: directed.scenes[i]!.captions } : {})})),
         }, null, 2));
         break;
       }
@@ -2220,7 +2220,7 @@ switch (cmd) {
     break;
   }
   case "schema": {
-    if (rest[0] === "cinematic" || isCinematicSource(arg("source") ?? "")) {
+    if (rest[0] === "cinematic") {
       console.log(JSON.stringify(cinematicJsonSchema(), null, 2));
       break;
     }
@@ -2245,11 +2245,8 @@ switch (cmd) {
       console.error(msg("cli.newUsage", { genres: genres.join(", ") }));
       process.exit(2);
     }
-    const cinematic = rest.includes("--cinematic") || isCinematicSource(arg("out") ?? "");
-    const out = resolve(arg("out", cinematic ? "film.cinematic.json" : "story.md"));
-    if (cinematic && !isCinematicSource(out)) {
-      console.error("Choose an output ending in .cinematic.json"); process.exit(2);
-    }
+    const cinematic = rest.includes("--cinematic");
+    const out = resolve(arg("out", "story.md"));
     if (existsSync(out)) { console.error(msg("cli.exists", { path: out })); process.exit(2); }
     const lang = process.env.AGENTIC_SCREENCAST_FILM_LANG;
     if (lang !== undefined && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u.test(lang)) {
@@ -2285,7 +2282,7 @@ switch (cmd) {
         if (existsSync(material)) { console.error(msg("cli.exists", {path:material})); process.exit(2); }
         writeFileSync(material, html, {flag:"wx"});
         const scenes = [{id:"opening", kind:"reveal", material:{source}, beats:[], duration:4}];
-        writeFileSync(out, JSON.stringify({genre, lang:lang ?? "en", frame:frameOf(format, {fps:30}), zone:"plain", voice, scenes}, null, 2) + "\n", {flag:"wx"});
+        writeFileSync(out, filmMarkdown({genre, lang:lang ?? "en", frame:frameOf(format, {fps:30}), zone:"plain", voice, scenes}), {flag:"wx"});
       } else {
         const lines = ["# " + heading, "lang: " + (lang ?? "en"), "format: " + format, "zone: plain",
           "voice: " + JSON.stringify(voice), "", "## opening · slides.hero", "title: " + heading, "duration: 4", ""];
@@ -2305,7 +2302,7 @@ switch (cmd) {
         const path = resolve(dirname(out), file);
         if (!existsSync(path)) copyFileSync(resolve(dir, file), path);
       }
-      writeFileSync(out, JSON.stringify({genre, lang:lang ?? "ru", frame, voice:{engine:"stub", name:"silent", cps:13}, scenes}, null, 2) + "\n");
+      writeFileSync(out, filmMarkdown({genre, lang:lang ?? "ru", frame, voice:{engine:"stub", name:"silent", cps:13}, scenes}));
       console.log(JSON.stringify({scenario:out, pages, ...(lang && !/^ru(?:-|$)/.test(lang)
         ? {note:"The starter uses Russian sample text. Localize the words and HTML before publishing."} : {}), checklist: writeChecklist(), next: "agentic-screencast plan --source " + JSON.stringify(out)}));
       break;

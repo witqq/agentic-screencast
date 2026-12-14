@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -42,8 +43,8 @@ test("measured speech recompiles clip speed instead of retaining the draft timin
           mark: index === 0 ? "@opening" : "@finished", moment: index === 0 ? "begin" : "answer" })),
       }],
     };
-    const source = join(dir, "film.cinematic.json");
-    writeFileSync(source, JSON.stringify(film));
+    const source = join(dir, "film.md");
+    writeFileSync(source, filmMarkdown(film));
     const home = join(dir, ".home");
     const env = { ...process.env, AGENTIC_SCREENCAST_HOME: home };
     const first = spawnSync("node", [ENTRY, "build", "--source", source, "--out", join(dir, "first.mp4")], { cwd: dir, env, encoding: "utf8" });
@@ -109,8 +110,8 @@ test("clip sequences build through default and explicit targeted seams", () => {
         scene("fifth", "technical"),
       ],
     };
-    const source = join(dir, "film.cinematic.json");
-    writeFileSync(source, JSON.stringify(film));
+    const source = join(dir, "film.md");
+    writeFileSync(source, filmMarkdown(film));
     const result = spawnSync("node", [ENTRY, "build", "--source", source, "--out", join(dir, "delivery", "film.mp4")], {
       cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") },
     });

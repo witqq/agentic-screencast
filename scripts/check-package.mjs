@@ -47,7 +47,7 @@ const required = [
   "docs/reference.md",
   "dist/cinematic.js",
   "dist/animatic.js",
-  "example/motion/mechanism-data.cinematic.json",
+  "example/motion/mechanism-data.md",
   "example/technical-views/policy-story.md",
   "example/storytelling/night.html",
   "docs/knowledge.md",
@@ -137,7 +137,7 @@ if (page.progress(4, 2, 6) !== 0.5) throw Error("Page timing unavailable");`);
   const checked = JSON.parse(execFileSync(binary, ["plan", "--source", sourceGuide.route.example], { cwd:consumer, encoding:"utf8" }));
   if (checked.audio || checked.scenes[0]?.id !== "reply") throw new Error("Installed wordless page example is unavailable");
   execFileSync(binary, ["new", "pitch", "--cinematic"], { cwd: consumer });
-  execFileSync(binary, ["plan", "--source", "film.cinematic.json"], { cwd: consumer });
+  execFileSync(binary, ["plan", "--source", "story.md"], { cwd: consumer });
   for (const topic of ["knowledge", "workflows", "directing", "combinations", "atlas", "composition"]) {
     const guide = execFileSync(binary, ["help", topic], { cwd: consumer, encoding: "utf8" });
     if (!guide.startsWith("# ")) throw new Error(`installed ${topic} guide is unavailable`);

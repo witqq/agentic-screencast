@@ -35,15 +35,15 @@ Can a bakery halve the price of its remaining bread and still make the same mone
 
 ```sh
 agentic-screencast new pitch --cinematic
-agentic-screencast plan --source film.cinematic.json
-agentic-screencast script --source film.cinematic.json --visual --scene value --audience
-agentic-screencast animatic --source film.cinematic.json --scene value
-agentic-screencast build --source film.cinematic.json --narration silent --out bakery.mp4
+agentic-screencast plan --source story.md
+agentic-screencast script --source story.md --visual --scene value --audience
+agentic-screencast animatic --source story.md --scene value
+agentic-screencast build --source story.md --narration silent --out bakery.mp4
 ```
 
 The sample words and pages are in Russian. Edit them together. The animatic previews the turn in the story and its joins, with generated sound by default. The last command makes a full MP4 without an audio track. See [Cinematic scenes](docs/cinematic.md) or `agentic-screencast help cinematic` for naming subjects, syncing a recording and controlling effects.
 
-For a single shot with your own heading use `agentic-screencast new pitch --title "Your title"`. Add `--cinematic` for JSON and `title.html`. `plan` reports the source of each cinematic direction. For slides, Report or detailed camera instructions, `agentic-screencast new pitch` creates a Markdown starter. Replace its prompts or save the [example below](#scenario-format) as `story.md`. Add `--checklist` to either starter if you want a checklist.
+For a single shot with your own heading use `agentic-screencast new pitch --title "Your title"`. Add `--cinematic` for a motion scene and `title.html`. `plan` reports the source of each cinematic direction. For slides, Report or detailed camera instructions, `agentic-screencast new pitch` creates a Markdown starter. Replace its prompts or save the [example below](#scenario-format) as `story.md`. Add `--checklist` to either starter if you want a checklist.
 
 ## Capture real browser actions
 
@@ -144,7 +144,7 @@ Speech normally sets the length of a scene. A silent page or chapter uses `durat
 | To learn about | Read |
 |---|---|
 | Scene kinds, build flags and the commands that check a scenario | `agentic-screencast help video` |
-| Timed HTML and clips in a `.cinematic.json` film | `agentic-screencast help cinematic` and `agentic-screencast schema cinematic` |
+| Timed HTML and clips in a `.md` film | `agentic-screencast help cinematic` and `agentic-screencast schema cinematic` |
 | Real browser actions recorded with Playwright | `agentic-screencast help capture` |
 | Camera, spotlight, cards, loupe, slowing and stopping time | `agentic-screencast help overlay` |
 | Slide kinds, live backgrounds and device frames | `agentic-screencast help slides` |
@@ -204,7 +204,7 @@ Open `tool-atlas/index.html` to play native slide and overlay previews. Add `--t
 
 Use `agentic-screencast craft page` to design an original model or `craft story` for a silent image. Compare short measurements at a shared scale. Follow the [production routes](docs/workflows.md) for local review and delivery.
 
-[Directed scenes](docs/directed-scenes.md), also available as `agentic-screencast help composition`, maps a viewer's question to Report compositions, including predicate branches and event-driven lifecycles, stable groups/slots and ten timed actions. A report scene binds those actions to measured narration: values copy, move, change and reach their consumer beside the relevant code. The [three complete examples](example/directed-compositions/README.md) combine them with existing perspective, dolly, 3D entrances and transitions. All `report` scenes require Agentic Report 0.22.0 or newer. For source contract 2 and precise timing of isolated models, [install Agentic Report 0.25.0](docs/directed-scenes.md#choose-the-report-compiler) in the film project.
+[Directed scenes](docs/directed-scenes.md), also available as `agentic-screencast help composition`, maps a viewer's question to Report compositions, including predicate branches and event-driven lifecycles, stable groups/slots and ten timed actions. A report scene binds those actions to measured narration: values copy, move, change and reach their consumer beside the relevant code. The [three complete examples](example/directed-compositions/README.md) combine them with existing perspective, dolly, 3D entrances and transitions. All `report` scenes require Agentic Report 1.0.0 or newer. For source contract 2 and precise timing of isolated models, [install Agentic Report 1.0.0](docs/directed-scenes.md#choose-the-report-compiler) in the film project.
 
 Use a whole application view when the viewer needs to locate a control or result, then move toward the named detail. Automatic portrait conversion of pages and capture takes now fits the whole opening screen and smoothly enters the detail path without removing initial actions. Captions stay at output size. The [interface overview example](example/interface-overview/README.md) shows the full screen, travel and close-up. Native portrait pages can establish their own overview. Unmarked supplied clips keep their existing crop path.
 

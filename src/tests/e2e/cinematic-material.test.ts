@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 import assert from "node:assert/strict";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +8,7 @@ import test from "node:test";
 import { chromium } from "playwright";
 import { CINEMATIC_DIRECTIONS, CINEMATIC_KINDS, planCinematicFilm, type CinematicFilm, type CinematicKind } from "../../cinematic.js";
 import { compileCinematicScene } from "../../cinematic-compiler.js";
-import { prepareCinematic } from "../../cinematic-source.js";
+import { prepareCinematic } from "../../generate.js";
 import { cinematicStarter } from "../../genre-starters.js";
 import { reframedPageOptions, screenOverlay } from "../../frame-composition.js";
 import { renderScene, type RenderScene } from "../../render.js";
@@ -43,8 +44,8 @@ function material(): string {
 
 function prepared(dir: string, current: CinematicFilm, materialOnly = true): { scene: RenderScene; resultAt: number } {
   writeFileSync(join(dir, "material.html"), material());
-  const source = join(dir, "film.cinematic.json");
-  writeFileSync(source, JSON.stringify(current));
+  const source = join(dir, "film.md");
+  writeFileSync(source, filmMarkdown(current));
   const pitch = JSON.parse(readFileSync(prepareCinematic(source).pitchFile, "utf8")) as Pitch;
   const compiled = compileCinematicScene(planCinematicFilm(current).scenes[0]!);
   const scene = pitch.scenes[0]!;
@@ -349,13 +350,14 @@ test("dense establishing material retreats to free a readable speech lane", asyn
       frame: { width: 1920, height: 1080, fps: 30 }, scenes: cinematicStarter("pitch") };
     mkdirSync(join(dir, "pages"));
     for (const name of ["pitch.html", "starter.css"]) copyFileSync(resolve("templates/pages", name), join(dir, "pages", name));
-    const source = join(dir, "film.cinematic.json");
-    writeFileSync(source, JSON.stringify(current));
+    const source = join(dir, "film.md");
+    writeFileSync(source, filmMarkdown(current));
     const pitch = JSON.parse(readFileSync(prepareCinematic(source, { sound: false }).pitchFile, "utf8")) as Pitch;
     const base = pitch.scenes[2]!;
     const planned = planCinematicFilm(current).scenes[2]!;
     const scene = { ...base, __src: dir, duration: base.duration!, beats: base.beats.length,
       starts: planned.beats.map(beat => beat.start), spoken: base.duration!, beatTexts: base.beats.map(beat => beat.text),
+      beatMoments: base.beats.map(beat => beat.moment ?? null),
       captionStyle: base.captions?.style, captionEverywhere: true,
       captionPos: base.captionsAt === "auto" ? "bottom" as const : base.captionsAt, subMax: 42 };
     const got = await renderScene(scene, { width: 1920, height: 1080, fps: 30, scale: 1, at: 0,
@@ -376,14 +378,15 @@ test("side speech rewraps to its actual narrow lane instead of clipping wide mea
       frame: { width: 1920, height: 1080, fps: 30 }, scenes: cinematicStarter("explainer") };
     mkdirSync(join(dir, "pages"));
     for (const name of ["explainer.html", "starter.css"]) copyFileSync(resolve("templates/pages", name), join(dir, "pages", name));
-    const source = join(dir, "film.cinematic.json");
-    writeFileSync(source, JSON.stringify(current));
+    const source = join(dir, "film.md");
+    writeFileSync(source, filmMarkdown(current));
     const pitch = JSON.parse(readFileSync(prepareCinematic(source, { sound: false }).pitchFile, "utf8")) as Pitch;
     const base = pitch.scenes[1]!;
     const planned = planCinematicFilm(current).scenes[1]!;
     const resultAt = compileCinematicScene(planned).overlay.actions?.at(-1)?.at ?? 0;
     const scene = { ...base, __src: dir, duration: base.duration!, beats: base.beats.length,
       starts: planned.beats.map(beat => beat.start), spoken: base.duration!, beatTexts: base.beats.map(beat => beat.text),
+      beatMoments: base.beats.map(beat => beat.moment ?? null),
       captionStyle: base.captions?.style, captionEverywhere: true,
       captionPos: base.captionsAt === "auto" ? "bottom" as const : base.captionsAt, subMax: 84 };
     const at = resultAt + 1.5;
@@ -403,14 +406,15 @@ test("portrait reel keeps its result visible and speech inside the platform zone
       frame: { width: 1080, height: 1920, fps: 30 }, scenes: cinematicStarter("reel") };
     mkdirSync(join(dir, "pages"));
     for (const name of ["reel-hook.html", "starter.css"]) copyFileSync(resolve("templates/pages", name), join(dir, "pages", name));
-    const source = join(dir, "film.cinematic.json");
-    writeFileSync(source, JSON.stringify(current));
+    const source = join(dir, "film.md");
+    writeFileSync(source, filmMarkdown(current));
     const pitch = JSON.parse(readFileSync(prepareCinematic(source, { sound: false }).pitchFile, "utf8")) as Pitch;
     const base = pitch.scenes[0]!;
     const planned = planCinematicFilm(current).scenes[0]!;
     const resultAt = compileCinematicScene(planned).overlay.actions?.at(-1)?.at ?? 0;
     const scene = { ...base, __src: dir, safe: pitch.safe, duration: base.duration!, beats: base.beats.length,
       starts: planned.beats.map(beat => beat.start), spoken: base.duration!, beatTexts: base.beats.map(beat => beat.text),
+      beatMoments: base.beats.map(beat => beat.moment ?? null),
       captionStyle: base.captions?.style, captionEverywhere: true,
       captionPos: base.captionsAt === "auto" ? "bottom" as const : base.captionsAt, subMax: 42 };
     const at = resultAt + 0.1;

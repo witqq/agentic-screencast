@@ -62,7 +62,7 @@ function compilerEntry(filmDir: string): string {
       if (existsSync(manifest)) {
         const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { version?: string; exports?: Record<string, { import?: string } | string> };
         const version = /^(\d+)\.(\d+)\.\d+(?:\+[0-9A-Za-z.-]+)?$/u.exec(pkg.version ?? "");
-        if (!version || (Number(version[1]) === 0 && Number(version[2]) < 22)) {
+        if (!version || Number(version[1]) < 1) {
           throw new SourceError(msg("report.compilerVersion", { version: pkg.version ?? "?" }));
         }
         const dot = pkg.exports?.["."];

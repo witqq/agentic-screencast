@@ -217,7 +217,7 @@ build.
 | Signs of a template film counted, not failed: hit-outside-trailer, grain, many-sparkles, transition-kinds, decorative-background, placeholder-address, kicker-caps, emoji-icons, same-entrance; four or more — the film is average | `lint` (`cliches`) | a template scenario scoring eight, a considered one zero | no |
 | A drawn frame with an empty third is named | `frames` (`empty`) | — | no |
 | A frame of every scene without a build, at any moment including a beat | `frames [--at b2+0.5]` | the labelled sheet | yes |
-| Short video preview of a cinematic scene’s action and its joins with neighbouring scenes | `animatic --source film.cinematic.json --scene reveal` | play the cut into the reveal, the action and the cut out with speech timing estimated by `stub` | outside audit |
+| Short video preview of a cinematic scene’s action and its joins with neighbouring scenes | `animatic --source story.md --scene reveal` | play the cut into the reveal, the action and the cut out with speech timing estimated by `stub` | outside audit |
 | Check visible code blocks for distinct syntax colours and contrast | `check-code-page --file page.html` | show the page and its reported minimum contrast before and after darkening a pale token on white | outside audit |
 | A contact sheet of a raw clip or the finished film, a frame a second | `sheet` | picking a piece of a take | no |
 | Control frames of the finished film with notes | `stills:` (`every 1s`) | the stills folder | no |

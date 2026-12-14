@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 import assert from "node:assert/strict";
 import { clipToFrame } from "../../fit.js";
 import { selectBuildScenes } from "../../build-options.js";
@@ -297,7 +298,7 @@ test("building keys for a scenario without a voice uses local silence", t => {
 test("selected cinematic plan and visual script report the effective caption and speech choices", t => {
   const w = workspace(t);
   const scene = { kind:"proof", material:{source:"sample.html"}, beats:[{text:"Read", speech:"Twenty printed sheets."},{text:"Then read this."}] };
-  w.file("film.cinematic.json", JSON.stringify({voice:{engine:"stub",cps:10}, captions:{style:"karaoke",srt:true}, scenes:[
+  w.file("story.md", filmMarkdown({voice:{engine:"stub",cps:10}, captions:{style:"karaoke",srt:true}, scenes:[
     { ...scene, id:"first",direction:"pitch" }, { ...scene, id:"detail",direction:"technical", captions:{style:"none"} }
   ]}));
   const plan = w.run("plan","--only","detail");
@@ -306,7 +307,7 @@ test("selected cinematic plan and visual script report the effective caption and
   const script = w.run("script","--scene","detail","--visual","--voice-json",'{"engine":"stub","cps":5}');
   assert.equal(script.status,0,script.stderr);
   assert.equal(JSON.parse(script.stdout).scenes[0].spans[1].start,scene.beats[0]!.speech!.length / 5);
-  assert.deepEqual(w.files(),["film.cinematic.json"]);
+  assert.deepEqual(w.files(),["story.md"]);
 });
 
 test("repeated scene names are ambiguous before a selection can write any material", t => {
@@ -322,9 +323,9 @@ test("repeated scene names are ambiguous before a selection can write any materi
 test("a later preview cannot overwrite the recorder or a generated full plan", async t => {
   const {generateFrom} = await import("../../generate.js");
   const w = workspace(t);
-  const story = join(w.dir,"film.cinematic.json");
+  const story = join(w.dir,"film.md");
   const scene = { kind:"proof", material:{source:"sample.html"}, beats:[], duration:2 };
-  w.file("film.cinematic.json", JSON.stringify({sound:false, scenes:[{...scene,id:"a"}, {...scene,id:"b"}]}));
+  w.file("film.md", filmMarkdown({sound:false, scenes:[{...scene,id:"a"}, {...scene,id:"b"}]}));
   const complete = generateFrom(story);
   const before = readFileSync(complete.pitchFile,"utf8");
   const subset = generateFrom(story,{onlyScene:"a"});
@@ -369,9 +370,9 @@ test("slides --json describes generated and authored materials without synthesiz
 test("cinematic preparation keeps authored targets separate from expression evidence", t => {
   const w = workspace(t);
   w.file("map.html","<main>Find the exit</main>");
-  w.file("film.cinematic.json",JSON.stringify({scenes:[{id:"find",kind:"mechanism",material:{source:"map.html"},
+  w.file("film.md",filmMarkdown({scenes:[{id:"find",kind:"mechanism",material:{source:"map.html"},
     beats:[{text:"Exit",target:"sign",motion:"still"}]}]}));
-  const result=w.run("slides","--source","film.cinematic.json","--json");
+  const result=w.run("slides","--source","film.md","--json");
   assert.equal(result.status,0,result.stderr);
   const manifest=JSON.parse(result.stdout);
   assert.equal(manifest.format,"cinematic");
@@ -387,12 +388,12 @@ test("the prepared beat distinguishes the clock mark from its visual target", t 
     marks:{open:1,saved:4,badge:2}, clicks:[],trimmed:0,
     size:{width:1000,height:1000}, rects:{badge:[.2,.3,.1,.2]},
   }));
-  w.file("film.cinematic.json",JSON.stringify({
+  w.file("film.md",filmMarkdown({
     frame:{width:160,height:100,fps:25},direction:"warm-terminal",
     scenes:[{id:"demo",kind:"proof",material:{source:"take.mp4"},
       beats:[{text:"Working",mark:"@open",target:"badge"},{text:"Success",moment:"done",mark:"@saved",motion:"highlight"}]}]
   }));
-  const r=w.run("slides","--source","film.cinematic.json","--json");
+  const r=w.run("slides","--source","film.md","--json");
   assert.equal(r.status,0,r.stderr);
   const scene=JSON.parse(r.stdout).scenes[0];
   assert.equal(scene.take.marks.saved,4);
@@ -403,9 +404,9 @@ test("the prepared beat distinguishes the clock mark from its visual target", t 
   assert.equal(scene.targets.areas.badge.area.length,4);
   sampleTake(w.dir,"160x192");
   const files=w.files();
-  assert.equal(w.run("plan","film.cinematic.json").status,0);
+  assert.equal(w.run("plan","film.md").status,0);
   for(const command of ["slides","animatic"]){
-    const checked=w.run(command,"--source","film.cinematic.json",...(command==="slides"?["--json"]:["--narration","silent"]));
+    const checked=w.run(command,"--source","film.md",...(command==="slides"?["--json"]:["--narration","silent"]));
     assert.notEqual(checked.status,0);
     assert.match(checked.stderr,/aspect ratios differ/);
     assert.deepEqual(w.files(),files);
@@ -425,10 +426,10 @@ test("slides rejects spoken pages without a beat before writing",t=>{
 test("a silent freeze retains its source seconds and chosen mark",t=>{
  const w=workspace(t);
  w.file("take.mp4","material");
- w.file("film.cinematic.json",JSON.stringify({
+ w.file("film.md",filmMarkdown({
   scenes:[{id:"stop",kind:"proof",duration:3,freezeAt:"@stop",material:{source:"take.mp4",marks:{open:1,stop:4}},beats:[]}]
  }));
- const r=w.run("slides","--source","film.cinematic.json","--json");
+ const r=w.run("slides","--source","film.md","--json");
  assert.equal(r.status,0,r.stderr);
  const scene=JSON.parse(r.stdout).scenes[0];
  assert.equal(scene.freezeAt,4);
@@ -602,15 +603,15 @@ test("both scenario formats reject a fully cropped target while preserving parti
     size:{width:1000,height:1000},rects:{box:[.1,.01,.1,.05]}}));
   w.file("story.md",["# Trip","lang: en","","## visit · video","file: take.mp4","fit: cover","duration: 4",
     'overlay: {"marks":[{"at":0.5,"kind":"circle","area":"@box"}]}',"","A square."].join("\n"));
-  w.file("film.cinematic.json",JSON.stringify({scenes:[{id:"visit",kind:"proof",material:{source:"take.mp4"},
+  w.file("film.md",filmMarkdown({scenes:[{id:"visit",kind:"proof",material:{source:"take.mp4"},
     beats:[{text:"Badge",target:"box",motion:"highlight"}]}]}));
-  for(const name of ["story.md","film.cinematic.json"]){
+  for(const name of ["story.md","film.md"]){
     const r=w.run("slides",name,"--json");
     assert.notEqual(r.status,0);
     assert.match(r.stderr,/box.*outside frame/);
   }
   w.file("take.mp4.marks.json",JSON.stringify({marks:{box:.5},clicks:[],trimmed:0,rects:{box:[.1,.2,.1,.1]}}));
-  for (const name of ["story.md","film.cinematic.json"]) {
+  for (const name of ["story.md","film.md"]) {
     const r=w.run("slides",name,"--json");
     assert.notEqual(r.status,0);
     assert.match(r.stderr,/box.*recorded size required/);
