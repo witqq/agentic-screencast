@@ -164,6 +164,7 @@ interface StageFocusState {
 interface StageClip { x: number; y: number; width: number; height: number }
 
 // The build embeds the same geometry function that observes unmounted pages.
+declare function clippedRect(rect: DOMRect, element: Element, clip?: StageClip, includeOwnClip?: boolean): StageClip | undefined;
 declare function intersectsVisibleRect(rect: DOMRect, element: Element, clip?: StageClip, includeOwnClip?: boolean, entire?: boolean): boolean;
 
 interface StageApi {
@@ -187,6 +188,7 @@ interface StageApi {
   captionLines(): { lines: number; text: string };
   /** текст страницы за безопасной зоной ленты в кадре как есть */
   outsideSafe(safe: { top: number; bottom: number; left: number; right: number }): Array<{ text: string; side: string }>;
+  clippedRect: typeof clippedRect;
   /** текст, видимый в кадре сейчас: страница и слой */
   visibleText(clip?: StageClip): string;
   /** верх полосы, отведённой субтитрам или плашке подписи, в точках кадра; без них — высота кадра */

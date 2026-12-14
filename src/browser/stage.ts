@@ -3442,9 +3442,12 @@ window.__stage = (() => {
    * заметок контрольных кадров.
    */
   function visibleText(clip?: StageClip): string {
+    const model = window !== window.top;
     const shown = (e: Element | null): boolean => {
-      for (let x = e; x && x !== document.documentElement; x = x.parentElement) {
+      for (let x = e; x; x = x.parentElement) {
         const cs = getComputedStyle(x);
+        if (model && (cs.contentVisibility === "hidden" || cs.clipPath !== "none" || cs.maskImage !== "none"
+          || cs.getPropertyValue("-webkit-text-security") !== "none")) return false;
         if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.05) return false;
       }
       return true;
@@ -3467,13 +3470,26 @@ window.__stage = (() => {
       return false;
     };
     const parts: string[] = [];
-    const walk = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+    const walk = document.createTreeWalker(document.documentElement,
+      model ? NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT : NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (n instanceof Element) {
+        // Preserve the label/value order of simulated calculators. Do not copy free-form fields,
+        // credential inputs, option values, placeholders or choices that are not displayed.
+        if (!(n instanceof HTMLInputElement && n.type === "number") &&
+            !(n instanceof HTMLSelectElement && !n.multiple && n.size <= 1)) continue;
+        if (n.autocomplete || n.isContentEditable || !shown(n) || !paintedText(n)
+          || !intersectsVisibleRect(n.getBoundingClientRect(), n, clip, false, true)) continue;
+        const value = n instanceof HTMLSelectElement ? n.selectedOptions[0]?.label : n.value;
+        if (value) parts.push(value);
+        continue;
+      }
       // Rich titles can use one adjacent text node per grapheme. Sample the whole run.
       if (n.previousSibling?.nodeType === Node.TEXT_NODE) continue;
       const text = (n as Text).wholeText.trim();
       const host = n.parentElement;
       if (!text || !host || host.closest("script,style,head") || !shown(host)) continue;
+      if (model && host.closest("select,textarea,datalist,[contenteditable]")) continue;
       // The sampled subtitle has a separate channel, including inline image glyphs.
       if (clip && (host.closest("#__st #__cap, #__st #__sub") || !paintedText(host))) continue;
       const range = document.createRange();
@@ -3616,5 +3632,5 @@ window.__stage = (() => {
 
   return { mount, moments, renderAt, inspectFocus, observeFocus, targetRect, moving, focusX: () => focusPoint, rectOf, fontPx, cutText, smallText, floor,
     materialRects: () => sourceMaterialRects(parseFloat(getComputedStyle(document.documentElement).zoom) || 1),
-    captionLines: () => captionMost, outsideSafe, visibleText, shown, get scene() { return scene; } };
+    captionLines: () => captionMost, outsideSafe, clippedRect, visibleText, shown, get scene() { return scene; } };
 })();

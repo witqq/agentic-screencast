@@ -1,7 +1,7 @@
 export interface CaptureRect { x: number; y: number; width: number; height: number }
 
 /** Runs in the browser in both the scene stage and the standalone code-page check. */
-export function intersectsVisibleRect(rect: DOMRect, element: Element, clip?: CaptureRect | null, includeOwnClip = true, entire = false): boolean {
+export function clippedRect(rect: DOMRect, element: Element, clip?: CaptureRect | null, includeOwnClip = true): CaptureRect | undefined {
   let left = Math.max(rect.left, clip?.x ?? 0);
   let top = Math.max(rect.top, clip?.y ?? 0);
   let right = Math.min(rect.right, clip ? clip.x + clip.width : innerWidth);
@@ -76,6 +76,11 @@ export function intersectsVisibleRect(rect: DOMRect, element: Element, clip?: Ca
       skipUntil = node.offsetParent;
     }
   }
-  return right > left && bottom > top && (!entire || (left <= rect.left + 0.5 && top <= rect.top + 0.5
-    && right >= rect.right - 0.5 && bottom >= rect.bottom - 0.5));
+  return right > left && bottom > top ? { x: left, y: top, width: right - left, height: bottom - top } : undefined;
+}
+
+export function intersectsVisibleRect(rect: DOMRect, element: Element, clip?: CaptureRect | null, includeOwnClip = true, entire = false): boolean {
+  const part = clippedRect(rect, element, clip, includeOwnClip);
+  return !!part && (!entire || (part.x <= rect.left + 0.5 && part.y <= rect.top + 0.5
+    && part.x + part.width >= rect.right - 0.5 && part.y + part.height >= rect.bottom - 0.5));
 }
