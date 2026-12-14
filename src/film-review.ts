@@ -11,6 +11,7 @@ import type { EncodedAudioLevel } from "./encoded-audio.js";
 import type { FilmAudit } from "./film-audit.js";
 import { specOf, toPitch } from "./source.js";
 import { transitionWindow } from "./assemble.js";
+import { readingTime } from "./reading-time.js";
 import { cinematicMeasuredTiming, planCinematicFilm } from "./cinematic.js";
 import { naturalClipDuration, timedOverlay } from "./scene-timing.js";
 import { durationOf } from "./voice/audio.js";
@@ -181,6 +182,23 @@ export function filmReading(report:Report, {source,receipt}:Verified, signals:Si
         if (mark.scene === id) add(mark.film, "take mark", mark.mark);
       }
       add(start, "scene", [id, raw.kind || raw.provider, part].filter(Boolean).join(" · "), end);
+      // Retain both neighbours even when the reader selected a single scene of a complete export.
+      const beatsHere = byScene.get(id) ?? [];
+      const reading = readingTime(scene, beatsHere.map(b => ({
+        start: b.localStart, end: b.localStart + b.measuredDuration,
+      })), fps, i ? transition : undefined, pitch.scenes[i + 1]?.transition);
+      if (reading.status === "known") {
+        const origin = Math.round(start * fps) / fps;
+        const span = seconds(reading.end - reading.start);
+        const note = reading.clipped.length ? " · outside window: " + reading.clipped.join(", ") : "";
+        if (!span) add(start, "reading", id + " · no time outside transitions" + note);
+        else {
+          add(origin + reading.start, "reading", id + " · " + span + " s outside transitions"
+            + (beatsHere.length ? "" : " · no scheduled beats") + note, origin + reading.end);
+          if (beatsHere.length) for (const gap of reading.gaps)
+            add(origin + gap.start, "beat gap", id + " · no scheduled beat", origin + gap.end);
+        }
+      }
       if (i && transition && transition.duration > 0) {
         const window = transitionWindow(transition, fps, start);
         add(window.at, "edit", transition.kind, window.end);
@@ -256,6 +274,7 @@ export function filmReading(report:Report, {source,receipt}:Verified, signals:Si
     ? "Sampled screen text and voice script only. " + (hasAudio ? "Words are not transcribed." : "No audio stream.")
     : [
     "Film seconds. Layout and overlay are sampled before encoding. Occlusion, legibility and unlabelled action are unknown.",
+    "Reading windows exclude transitions. Beat gaps do not imply silence, visibility or understanding.",
     "Picture changes and stills are measured on reduced frames.",
     hasAudio ? "Voice script follows a recording with a matching audio sample. No transcription or pronunciation check. Quiet refers to the whole mix."
       : "No audio stream.",

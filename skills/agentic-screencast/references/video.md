@@ -12,7 +12,7 @@ See docs/atlas.md for fields.
           film shows the latest edit. All report scenes need agentic-report
           >=1.0.0 and the Node version it requires. For the packaged examples,
           contractVersion: 2 or isolated model timing via sample, install
-          Agentic Report 1.0.0 in the film project
+          Agentic Report 1.1.0 in the film project (includes extensions/compare-cases)
           or use its single-file HTML as a page. See docs/directed-scenes.md. The
           camera frames its blocks by id (#section-id) or
           [data-review-target=…]; target, mustRead, zoom, spotFrom and focus

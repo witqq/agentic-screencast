@@ -23,8 +23,7 @@ audience and engine. Prefer whole identifiers to mechanical CamelCase splitting 
 letter transliteration: a generic `ru-latin` table cannot know the intended reading of
 an API name. `ru-abbr` handles common abbreviations without transliterating all Latin
 words. Domain terms belong to the scenario's rules, not to the tool's generic sets.
-`docs/atlas.md` describes `say`, `translit`, `drop`, `cleanup`, `script`, `checkOrder`
-and `caseSensitive`. Dictionary matching respects Unicode letter/digit boundaries
+The dictionary runs `say`, `translit`, `drop` and `cleanup` in that order by default. To remove addresses before replacing terms, set `"order":["drop","say","translit","cleanup"]`. The `script` pattern selects text for transliteration. For field types and `caseSensitive`, use `pronunciationSchema()` from `agentic-screencast/compiler`. Dictionary matching respects Unicode letter/digit boundaries
 and tries longer keys first. Case matching is insensitive unless requested otherwise.
 
 Use a `~` line inside the same paragraph for a complete spoken variant:
