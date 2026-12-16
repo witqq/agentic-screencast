@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const ENTRY = resolve(here, "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(here, "..", "..", "tests/probe.js");
 
 test("a vertical plate karaoke subtitle stays within two lines in the frame", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-caplines-"));
@@ -20,7 +20,7 @@ test("a vertical plate karaoke subtitle stays within two lines in the frame", ()
   writeFileSync(join(dir, "story.md"), `# F\nlang: ru\nformat: vertical\nzone: platform\ntheme: ember\nframe: {"fps":5}\n`
     + `voice: {"engine":"stub","name":"silent","cps":14}\ncaptions: {"style":"karaoke","look":"plate","everywhere":true}\n\n`
     + `## pain · page\npage: p.html\n\nОбычно договорённости после планёрки тонут в голосовых.\n`);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-400));
   const report = JSON.parse(r.stdout) as { warnings: Array<{ id: string; message: string }> };
@@ -34,7 +34,7 @@ test("a plate's side padding is not taken from its line twice: a two-line beat s
   writeFileSync(join(dir, "story.md"), `# F\nlang: en\nformat: vertical\nzone: platform\nframe: {"fps":5}\n`
     + `voice: {"engine":"stub","name":"silent","cps":13}\ncaptions: {"style":"karaoke","look":"plate","everywhere":true}\n\n`
     + `## a · slides.hero\ntitle: Hook\nduration: 3\n\nAn AI agent made this video.\n`);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-400));
   const report = JSON.parse(r.stdout) as { warnings: Array<{ id: string; message: string }> };
@@ -91,7 +91,7 @@ test("a word longer than the subtitle line wraps inside the frame, counts its li
     assert.ok(got.right <= 1080, `the long word stays inside the frame (${got.right})`);
     assert.ok(got.lines >= 2, `its lines are counted (${got.lines})`);
   } finally { await browser.close(); }
-  writeFileSync(join(dir, "story.md"), `# W\nlang: en\nformat: vertical\nvoice: {"engine":"stub","name":"silent","cps":13}\n\n## a · slides.hero\ntitle: T\nduration: 3\n\nSet ${text} first.\n`);
+  writeFileSync(join(dir, "story.md"), `# W\nlang: en\nformat: vertical\ncaptions: {"style":"subtitle","everywhere":true}\nvoice: {"engine":"stub","name":"silent","cps":13}\n\n## a · slides.hero\ntitle: T\nduration: 3\n\nSet ${text} first.\n`);
   const l = spawnSync("node", [ENTRY, "lint", "story.md"], { cwd: dir, encoding: "utf8" });
   assert.match(l.stdout + l.stderr, /"long-word"/u);
 });

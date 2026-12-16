@@ -16,7 +16,7 @@ const HEAD = `# A\nlang: en\nvoice: {"engine":"stub","name":"silent","cps":15}\n
 
 function build(dir: string, story: string): { warnings: Array<{ scene: string; id: string; rule: string }>; out: string } {
   writeFileSync(join(dir, "story.md"), story);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-400));
   return { warnings: (JSON.parse(r.stdout) as { warnings: Array<{ scene: string; id: string; rule: string }> }).warnings, out: join(dir, "f.mp4") };

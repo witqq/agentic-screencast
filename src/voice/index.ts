@@ -109,6 +109,10 @@ export async function fingerprint(text: string, voice: VoiceData): Promise<strin
  * нечем позвать — а значит и нечем проверить.
  */
 export function voiceKey(speech: string, voice: VoiceData, fp: string): string {
-  const parts = fp ? [speech, voice, fp] : [speech, voice];
+  const sorted = (value:unknown):unknown => Array.isArray(value) ? value.map(sorted)
+    : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([k,v])=>[k,sorted(v)])) : value;
+  const identity = voice.engine === "openai" || voice.engine === "speechkit" ? sorted(voice) : voice;
+  const parts = fp ? [speech, identity, fp] : [speech, identity];
   return createHash("md5").update(JSON.stringify(parts)).digest("hex");
 }

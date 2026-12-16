@@ -8,7 +8,7 @@
 //   render.js --scene scene.json --frames-only --hash   (хеши кадров)
 //   render.js --scene scene.json --frames-only --at 1.2 (одиночный кадр)
 import { chromium } from "playwright";
-import { appliedFocusFailure, observePage } from "./frame-observation.js";
+import { appliedFocusFailure, observeIslands, observePage } from "./frame-observation.js";
 import type { RenderInput } from "./render-inputs.js";
 import { motionSampleTimes, mountScenePage, sceneClip, seekScenePage } from "./scene-browser.js";
 import { createHash } from "node:crypto";
@@ -113,6 +113,8 @@ export interface PixelProbe { x: number; y: number; width: number; height: numbe
 
 /** Кадр: номер, картинка и её контрольная сумма. */
 export type FrameObservation = Awaited<ReturnType<typeof observePage>> & {
+  reportCues?: import("./report-composition.js").BoundCue[];
+  pageCues?: { at: number; target: string }[];
   alsoVisible?: string[];
   holdMoved?: boolean;
   holdFailures?: Array<{ frame: number; reason: string }>;
@@ -354,7 +356,23 @@ export async function renderScene(
       if (sampledBeats && dom) {
         const capture = { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
         const { companionRects: _rects, ...observed } = dom;
-        for (const beat of sampledBeats) observations.push({ ...observed, ...(focusProbe ? { focusProbe } : {}),
+        const reportCues = scene.provider === "report" && !observations.length
+          ? await page.evaluate(() => window.__scBoundCues) : undefined;
+        // Read resolved anchors after the slide runtime has distributed its entrances.
+        const pageCues = !observations.length && (scene.provider === "slides" || scene.provider === "page")
+          ? await page.evaluate(() => {
+            if (!document.documentElement.hasAttribute("data-sc-page")) return;
+            const slide = document.body.hasAttribute("data-slidecast-elements");
+            return [...document.querySelectorAll<HTMLElement>("[data-at]")].map((el, i) => {
+              const d = el.dataset;
+              const at = Number(d.at) + (slide ? Number(d.delay || 0) : 0);
+              const name = d.cinematicTarget || el.id || "element " + (i + 1);
+              return { at, target: [d.enter || d.kinetic || d.type, name].filter(Boolean).join(" ") };
+            }).filter(c => Number.isFinite(c.at));
+          }) : undefined;
+        for (const beat of sampledBeats) observations.push({ ...observed, ...(reportCues ? { reportCues } : {}),
+          ...(pageCues ? { pageCues } : {}),
+          ...(focusProbe ? { focusProbe } : {}),
           ...(companionProbes.length ? { companionProbes } : {}), beat, frame: f, md5, capture });
       }
     }
@@ -402,6 +420,8 @@ export async function renderScene(
     if (o.readText !== undefined) {
       await seekScenePage(page, o.readText);
       text = await page.evaluate(() => window.__stage.visibleText());
+      const model = await observeIslands(page, await sceneClip(page, o));
+      if (model.islandText) text += " " + model.islandText;
     }
     // Текст за безопасной зоной ленты — в каждый названный момент, с наездом камеры.
     const outside: Array<{ t: number; text: string; side: string }> = [];

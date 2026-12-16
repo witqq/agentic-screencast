@@ -14,12 +14,13 @@ import { parseSource, SourceError, specOf, toPitch, type PitchScene, type Source
 import { providerFor } from "./provider/index.js";
 import { SHOWN_COMMON } from "./visible.js";
 import { cameraEnd, cardHold } from "./overlay.js";
-import { THEMES, themeFingerprint, themeLabel, wholeThemeFingerprint, type Scheme, type ThemeVars } from "./theme.js";
+import { THEMES, themeFingerprint, themeLabel, type Scheme, type ThemeVars } from "./theme.js";
 import { fitScale } from "./camera.js";
 import { loupeLayout } from "./loupe.js";
 import { FORMATS } from "./format.js";
-import { subtitleMax } from "./film.js";
-import { estimateBeats, spotlightOverlay } from "./spotlight.js";
+import { SUB_MAX, subtitleMax } from "./film.js";
+import { estimateBeats } from "./spotlight.js";
+import { timedOverlay } from "./scene-timing.js";
 import { stepEnd } from "./speed.js";
 import { marksOf } from "./marks.js";
 import { msg } from "./msg.js";
@@ -166,8 +167,8 @@ function spotlightFinding(why: string): string {
  * Находки сценария. `info.seconds` получает оценку длины ролика: сумма сцен по оценке речи минус
  * перекрытия переходов — длину сверяют с брифом до первой сборки.
  */
-export function lint(file: string, info?: { seconds?: number }, edition?: Pick<SourceReadOptions, "lang" | "format">): Finding[] {
-  const src = parseSource(file, edition);
+export function lint(file: string | import("./source.js").Source, info?: { seconds?: number }, edition?: Pick<SourceReadOptions, "lang" | "format">): Finding[] {
+  const src = typeof file === "string" ? parseSource(file, edition) : file;
   if (src.cinematicFilm) {
     const missing = src.cinematicFilm.scenes.flatMap((scene,index) =>
       existsSync(resolve(src.dir, scene.material.source)) ? [] :
@@ -243,14 +244,6 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
     const captions = s.captions ?? src.captions;
     const captionsDisabled = captions?.style === "none";
     const line = subtitleMax(frame, src.safe, s.theme ?? pitch.theme ?? {}, captions?.size ?? 1);
-    if (!captionsDisabled || src.captions?.srt) s.beats.forEach((b, k) => {
-      if (b.text.length > line * 2) {
-        add("overloaded-line", msg("lint.overloadedLine", { beat: k + 1, chars: b.text.length, limit: line * 2 }));
-      }
-      // Слово длиннее строки субтитра (путь, имя переменной, адрес) переносится посреди себя.
-      const long = b.text.split(/\s+/u).find((w) => w.length > Math.floor(line / 2));
-      if (long) add("long-word", msg("lint.longWord", { beat: k + 1, word: long, limit: Math.floor(line / 2) }));
-    });
 
     // Правило 5: подпись и карточка не бывают на экране одновременно. Плашка
     // подписи уходит, пока едет камера, поэтому карточка на удержании камеры
@@ -259,6 +252,16 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
     const captionFrom = (s.effects?.caption as { from?: unknown } | undefined)?.from ?? 1.4;
     const captionShown = !captionsDisabled && s.beats.length > 0 && (captions?.everywhere
       || Number.parseFloat(String(captionFrom)) < duration);
+    // Only the static bar displays the entire scene at once. Timed captions
+    // and SRT already wrap one recording into as many cues as needed.
+    if (captionShown && (captions?.style ?? "bar") === "bar" && s.caption.length > line * 2) {
+      add("overloaded-line", msg("lint.overloadedLine", { chars: s.caption.length, limit: line * 2 }));
+    }
+    if (captionShown || src.captions?.srt) s.beats.forEach((b, k) => {
+      const limit = Math.min(captionShown ? Math.floor(line / 2) : Infinity, src.captions?.srt ? SUB_MAX / 2 : Infinity);
+      const long = b.text.split(/\s+/u).find((w) => w.length > limit);
+      if (long) add("long-word", msg("lint.longWord", { beat: k + 1, word: long, limit }));
+    });
     if (!captionsDisabled && s.beats.length && !captionShown && captions?.everywhere !== false && !src.captions?.srt) unsubtitled.push(s.id);
     const camera = (s.overlay?.camera ?? []).map((c) => [c.at, cameraEnd(c)] as const);
     const spotlit = (s.spotlight ?? []).length > 0;
@@ -339,7 +342,7 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
       const all = marksOf(resolve(src.dir, String(s.page)))?.marks ?? {};
       // Отметка в подписи или заметке не превращает следующий план во внутренний момент.
       // Только момент контрольного кадра описывает состояние, которое сцена намеренно проходит.
-      const checked = new Set(src.scenes[i]?.stillMarkNames);
+      const checked = new Set(src.takes?.get(s.id)?.stillMarkNames);
       const end = s.trim.to ?? Infinity;
       const crossed = Object.entries(all)
         .filter(([name, t]) => t > s.trim!.from + 0.05 && t < end - 0.05
@@ -392,13 +395,7 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
       const vars = s.theme ?? pitch.theme ?? {};
       const want = themeFingerprint(vars);
       const wanted = want.name ? themeLabel(want.name, want.scheme) : undefined;
-      // Дубль, снятый до отпечатка по впекаемой части, помнит отпечаток всей темы.
-      const same = recorded && (recorded.of === "baked" ? recorded.id === want.id
-        : recorded.id === wholeThemeFingerprint(vars) || (recorded.name !== undefined && recorded.name === want.name));
-      if (!recorded) {
-        add("take-theme", msg("lint.takeThemeOld", { file: String(s.page), wanted: wanted?.label ?? msg("lint.themeUnnamed"),
-          hint: wanted?.input ?? msg("lint.themeUnnamed") }));
-      } else if (!same) {
+      if (recorded?.of === "baked" && recorded.id !== want.id) {
         add("take-theme", msg("lint.takeThemeMismatch", { file: String(s.page),
           recorded: recorded.name ? themeLabel(recorded.name, recorded.scheme).label : msg("lint.themeOther"),
           wanted: wanted?.label ?? msg("lint.themeOther"), hint: wanted?.input ?? msg("lint.themeUnnamed") }));
@@ -463,10 +460,10 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
     if (s.spotlight?.length) {
       const { starts, ends } = estimateBeats(s.beats, s.speechAt ?? 0, cps);
       try {
-        const { compiled } = spotlightOverlay(s.spotlight, s.overlay, { starts: starts.length ? starts : [0], ends: ends.length ? ends : [duration],
-          duration, video: Boolean(s.video) });
+        const { compiled } = timedOverlay(s, { starts: starts.length ? starts : [0], ends: ends.length ? ends : [duration],
+          spoken: ends.at(-1) ?? 0 }, duration);
         const clip = s.video ? resolve(src.dir, String(s.page)) : "";
-        if (clip && existsSync(clip) && !s.speed?.length) {
+        if (compiled && clip && existsSync(clip) && !s.speed?.length) {
           compiled.resolved.forEach((r, k) => {
             const f = s.spotlight![k]!;
             if (f.slow !== undefined || r.hold <= 2) return;
@@ -547,13 +544,10 @@ export function lint(file: string, info?: { seconds?: number }, edition?: Pick<S
     const sound = filmMusic || Boolean(x.music) || (x.sfx?.length ?? 0) > 0 || Boolean((s.transition as { sound?: string } | undefined)?.sound);
     return hits > 0 && !sound;
   });
-  if (silentHits.length) {
-    out.push({ scene: "(film)", index: 0, ...finding("silent-hits", msg("lint.silentHits", { scenes: silentHits.slice(0, 4).map((s) => s.id).join(", ") })) });
-  }
-  // Немой ролик без речи (audio: false) субтитров и не ждёт: он читается картинкой и карточками.
-  if (unsubtitled.length && src.audio !== false) {
-    out.push({ scene: "(film)", index: 0, ...finding("no-subtitles", msg("lint.noSubtitles", { count: unsubtitled.length, scenes: unsubtitled.slice(0, 4).join(", ") })) });
-  }
+  for (const {id} of silentHits) out.push({scene:id,index:pitch.scenes.findIndex(s=>s.id===id)+1,
+    ...finding("silent-hits",msg("lint.silentHits",{scenes:id}))});
+  if (src.audio !== false) for (const id of unsubtitled) out.push({scene:id,index:pitch.scenes.findIndex(s=>s.id===id)+1,
+    ...finding("no-subtitles",msg("lint.noSubtitles",{count:1,scenes:id}))});
   return out;
 }
 

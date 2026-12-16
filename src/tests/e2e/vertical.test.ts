@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 const ffmpeg = require("ffmpeg-static") as string;
 const ffprobe = require("@ffprobe-installer/ffprobe").path as string;
 const DIST = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const ENTRY = join(DIST, "agentic-screencast.js");
+const ENTRY = join(DIST, "tests/probe.js");
 const W = 1080, H = 1920;
 /** Рабочая зона вертикали: x 65–900, y 170–1436 (docs/vertical-video.md). */
 const ZONE = { l: 65, t: 170, r: W - 180, b: H - 484 };
@@ -233,7 +233,7 @@ test("the vertical film builds at 1080×1920 and the presenter circle sits insid
     "-pix_fmt", "yuv420p", join(dir, "host.mp4")]);
   writeFileSync(join(dir, "story.md"), `# V\nvoice: {"engine":"stub","name":"silent"}\nformat: vertical\nframe: {"fps":5}\n`
     + `pip: {"file":"host.mp4","corner":"bottom-right","size":0.24}\n\n## a · slides.hero\ntitle: Vertical\nbackground: none\nduration: 2\n`);
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "v.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "v.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr);
   const size = execFileSync(ffprobe, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
@@ -257,7 +257,7 @@ test("a genre skeleton scaffolds and builds, and the contact sheet has a frame p
   // Кадров в секунду меньше — ради времени проверки; остальное — как у заготовки.
   const text = readFileSync(join(dir, "reel.md"), "utf8").replace("format: vertical", "format: vertical\nframe: {\"fps\":5}");
   writeFileSync(join(dir, "reel.md"), text);
-  const built = spawnSync("node", [ENTRY, "build", "--source", "reel.md", "--out", "reel.mp4"],
+  const built = spawnSync("node", [ENTRY, "build","--details", "--source", "reel.md", "--out", "reel.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(built.status, 0, built.stderr);
   const sheet = spawnSync("node", [ENTRY, "frames", "--source", "reel.md", "--out", "sheet.png"], { cwd: dir, encoding: "utf8" });

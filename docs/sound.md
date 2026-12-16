@@ -6,14 +6,12 @@ Decide what the listener should notice. Use silence when the picture carries the
 
 The fields — `music` in the header and on a scene, `sfx`, `transition.sound` and `snap`,
 `speechAt`, `loudness` — and what the build does with them are described once, in
-`agentic-screencast help sound` and `help transitions`. Two numbers there come from broadcast
+`references/sound.md` and `references/transitions.md`. Two numbers there come from broadcast
 practice: music sits 18–25 dB under the voice and louder in the pauses, and a film for the web is
 normalised to −14 LUFS with a −1 dBTP ceiling [77]. The build applies normalization when the signal
 can be measured and needs adjustment, including films with narration alone.
 Check `audio.music`, `audio.sfx[].underSpeech` and `audio.loudness`
-in the build report. Listening can answer a remaining question about the mix.
-The owner may listen or authorize a targeted agent review under the
-[media permissions](workflows.md#technical-verification-and-handoff).
+in the build report. In [local review](workflows.md#read-the-cut-as-text), compare recording intervals with quiet passages in the mixed soundtrack. Music can continue through a voice pause. Neither signal strength nor a transcript can establish how a word sounded.
 The build measures the finished AAC after encoding; `audio.encoded.truePeak` is
 its decoded peak in dBTP and `audio.encoded.corrected` says whether an audio-only
 correction was needed. A peak that remains above −1 dBTP fails the build.
@@ -24,13 +22,23 @@ With `audio: false`, the MP4 has no audio stream or encoded sound measurement. T
 below cover what the help does not: where the files come from, how to choose them and how to
 credit them.
 
+## Shape a spoken passage
+
+Decide which thought is still developing and which word changes the meaning. Speak connected words together. Put the key contrast where it can be heard clearly, then leave room for the listener to take it in. Write for the chosen voice. A short breath inside a thought, a wait for a visible result and the start of a new subject have different purposes. Vary their treatment with the material. [Research on reading aloud](https://doi.org/10.1016/j.lingua.2013.04.005) relates discourse structure to pause length, pitch, intensity and rate. It does not prescribe a duration or a voice setting.
+
+**Place the pause.** If the listener is still comparing the old picture, leave time at its end with `tail`. If the new image needs orientation, let it arrive before the first word with `speechAt` on the incoming Markdown scene. Redistribute time before lengthening the piece. An overlapping transition consumes some of the outgoing margin. A voice recording may already contain silence. Inspect [both sides](reference.md#review-a-join) against the exported timeline.
+
+**Let sound lead or follow.** A sound from the next place can arrive under the old view. A sentence can also finish over a new image. These are familiar [split edits](https://helpx.adobe.com/premiere/desktop/edit-projects/trim-clips/perform-j-cuts-and-l-cuts.html). Use `transition.sound` for an advance cue or a timed `sfx` for an accent. To carry a sentence across a picture change, keep the sentence together and change the picture inside its scene. Separate narration files stay within their scenes. For a quiet explanation a clean pause may do more than another sound.
+
+**Work with the voice.** Keep a natural phrase in one beat when splitting it would reset the intonation. Use timed subtitles for reading, `~` for an explicit spoken variant and `@moment` when an action needs its own beat. The built-in SpeechKit engine sends text. It does not infer a delivery style from the scene or interpret SSML as markup. A global speed or pitch adjustment cannot choose which word matters. For a specific performance, use an authorised recording or an engine that supports it. Reuse unchanged recordings when only picture timing needs work.
+
 ## Technical narration
 
-Keep exact names in the picture and captions while preparing readable speech with a domain dictionary or a complete spoken variant. [Pronunciation](pronunciation.md) explains the choice, free preview, beat identity and paid cache. `help voice` and `schema pronounce` give the callable fields.
+Keep exact names in the picture and captions while preparing readable speech with a domain dictionary or a complete spoken variant. [Pronunciation](pronunciation.md) explains the choice, free preview, beat identity and paid cache. `references/voice.md` and `docs/atlas.md` give the callable fields.
 
 ## Network narration: pacing and recovery
 
-Read `help voice` or [the SpeechKit transport reference](reference.md#speechkit-request-pacing-and-recovery) for request pacing and retry settings. If consecutive calls fail while spaced calls work, set `SPEECHKIT_REQUEST_INTERVAL_MS` to the measured interval in the environment or `.env`. Keep transport settings outside voice JSON so paid beat cache keys remain unchanged. Resume with the same text, voice and cache; do not rebuild cached speech to diagnose a service failure.
+Read `references/voice.md` or [the SpeechKit transport reference](reference.md#speechkit-request-pacing-and-recovery) for request pacing and retry settings. If consecutive calls fail while spaced calls work, set `SPEECHKIT_REQUEST_INTERVAL_MS` to the measured interval in the environment or `.env`. Keep transport settings outside voice JSON so paid beat cache keys remain unchanged. Resume with the same text, voice and cache; do not rebuild cached speech to diagnose a service failure.
 
 HTTP 429 indicates a folder quota error; HTTP 504 alone does not establish that cause. Check the account's current limits instead of inferring them from a successful pause. [SpeechKit quotas and error guidance](https://aistudio.yandex.ru/en/docs/speechkit/qa/all).
 
@@ -143,7 +151,7 @@ stops the bed at the hit.
   60 / BPM × 16 seconds [76]. Calm rhythm: a cut per bar; tension: a cut per beat [74]. Compute each beat from the
   start of the track rather than adding a rounded step, or the cuts drift [75]; beware of
   half-time and double-time feel (70 BPM can feel like 140) [74]. In this tool `snap: "music"` and
-  `m`-anchors do the arithmetic, and the build detects the tempo itself (`help sound`, "Tempo").
+  `m`-anchors do the arithmetic, and the build detects the tempo itself (`references/sound.md`, "Tempo").
 - Because a scene's length follows its speech, pick a track with even energy for a narrated film
   and align only the opening and the end; save beat-cut editing for silent trailers [cf. 75].
 

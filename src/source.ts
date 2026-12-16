@@ -44,23 +44,25 @@
 
 import { CAPTION_POSITIONS, validateCaptions } from "./caption-options.js";
 import { validSceneId } from "./scene-id.js";
-import { cinematicSource, cinematicPitch, isCinematicSource } from "./cinematic-source.js";
+import { motionFields } from "./cinematic-schema.js";
+import { bindDirection, resolveTakes, assemblePitch } from "./cinematic-source.js";
+import { structured, bindText, dictionary, type PageInput } from "./film-markdown.js";
 import type { CinematicFilm } from "./cinematic.js";
 import { parseHits, type Hit } from "./effects.js";
-import { clipToFrame, parseFit, type Fit } from "./fit.js";
+import { namedClipArea, parseFit, type Fit } from "./fit.js";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isBuiltin as isBuiltinProvider, providerFor, type KindSpec } from "./provider/index.js";
 import { parseOverlay, type SceneOverlay } from "./overlay.js";
 import { resolveTheme, SCHEMES, type Scheme, type ThemeInput } from "./theme.js";
-import { parseSpeed, type SpeedStep } from "./speed.js";
+import { filmTimeOf, parseSpeed, type SpeedStep } from "./speed.js";
 import { msg, useLang } from "./msg.js";
-import { CUT, parseTransition, ZOOM, type Transition } from "./transition.js";
-import { anchorSeconds, estimateBeats, parseSpotlight, type Spotlight } from "./spotlight.js";
+import { AIMED, CUT, MORPH, parseTransition, ZOOM, type Transition } from "./transition.js";
+import { anchorSeconds, estimateBeats, parseSpotlight, spotlightItems, type Spotlight } from "./spotlight.js";
 import { parseStills, type Still } from "./stills.js";
 import { isMarkReference, marksOf, resolveMark, resolveMarks, trimMarks, type AutoZoom, type Trim } from "./marks.js";
 import type { Music } from "./mix.js";
-import { parseDevice, type Device } from "./device.js";
+import { deviceProjection, parseDevice, type Device } from "./device.js";
 import { parseLook, type Look } from "./look.js";
 import { frameOf, parseFormat, parseZone, safeOf, type Safe, type Zone } from "./format.js";
 import { existsSync } from "node:fs";
@@ -104,6 +106,12 @@ export interface Beat {
 
 /** Сцена как она записана в источнике: поля ещё строки, речь уже разобрана. */
 export interface RawScene {
+  pageInput?: PageInput;
+  /** Resolved across providers before selecting a standalone preview. */
+  incoming?: Transition;
+  outgoing?: Transition;
+  joinedIn?: boolean;
+  joinedOut?: boolean;
   id: string;
   /** имя поставщика материала: часть заголовка до точки */
   provider: string;
@@ -114,8 +122,6 @@ export interface RawScene {
   beats: Beat[];
   /** вся речь сцены одной строкой — для подсказки в кадре и отчётов */
   caption: string;
-  /** Names of the take marks resolved from stills against this scene's trim. */
-  stillMarkNames?: string[];
   __line?: number;
   /** The recording UI may omit a scene whose take is still being made. */
   recordUnavailable?: Pick<UnavailableMaterial, "kind" | "file">;
@@ -207,7 +213,17 @@ export interface Film {
   progressAt?: "top" | "bottom";
 }
 
+interface TakeMetadata {
+  viewport?: {width:number;height:number};
+  path:string;
+  marks: Record<string,number>;
+  authored?:Record<string,string>;
+  stillMarkNames?:string[];
+  overlayTiming?: { json:string; marks:Record<string,number> };
+}
 export interface Source {
+  /** Internal take references are never part of a public scene or a provider payload. */
+  takes?: Map<string,TakeMetadata>;
   cinematicFilm?: CinematicFilm;
   /** Snapshots of optional inputs at the point where authoring references are resolved. */
   resolvedInputs?: Array<{path: string; digest: string | null}>;
@@ -357,12 +373,11 @@ export interface Slide {
   pace?: "calm" | "brisk" | "snap";
 }
 
-export interface Deck { slides: Slide[] }
-
 /** Подвижный фокус: «селектор @ якорь момента». */
 export interface Focus { sel: string; at: string }
 
 export interface PitchScene {
+  pageInput?: PageInput;
   cinematic?: number;
   captions?: Captions;
   look?: Look;
@@ -388,6 +403,8 @@ export interface PitchScene {
   duration?: number;
   /** Freeze this second of a source clip for a camera-guided explanation. */
   freezeAt?: number;
+  /** Named stops address the trimmed recording before speed changes. */
+  freezeMark?: string;
   /** как клип другой пропорции ложится в кадр: целиком с полями или на весь кадр со срезом */
   fit?: Fit;
   /** кусок дубля, который показывает видеосцена: секунды исходного клипа */
@@ -397,7 +414,7 @@ export interface PitchScene {
   effects: Record<string, unknown>;
   overlay?: SceneOverlay;
   /** накладка как написана, когда её моменты названы якорями тактов: сборка переводит их по речи */
-  overlayRaw?: string;
+  overlayRaw?: string | TakeMetadata["overlayTiming"];
   /** название главы, которая начинается этой сценой */
   chapter?: string;
   /** переход ИЗ предыдущей сцены В эту */
@@ -440,6 +457,7 @@ export interface SceneMusic {
 }
 
 export interface Pitch {
+  selection?: { incoming?: Transition; outgoing?: Transition };
   cinematicFilm?: CinematicFilm;
   scenes: PitchScene[];
   /** Явные части из авторского сценария, независимо от порождённого списка глав. */
@@ -523,7 +541,8 @@ const err = (line: number, why: string): never => {
   throw new SourceError(msg("source.line", { line, why }));
 };
 
-export function beatsOf(prose: string[]): Beat[] {
+export function beatsOf(prose: string[], directed = false): Beat[] {
+  let cue: Record<string,unknown> | undefined;
   const beats: Beat[] = [];
   const names = new Set<string>();
   let moment: string | undefined;
@@ -533,9 +552,11 @@ export function beatsOf(prose: string[]): Beat[] {
   const close = (): void => {
     const t = text.join(" ").replace(/\s+/g, " ").trim();
     const s = speech.join(" ").replace(/\s+/g, " ").trim();
+    if (cue && !t && !s) throw new SourceError("A cue needs a phrase immediately below it.");
     if (moment && !t && !s) throw new SourceError("A named moment needs narration: "+moment);
     if (focus && !t && !s) throw new SourceError("A focus needs a narration beat.");
-    if (t || s) beats.push({ text: t || s, ...(moment ? {moment} : {}), ...(s ? { speech: s } : {}), ...(focus ? { focus } : {}) });
+    if (t || s) beats.push({ ...cue, text: t || s, ...(moment ? {moment} : {}), ...(s ? { speech: s } : {}), ...(focus ? { focus } : {}) });
+    cue = undefined;
     focus = undefined;
     moment = undefined;
     text = [];
@@ -544,7 +565,21 @@ export function beatsOf(prose: string[]): Beat[] {
   for (const raw of prose) {
     const line = raw.trim();
     if (!line) { close(); continue; }
-    if (/^@moment\b/.test(line)) {
+    if (/^@cue\b/.test(line)) {
+      close();
+      cue = dictionary(structured(line.slice(4).trim(), "@cue"), "@cue");
+      for (const key of Object.keys(cue)) {
+        if (!["moment","target","motion","mark"].includes(key) || (!directed && key !== "moment"))
+          throw new SourceError("Unexpected @cue field " + key + (directed ? "" : ". Use @focus for a page."));
+      }
+      if (cue.moment !== undefined) {
+        const name = cue.moment;
+        if (typeof name !== "string" || !/^[a-z][a-z0-9-]*$/.test(name) || names.has(name))
+          throw new SourceError("Expected a unique moment name in @cue.");
+        names.add(name);
+      }
+    } else if (line.startsWith("> ")) text.push(line.slice(2));
+    else if (/^@moment\b/.test(line)) {
       close();
       const id = /^@moment\s+([a-z][a-z0-9-]*)$/.exec(line)?.[1];
       if (!id || names.has(id)) throw new SourceError("Expected a unique @moment name in this scene: "+line);
@@ -593,7 +628,7 @@ export function beatOfAnchor(a: string): number | null {
 }
 
 /** Поля шапки ролика: по ним подсказывается ближайшее к опечатке. */
-export const FILM_FIELDS = ["voice", "tail", "providers", "frame", "encode", "theme", "scheme", "pronounce", "lang", "captions",
+export const FILM_FIELDS = ["data", "page", "genre", "direction", "sound", "effects", "voice", "tail", "providers", "frame", "encode", "theme", "scheme", "pronounce", "lang", "captions",
   "pip", "progress", "music", "sfx", "loudness", "audio", "flow", "motionBlur", "format", "zone", "look", "emoji"];
 
 /**
@@ -643,6 +678,14 @@ export function foldLines(lines: string[]): Array<{ n: number; line: string }> {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]!.trimEnd();
     const m = /^([a-zA-Z][a-zA-Z]*(?:\.[a-z]{2,3}(?:-[A-Za-z]{2,4})?)?):\s*(.*)$/.exec(raw);
+    if (m && !m[2] && /^\s{2,}\S/.test(lines[i+1] ?? "")) {
+      let j = i + 1;
+      while (j < lines.length && /^\s{2,}\S/.test(lines[j]!)) j++;
+      const value = structured(lines.slice(i+1,j).join("\n"), "line " + (i+1) + " " + m[1]);
+      out.push({ n:i+1, line:m[1] + ": " + (typeof value === "string" ? value : JSON.stringify(value)) });
+      i = j-1;
+      continue;
+    }
     if (m && m[2] === "|") {
       const block: string[] = [];
       let j = i + 1;
@@ -692,6 +735,7 @@ const LANG_BLOCK = new RegExp(`^\\[(${LANG})\\]$`);
 const FIELD = /^([a-zA-Z][a-zA-Z]*):\s*([\s\S]*)$/;
 
 export interface Localized {
+  originalCounts: Map<number,number>;
   lines: Array<{ n: number; line: string }>;
   /** язык шапки и все языки переводов, по порядку появления */
   langs: string[];
@@ -720,6 +764,7 @@ export interface Localized {
  * перевода — ошибка варианта, а не молчаливая подстановка чужого языка.
  */
 export function localize(folded: Array<{ n: number; line: string }>, want?: string): Localized {
+  const originalCounts = new Map<number,number>();
   const errors: Localized["errors"] = [], dropped: Localized["dropped"] = [], untranslated: Localized["untranslated"] = [];
   // Разбивка на шапку и сцены: у каждой — поля, речь оригинала и блоки переводов.
   interface Part { head?: { n: number; line: string }; body: Array<{ n: number; line: string }> }
@@ -774,14 +819,17 @@ export function localize(folded: Array<{ n: number; line: string }>, want?: stri
     }
     // Второй проход: вывод варианта.
     const translated = target ? blocks.get(target) : undefined;
-    const paragraphs = (ls: Array<{ line: string }>): number =>
-      ls.map((x) => x.line.trim()).join("\n").split(/\n\s*\n/u).filter((x) => x.trim()).length;
     if (target && p.head && baseProse.some((x) => x.line.trim()) && !translated) {
       errors.push({ n: p.head.n, why: msg("source.missingNarration", { id: p.head.line.slice(3).split("·")[0]!.trim(), lang: target }) });
     }
-    if (translated && paragraphs(translated) !== paragraphs(baseProse)) {
-      errors.push({ n: translated[0]?.n ?? p.head!.n, why: msg("source.translationBeats", {
-        id: p.head!.line.slice(3).split("·")[0]!.trim(), lang: target!, translated: paragraphs(translated), original: paragraphs(baseProse) }) });
+    if (translated) {
+      const motion = /·\s*motion\./u.test(p.head!.line);
+      const original = beatsOf(baseProse.map(l => l.line),motion);
+      const localized = beatsOf(translated.map(l => l.line),motion);
+      originalCounts.set(scene,original.length);
+      if (!localized.length && original.length) errors.push({ n:p.head!.n,why:msg("source.missingNarration",{id:p.head!.line.slice(3).split("·")[0]!.trim(),lang:target!}) });
+      for (const {moment} of original) if (moment && !localized.some(b => b.moment === moment))
+        errors.push({ n:p.head!.n, why:"Missing moment " + moment + " in " + target });
     }
     inProse = false; block = null;
     for (const l of p.body) {
@@ -815,7 +863,7 @@ export function localize(folded: Array<{ n: number; line: string }>, want?: stri
       out.push(l);
     }
   });
-  return { lines: out, langs, ...(target ? { variant: target } : {}), dropped, untranslated, errors };
+  return { originalCounts, lines: out, langs, ...(target ? { variant: target } : {}), dropped, untranslated, errors };
 }
 
 export interface SourceReadOptions {
@@ -836,17 +884,9 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
   // говорил бы языком первого. Обнаружено прогоном: сообщения соседнего
   // разбора приходили на чужом языке.
   useLang(undefined);
-  if (isCinematicSource(file)) {
-    try {
-      const source = cinematicSource(file, opts);
-      useLang(source.lang);
-      opts.beforeSceneValidation?.(source, source.scenes);
-      return source;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") throw error;
-      throw new SourceError((error as Error).message);
-    }
-  }
+  const direction: Record<string,unknown> = {};
+  let data: Record<string,unknown> | undefined;
+  let page: string | undefined;
   const text = readFileSync(file, "utf8");
   const lines = text.split("\n");
   const out: Source = { title: "", voice: null, scenes: [], dir: dirname(resolve(file)) };
@@ -865,14 +905,21 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
 
   const closeScene = () => {
     if (!scene) return;
-    scene.beats = beatsOf(prose);
+    scene.beats = beatsOf(prose, scene.provider === "motion");
+    if (scene.provider === "page" && scene.kind === "page") {
+      if (page) scene.fields.page ??= page;
+      const state = scene.fields.state;
+      if (state !== undefined && !state) err(scene.__line!, "Empty page state");
+      if (state || data || page) scene.pageInput = { state:state ?? scene.id, data:data ?? {} };
+    }
+    bindText(scene, data ?? {});
     scene.caption = scene.beats.map(beat => beat.text).join(" ").replace(/\s+/g, " ").trim();
     out.scenes.push(scene);
     scene = null;
     prose = [];
   };
 
-  const validateScene = (s: RawScene) => {
+  const validateScene = (s: RawScene, previous?: RawScene) => {
     try { spec(s); } catch (error) { err(s.__line ?? 0, (error as Error).message); }
     for (const { name, line } of fieldLines.get(s) ?? []) {
       if (!spec(s).fields.includes(name) && !COMMON.includes(name)) {
@@ -881,7 +928,11 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     }
     const conflicts: string[] = [];
     const beats = s.beats;
-    if (s.provider === "video" && beats.some(beat => beat.focus)) throw new SourceError("DOM beat focus needs a rendered scene, not captured video.");
+    const timed: string[] = [];
+    function note(value: unknown): void {
+      if (typeof value === "string" && /^b\d+/i.test(value)) timed.push(value);
+    }
+    if (spec(s).video && beats.some(beat => beat.focus)) throw new SourceError("DOM beat focus needs a rendered scene, not captured video.");
     // Речь обязательна всем, кроме видов, объявивших себя молчаливыми:
     // ею задаётся длина сцены, и её отсутствие — почти всегда обрыв
     // сценария. У готового видео длину задаёт файл.
@@ -930,7 +981,15 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     // Отметки живого дубля: `@имя` в полях видеосцены становится секундами
     // из файла отметок рядом с роликом, до всех остальных проверок.
     if (!missingMaterial && spec(s).video && s.fields.file) {
-      const full = marksOf(resolve(out.dir, s.fields.file), (path, digest) => { (out.resolvedInputs ??= []).push({path, digest}); });
+      let sidecar = "";
+      const full = marksOf(resolve(out.dir, s.fields.file), (path, digest) => {
+        (out.resolvedInputs ??= []).push({path, digest});
+        sidecar=path;
+      });
+      const take:TakeMetadata={path:sidecar,marks:full?.marks ?? {},authored:Object.fromEntries(
+        Object.entries(s.fields).filter(([field])=>["from","to","freezeAt","speed","spotlight","overlay"].includes(field))
+      )};
+      (out.takes ??= new Map()).set(s.id,take);
       // Кусок дубля: `from`/`to` — секунды или отметки исходного клипа. Дальше все секунды клипа
       // в сцене — отметки, `speed`, `freezeAt`, `stills` — считаются от начала куска.
       let trim: Trim | undefined;
@@ -949,37 +1008,67 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
       const marks = trimMarks(full, trim);
       // Элемент, записанный в дубле у отметки (`take.mark(name, locator)`), — цель по имени:
       // `"area":"@name"` в накладке и фокусе становится его прямоугольником в долях кадра, как
-      // клип ложится в кадр (fit). В рамке устройства области и так в долях клипа.
+      // клип ложится в кадр (fit). Камеру устройства преобразует слой съёмки.
       for (const k of ["overlay", "spotlight"]) {
         if (!s.fields[k]?.includes('"@')) continue;
-        s.fields[k] = s.fields[k]!.replace(/"area"\s*:\s*"@([A-Za-z][\w-]*)"/g, (_, name: string) => {
+        const project = (name:string, camera:boolean) => {
           const rect = full?.rects?.[name];
-          if (!rect) {
-            err(s.__line ?? 0, msg("source.markArea", { id: s.id, field: k, name })
+          if (!rect) throw new Error(msg("source.markArea", { id: s.id, field: k, name })
               + (full?.rects ? msg("source.markRecorded", { names: Object.keys(full.rects).join(", ") || msg("source.none") }) : ""));
-            return '"area":[0,0,1,1]';
+          const frame = frameOf(out.format, out.frame);
+          const size = {width:Number(frame?.width ?? 1920),height:Number(frame?.height ?? 1080)};
+          const clip = full?.size;
+          take.viewport=clip;
+          const ref = `scene ${s.id} ${k} @${name}`;
+          if (!s.fields.device) return namedClipArea(ref,rect,clip,size,s.fields.fit ? parseFit(s.fields.fit) : undefined);
+          const visible=namedClipArea(ref,rect,clip,clip ?? size,undefined);
+          if (camera) return visible;
+          const target=want && want!==(out.format ?? "landscape") ? frameOf(want,undefined) : size;
+          return deviceProjection(parseDevice(s.fields.device),clip!.width/clip!.height,
+            Number(target?.width),Number(target?.height)).map(visible);
+        };
+        try {
+          if (k==="overlay") {
+            const overlay=JSON.parse(s.fields[k]!);
+            // Only named anchors need mapping. Numeric areas are already in the space of their role.
+            const visit=(node:unknown,camera:boolean):void=>{
+              if (!node || typeof node!=="object") return;
+              const item=node as Record<string,unknown>;
+              const name=typeof item.area==="string" && /^@([A-Za-z][\w-]*)$/.exec(item.area);
+              if(name)item.area=project(name[1]!,camera);
+              for(const child of Object.values(item))visit(child,camera);
+            };
+            for(const [role,items] of Object.entries(overlay))visit(items,role==="camera");
+            s.fields[k]=JSON.stringify(overlay);
+          } else {
+            s.fields[k] = s.fields[k]!.replace(/"area"\s*:\s*"@([A-Za-z][\w-]*)"/g,
+              (_, name:string) => '"area":'+JSON.stringify(project(name,true)));
           }
-          const frame = frameOf(out.format, out.frame) ?? { width: 1920, height: 1080 };
-          let fit: Fit | undefined;
-          try { fit = s.fields.fit ? parseFit(s.fields.fit) : undefined; } catch { fit = undefined; }
-          const clip = (full as { size?: { width: number; height: number } }).size ?? { width: Number(frame.width), height: Number(frame.height) };
-          const area = s.fields.device ? rect : clipToFrame(rect, clip, { width: Number(frame.width), height: Number(frame.height) }, fit);
-          return `"area":${JSON.stringify(area)}`;
-        });
+        } catch(e) {err(s.__line ?? 0,String((e as Error).message));}
       }
-      // В накладке отметкой бывает только момент (`"at":"@saved"`): текст карточки или стикера
-      // вида «@handle» — проза, а не ссылка.
-      if (s.fields.overlay?.includes('"@')) {
-        s.fields.overlay = s.fields.overlay.replace(/"at"\s*:\s*"(@[^"]+)"/g, (whole, ref: string) => {
-          try { return `"at":${resolveMarks(ref, marks, msg("source.sceneField", { id: s.id, field: "overlay" }))}`; }
-          catch (e) { err(s.__line ?? 0, String((e as Error).message)); return whole; }
-        });
-      }
-      for (const k of ["freezeAt", "speed", "spotlight"]) {
+      // Resolve edit bounds in recording time before projecting visual cues into playback time.
+      for (const k of ["freezeAt", "speed"]) {
         if (s.fields[k]?.includes("@")) {
           try { s.fields[k] = resolveMarks(s.fields[k], marks, msg("source.sceneField", { id: s.id, field: k })); }
           catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
         }
+      }
+      for (const key of ["overlay", "spotlight"]) {
+        const raw = s.fields[key];
+        if (!raw?.includes('"@')) continue;
+        try {
+          const speed = s.fields.speed ? parseSpeed(s.fields.speed) : [];
+          const where = msg("source.sceneField", {id:s.id,field:key});
+          // Leave card text, handles and already-authored playback seconds untouched.
+          s.fields[key] = raw.replace(/("(?:at|until)"\s*:\s*)"(@[^"]+)"/g, (_, field, ref) => {
+            const mark = resolveMark(ref, marks, where);
+            if (!mark) throw new Error(msg("source.badAnchor", {anchor:ref}));
+            if (key === "overlay" && !speed.length && s.fields.spotlight) {
+              (take.overlayTiming ??= { json:raw, marks:{} }).marks[ref] = mark.second;
+            }
+            return field + filmTimeOf(speed, mark.second);
+          });
+        } catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
       }
       // Keep the author's mark name beside its resolved clip second: timing follows retiming,
       // while the report and still filename keep the identity the author can recognize.
@@ -990,7 +1079,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
             const m = moment!.trim();
             const mark = m.startsWith("@") ? resolveMark(m, marks, msg("source.stillsWhere", { id: s.id })) : undefined;
             if (!mark) return item;
-            (s.stillMarkNames ??= []).push(mark.name);
+            (take.stillMarkNames ??= []).push(mark.name);
             return [`clip:${mark.second}${m}`, ...rest].join(" ::");
           }).join("|");
         } catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
@@ -1011,20 +1100,18 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
           const mark = moment!.trim();
           return isMarkReference(mark) ? [`clip:0${mark}`, ...rest].join("::") : item;
         }).join("|") : s.fields.stills;
-        parseStills(value, msg("source.stillsWhere", { id: s.id }));
+        for (const still of parseStills(value, msg("source.stillsWhere", { id: s.id }))) note(still.at);
       } catch (e) { err(s.__line ?? 0, (e as Error).message); }
     }
     if (s.fields.freezeAt !== undefined) {
       const freezeAt = Number(s.fields.freezeAt);
       if (!(missingMaterial && isMarkReference(s.fields.freezeAt.trim()))
-        && (!Number.isFinite(freezeAt) || freezeAt < 0))
+        && (!s.fields.freezeAt.trim() || !Number.isFinite(freezeAt) || freezeAt < 0))
         err(s.__line ?? 0, msg("source.freezeAt", { id: s.id }));
     }
     if (!beats.length && spec(s).silentOk && !spec(s).video && !s.fields.duration)
       err(s.__line ?? 0, msg("source.silentDuration", { id: s.id }));
-    // Отсутствие обязательного поля — ошибка разбора, а не пустой слайд:
-    // раньше `toDeck` спотыкался на этом дампом чтения несуществующей
-    // строки, то есть о причине читателю не сообщал никто.
+    // Проверьте обязательные поля до передачи материала поставщику.
     for (const group of spec(s).required) {
       if (group.some((f) => s.fields[f])) continue;
       const names = group.map((f) => `«${f}»`).join(" / ");
@@ -1035,7 +1122,9 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
         const overlay = missingMaterial ? s.fields.overlay
           .replace(/("area"\s*:\s*)"@[A-Za-z][\w-]*"/gu, '$1[0.1,0.1,0.2,0.2]')
           .replace(/("at"\s*:\s*)"@[A-Za-z][\w-]*(?:\s*[+-]\s*[\d.]+)?"/gu, '$1 0') : s.fields.overlay;
-        parseOverlay(overlay, overlayMoment(s.beats, s.fields, out.voice));
+        const layer = parseOverlay(overlay, overlayMoment(s.beats, s.fields, out.voice));
+        if (spec(s).video && s.fields.freezeAt === undefined && layer.loupe?.some(l => l.target))
+          throw new Error(msg("build.loupeTarget",{id:s.id}));
       }
       catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
     }
@@ -1045,6 +1134,10 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     if (s.fields.transition) {
       try {
         const t = parseTransition(s.fields.transition);
+        if (previous && t.kind === MORPH && (spec(previous).video || spec(s).video))
+          throw new Error(msg("source.morphClip",{previous:previous.id}));
+        if (previous && AIMED.includes(t.kind) && t.element && !t.at && spec(previous).video)
+          throw new Error(msg("source.aimedClip",{kind:t.kind,previous:previous.id}));
         if (t.sound && !existsSync(resolve(out.dir, t.sound))) throw new Error(msg("source.transitionSound", { file: t.sound }));
       } catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
     }
@@ -1056,7 +1149,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     }
     for (const k of ["flash", "shake", "rgb"] as const) {
       if (!s.fields[k]) continue;
-      try { parseHits(s.fields[k], k); }
+      try { for (const hit of parseHits(s.fields[k], k)) note(hit.at); }
       catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
     }
     if (s.fields.fit) {
@@ -1064,7 +1157,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
       catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
     }
     if (s.fields.music) {
-      try { parseSceneMusic(s.fields.music, out.dir); }
+      try { note(parseSceneMusic(s.fields.music, out.dir).at); }
       catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
     }
     if (s.fields.fade) {
@@ -1072,7 +1165,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
       catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
     }
     if (s.fields.sfx) {
-      try { parseSfx(s.fields.sfx, out.dir, msg("source.sceneField", { id: s.id, field: "sfx" }), SCENE_ANCHOR); }
+      try { for (const cue of parseSfx(s.fields.sfx, out.dir, msg("source.sceneField", { id: s.id, field: "sfx" }), SCENE_ANCHOR)) note(cue.at); }
       catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
     }
     if (s.fields.spotlight) {
@@ -1080,6 +1173,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
         const spotlight = missingMaterial ? s.fields.spotlight
           .replace(/("area"\s*:\s*)"@[A-Za-z][\w-]*"/gu, '$1[0.1,0.1,0.2,0.2]') : s.fields.spotlight;
         const list = parseSpotlight(spotlight);
+        for (const spot of list) { note(spot.at); note(spot.until); }
         if (s.fields.speed && list.some((f) => f.slow !== undefined))
           conflicts.push("spotlight.slow + speed");
       } catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
@@ -1123,6 +1217,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     // Якоря проверяются здесь, а не при чтении поля: номер такта имеет
     // смысл только когда речь сцены разобрана целиком.
     const anchors: string[] = [
+      ...timed,
       ...(s.fields.at ? s.fields.at.split(/\s+/) : []),
       ...(s.fields.spotFrom && s.fields.spotFrom !== "none" ? [s.fields.spotFrom] : []),
       ...(s.fields.focus ? s.fields.focus.split("|").map((x) => x.split("@")[1] ?? "") : []),
@@ -1132,6 +1227,9 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
       let n: number | null;
       try { n = beatOfAnchor(a); }
       catch (e) { err(s.__line ?? 0, String((e as Error).message)); continue; }
+      const original = loc.originalCounts.get(out.scenes.indexOf(s));
+      if (n !== null && original !== undefined && original !== beats.length)
+        err(s.__line ?? 0,msg("source.translationBeats",{id:s.id,lang:loc.variant!,original,translated:beats.length}));
       if (n !== null && n > beats.length) {
         err(s.__line ?? 0, msg("source.beatOutOfRange",
           { anchor: a.trim(), id: s.id, beats: beats.length }));
@@ -1151,7 +1249,9 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
 
     if (line.startsWith("## ")) {
       closeScene();
-      const [id, what] = line.slice(3).split("·").map((s) => s.trim());
+      const parts = line.slice(3).split("·").map((s) => s.trim());
+      const [id, what = "slides.hero"] = parts;
+      if (parts.length > 2) err(n, msg("source.badHeader"));
       if (!validSceneId(id) || !what) err(n, msg("source.badHeader"));
       if (out.scenes.some(item => item.id === id)) err(n, msg("source.duplicateScene", { id: id! }));
       // До точки — поставщик материала, после — его вид. Без точки имя
@@ -1162,6 +1262,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
       const kind = dot > 0 ? what!.slice(dot + 1) : what!;
       scene = { id: id as string, provider: providerName, kind, __line: n,
         fields: {}, beats: [], caption: "" };
+      if (parts.length === 1) scene.fields.title = id!;
       fieldLines.set(scene, []);
       continue;
     }
@@ -1170,7 +1271,11 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     if (m && (!scene || prose.length === 0)) {
       const [, key, value] = m;
       if (!scene) {                       // шапка ролика
-        if (key === "voice") out.voice = objectOf(value!, "voice") as import("./voice/types.js").VoiceData;
+        if (key === "data") data = dictionary(structured(value!, "data"), "data");
+        else if (key === "page") page = value!.trim();
+        else if (key === "genre" || key === "direction" || key === "sound" || key === "effects")
+          direction[key] = structured(value!, key);
+        else if (key === "voice") out.voice = objectOf(value!, "voice") as import("./voice/types.js").VoiceData;
         else if (key === "tail") out.tail = Number(value);
         // Посторонние поставщики объявляются ДО первой сцены: их имена
         // нужны уже на разборе заголовка, а шапка ролика идёт раньше.
@@ -1178,8 +1283,20 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
         // Кадр, кодирование и оформление — данные ролика. Прежде это были
         // числа в ядре, и вертикальный ролик или светлую тему нельзя было
         // сделать, не правя инструмент.
-        else if (key === "frame") out.frame = objectOf(value!, "frame") as Frame;
-        else if (key === "encode") out.encode = objectOf(value!, "encode") as Encode;
+        else if (key === "frame") {
+          const frame = objectOf(value!, "frame");
+          onlyKeys(frame, ["width","height","fps","scale"], "frame");
+          for (const [k,v] of Object.entries(frame)) {
+            if (typeof v !== "number" || !Number.isFinite(v) || v <= 0 ||
+              ((k === "width" || k === "height") && !Number.isInteger(v))) err(n,"frame." + k + ": expected a positive frame value");
+          }
+          out.frame = frame;
+        }
+        else if (key === "encode") {
+          const encode = objectOf(value!, "encode");
+          onlyKeys(encode, ["crf","preset","pix","audio"], "encode");
+          out.encode = encode;
+        }
         // Тема пишется именем (`theme: synthwave`), набором переменных
         // или тем и другим (`{"preset":"noir","--acc":"#fff"}`). Разрешается
         // она СРАЗУ: дальше по течению тема — всегда плоский набор, и ни
@@ -1230,7 +1347,8 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
           if (raw === "true") out.motionBlur = { samples: 6, shutter: 0.5 };
           else {
             try {
-              const v = objectOf(raw, "motionBlur") as { samples?: unknown; shutter?: unknown };
+              const v = objectOf(raw, "motionBlur");
+              onlyKeys(v, ["samples","shutter"], "motionBlur");
               const samples = v.samples === undefined ? 6 : Number(v.samples);
               const shutter = v.shutter === undefined ? 0.5 : Number(v.shutter);
               if (!Number.isInteger(samples) || samples < 2 || samples > 16) throw new Error(msg("source.motionBlurSamples"));
@@ -1246,7 +1364,8 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
           try { out.look = parseLook(value!); lookLine = n; } catch (e) { err(n, String((e as Error).message)); }
         } else if (key === "emoji") {
           try {
-            const v = objectOf(value!, "emoji") as { dir?: unknown };
+            const v = objectOf(value!, "emoji");
+            onlyKeys(v, ["dir"], "emoji");
             if (typeof v.dir !== "string" || !v.dir.trim()) throw new Error(msg("source.emojiDir"));
             out.emoji = { dir: v.dir.trim() };
           } catch (e) { err(n, String((e as Error).message)); }
@@ -1265,13 +1384,21 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
   }
   closeScene();
   if (!out.scenes.length) err(1, msg("source.noScenes"));
+  const directed = new Set(out.scenes.filter(s => s.provider === "motion"));
+  try { bindDirection(out, direction); }
+  catch (error) { throw new SourceError((error as Error).message); }
   const want = opts.format ?? (process.env.AGENTIC_SCREENCAST_FILM_FORMAT || undefined);
   if (want && want !== (out.format ?? "landscape")) {
     try { parseFormat(want); } catch (e) { err(1, msg("source.badFormat", { why: (e as Error).message })); }
     if (out.format && out.format !== "landscape") err(1, msg("source.formatReframe", { format: want, current: out.format }));
   }
   opts.beforeSceneValidation?.(out, out.scenes);
-  for (const raw of out.scenes) validateScene(raw);
+  const problems: string[] = [];
+  for (const [index,raw] of out.scenes.entries()) if (!directed.has(raw)) {
+    try { validateScene(raw,out.scenes[index-1]); }
+    catch (error) { problems.push(raw.id + ": " + (error as Error).message); }
+  }
+  if (problems.length) throw new SourceError(problems.join("\n"));
   // Поле чужого языка выброшено из варианта, но его имя проверяется всё равно:
   // опечатка в `titel.ru` иначе всплыла бы только в сборке на русском.
   for (const d of loc.dropped) {
@@ -1280,6 +1407,10 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
       continue;
     }
     const sc = out.scenes[d.scene];
+    if (sc && directed.has(sc)) {
+      if (!motionFields.includes(d.key)) err(d.n, "Unknown motion field: " + d.key + didYouMean(d.key,motionFields));
+      continue;
+    }
     if (sc && !spec(sc).fields.includes(d.key) && !COMMON.includes(d.key))
       err(d.n, msg("source.badField", { key: d.key, kind: sc.kind }) + didYouMean(d.key, [...spec(sc).fields, ...COMMON]));
   }
@@ -1331,6 +1462,33 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
   // Схема шапки выбирает светлый или тёмный набор названной темы.
   try { out.theme = resolveTheme(themeWritten?.input, undefined, out.scheme); }
   catch (e) { err(themeWritten?.line ?? schemeLine ?? 1, String((e as Error).message)); }
+  if (out.cinematicFilm) resolveTakes(out, out.cinematicFilm, opts);
+  {
+    // Keep outgoing time even for a selection that omits its neighbour's material.
+    const film = out.cinematicFilm;
+    for (const [index, raw] of out.scenes.entries()) {
+      const next = out.scenes[index+1];
+      if (!next || (directed.has(raw) && directed.has(next))) continue;
+      if (!next.fields.transition && raw.provider === "video" && next.provider === "video"
+        && raw.fields.file === next.fields.file && raw.fields.to !== undefined
+        && (next.fields.from !== undefined || next.fields.to !== undefined)
+        && Math.abs(Number(raw.fields.to) - Number(next.fields.from ?? 0)) <= 0.05) {
+        next.joinedIn = raw.joinedOut = true;
+        continue;
+      }
+      const into = next.fields.transition ? parseTransition(next.fields.transition)
+        : out.flow === "auto" ? automaticJoin(out,next,startsPart(out,next)) : undefined;
+      if (!into) continue;
+      raw.outgoing = next.incoming = into;
+      if (!film || !directed.has(raw)) continue;
+      const edges = film.boundaries ??= [];
+      const edge = edges.find(b => b.from === raw.id);
+      const duration = into.duration;
+      const info = {from:raw.id,to:next.id,duration,overlap:duration};
+      if (edge) Object.assign(edge,info);
+      else edges.push(info);
+    }
+  }
   return out;
 }
 
@@ -1388,35 +1546,39 @@ const overlayAnchored = (raw: string): boolean => /"at"\s*:\s*"(?!@)/.test(raw);
  * заставку главы и финал камера влетает; карта и титул трейлера врезаются склейкой. Куски одного дубля встык остаются склейкой без
  * перехода: это одна съёмка. Переход, названный сценой, — решение автора, и поток его не трогает.
  */
-function flowSeams(src: Source, scenes: PitchScene[]): void {
+function startsPart(src:Source,scene:RawScene) {
+  return Boolean(scene.fields.part || (!src.scenes.some(s => s.fields.part) &&
+    specOf(scene,src.providers ?? {}).chapterFrom?.some(k => scene.fields[k])));
+}
+
+function automaticJoin(src:Source, raw:RawScene, newPart:boolean): Transition {
   const frame = frameOf(src.format, src.frame) ?? { width: 1920, height: 1080 };
   const axis = Number(frame.height) > Number(frame.width) ? "up" as const : "left" as const;
-  for (let i = 1; i < scenes.length; i++) {
-    const prev = scenes[i - 1]!, cur = scenes[i]!;
-    if (src.scenes[i]!.fields.transition) continue;
-    const joined = prev.video && cur.video && prev.page === cur.page && prev.trim?.to !== undefined && cur.trim
-      && Math.abs(prev.trim.to - cur.trim.from) <= 0.05;
-    if (joined) continue;
-    const newPart = Boolean(src.scenes[i]!.fields.part) || (cur.chapter !== undefined && cur.chapter !== prev.chapter);
-    const spec = specOf(src.scenes[i]!, src.providers ?? {});
-    // Карта и титул трейлера врезаются склейкой: удар вспышки и тряски не должен тонуть в пролёте.
-    cur.transition = spec.trailer ? { kind: CUT, duration: 0 } : spec.arrival ? { kind: ZOOM, duration: 0.7 }
-      : newPart ? { kind: "whip", duration: 0.5, direction: axis }
-      : { kind: "push", duration: 0.6, direction: axis };
-  }
+  const spec = specOf(raw,src.providers ?? {});
+  return spec.trailer ? {kind:CUT,duration:0} : spec.arrival ? {kind:ZOOM,duration:0.7}
+    : {kind:newPart ? "whip" : "push",duration:newPart ? 0.5 : 0.6,direction:axis};
 }
 
 export function speechLeadOf(field: string | undefined): number {
   return field ? Number(field.replace(/s$/i, "")) : 0;
 }
 
-export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
-  if (src.cinematicFilm) return cinematicPitch(src);
+export function toPitch(src: Source, slidesDir: string = SLIDES_DIR,
+  staging?: (selection: ReturnType<typeof assemblePitch>) => void): Pitch {
+  const members = new Set(src.cinematicFilm?.scenes.map(scene => scene.id));
+  const selected = src.scenes.filter(s => members.has(s.id));
+  const direction = selected.length ? assemblePitch({...src, scenes:selected}) : undefined;
+  const staged = new Map(direction?.scenes.map(s => [s.id,s]));
   // Части ролика: явные `part:` берут верх. Если автор назвал части сам, заставки глав и титры
   // (виды с `chapterFrom`) новых частей не открывают — иначе обзор с пятнадцатью частями получал в
   // полосе хода и в главах каждый титр и каждую заставку темы отдельной частью.
   const explicitParts = src.scenes.some((s) => s.fields.part);
   const scenes: PitchScene[] = src.scenes.map((s): PitchScene => {
+    const directed = staged.get(s.id);
+    if (directed) {
+      if (s.incoming) directed.transition = s.incoming;
+      return directed;
+    }
     const f = s.fields;
     const spec = specOf(s, src.providers ?? {});
     // Материал: готовый файл, названный полем, либо страница, которую
@@ -1431,10 +1593,28 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
     if (spot && f.spotFrom) effects.spot = f.spotFrom === "none" ? { ...spot, hidden: true } : { ...spot, from: f.spotFrom };
     // Затемнения краёв сцены: поле сцены поверх умолчаний поставщика.
     if (f.fade) effects.fade = { ...(effects.fade as Record<string, unknown> | undefined), ...parseFade(f.fade) };
+    if (!f.fade && (s.joinedIn || s.joinedOut))
+      effects.fade = { ...(effects.fade as object), ...(s.joinedIn ? {in:0} : {}), ...(s.joinedOut ? {out:0} : {}) };
+    const take = src.takes?.get(s.id);
+    const stop = take?.authored?.freezeAt;
+    const spotlight = f.spotlight ? parseSpotlight(f.spotlight) : undefined;
+    const timed = spotlight?.some(item => item.slow !== undefined);
+    // Keep recording coordinates until the durations of earlier holds are known.
+    if (timed && take?.authored?.spotlight) {
+      const original = spotlightItems(take.authored.spotlight);
+      spotlight?.forEach((item, index) => {
+        const raw = original[index] as {at?: string; until?: string};
+        if (isMarkReference(String(raw.at))) item.clipAt = Number(item.at);
+        if (isMarkReference(String(raw.until))) item.clipUntil = Number(item.until);
+      });
+    }
+    const overlayRaw = (timed && take?.overlayTiming) || (f.overlay && overlayAnchored(f.overlay) ? f.overlay : undefined);
     return {
+      ...(s.pageInput ? {pageInput:s.pageInput} : {}),
       ...(f.tail ? { tail: Number(f.tail) } : {}),
       ...(f.duration ? { duration: Number(f.duration) } : {}),
-      ...(f.freezeAt ? { freezeAt: Number(f.freezeAt) } : {}),
+      ...(f.freezeAt !== undefined ? { freezeAt: Number(f.freezeAt) } : {}),
+      ...(stop && isMarkReference(stop.trim()) ? { freezeMark: stop } : {}),
       ...(f.fit ? { fit: parseFit(f.fit) } : {}),
       ...(spec.video && (f.from !== undefined || f.to !== undefined) ? { trim: { from: Number(f.from ?? 0), ...(f.to !== undefined ? { to: Number(f.to) } : {}) } } : {}),
       ...(f.speed ? { speed: parseSpeed(f.speed) } : {}),
@@ -1460,14 +1640,14 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
       caption: s.caption,
       effects,
       ...(f.overlay ? { overlay: parseOverlay(f.overlay, overlayMoment(s.beats, f, src.voice)) } : {}),
-      ...(f.overlay && overlayAnchored(f.overlay) ? { overlayRaw: f.overlay } : {}),
+      ...(overlayRaw ? { overlayRaw } : {}),
       // Глава начинается там, где её назвали полем, а заставка главы
       // называет её сама — своим надзаголовком или заголовком.
-      ...(f.transition ? { transition: parseTransition(f.transition) } : {}),
+      ...(s.incoming ? {transition:s.incoming} : f.transition ? { transition: parseTransition(f.transition) } : {}),
       ...(f.autoZoom ? { autoZoom: parseAutoZoom(f.autoZoom) } : {}),
       ...(f.device ? { device: parseDevice(f.device) } : {}),
       ...(f.theme ? { theme: sceneTheme(f.theme, src.theme, src.scheme) } : {}),
-      ...(f.spotlight ? { spotlight: parseSpotlight(f.spotlight) } : {}),
+      ...(spotlight ? { spotlight } : {}),
       ...(f.stills ? { stills: parseStills(f.stills, `scene ${s.id} stills`) } : {}),
       ...(f.sfx ? { sfx: parseSfx(f.sfx, src.dir, `scene ${s.id} sfx`, /./) } : {}),
       ...(f.music ? { music: parseSceneMusic(f.music, src.dir) } : {}),
@@ -1480,20 +1660,11 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR): Pitch {
         : !explicitParts && spec.chapterFrom?.some((k) => f[k]) ? { chapter: plainTitle(spec.chapterFrom.map((k) => f[k]).find(Boolean)!) } : {}),
     };
   });
-  // Куски одного дубля встык (конец одного — начало следующего, одна запись) склеиваются без
-  // затемнения: правило 21 снимает живое приложение одним дублем, а затемнение на стыке выглядело
-  // перезагрузкой. Автор, назвавший `fade` или переход сам, решает сам.
-  for (let i = 1; i < scenes.length; i++) {
-    const prev = scenes[i - 1]!, cur = scenes[i]!;
-    const joined = prev.video && cur.video && prev.page === cur.page && prev.trim?.to !== undefined && cur.trim
-      && Math.abs(prev.trim.to - cur.trim.from) <= 0.05 && !src.scenes[i]!.fields.transition;
-    if (!joined) continue;
-    const fadeOf = (x: PitchScene): Record<string, unknown> => ((x.effects ??= {}).fade ??= {}) as Record<string, unknown>;
-    if (!src.scenes[i - 1]!.fields.fade) fadeOf(prev).out = 0;
-    if (!src.scenes[i]!.fields.fade) fadeOf(cur).in = 0;
-  }
-  if (src.flow === "auto") flowSeams(src, scenes);
   const pitch: Pitch = { scenes, previewCps: previewCps(src.voice) };
+  if (direction) {
+    pitch.cinematicFilm = direction.film;
+    staging?.(direction);
+  }
   if (explicitParts) pitch.authoredParts = src.scenes.flatMap((s) => s.fields.part ? [s.fields.part] : []);
   if (src.tail !== undefined) pitch.tail = src.tail;
   if (src.providers) pitch.providers = src.providers;

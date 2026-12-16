@@ -68,7 +68,7 @@ export const THEME_KEYS = [
   "--sc-ripple-shadow",
 ] as const;
 
-/** Токены договора по группам — для справки `help themes`. */
+/** Токены договора по группам — для справки `references/themes.md`. */
 export const THEME_GROUPS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["slide page: palette, fonts, live background", [
     "--bg", "--glow", "--ink", "--body", "--mut", "--line", "--card", "--node", "--node-line", "--acc",
@@ -2643,11 +2643,6 @@ export function themeFingerprint(vars: ThemeVars): { id: string; name?: string; 
 export function themeLabel(name: string, scheme?: Scheme): { label: string; input: string } {
   if (!scheme || scheme === DEFAULT_SCHEME[name]) return { label: name, input: JSON.stringify(name) };
   return { label: `${name} (${scheme})`, input: JSON.stringify({ preset: name, scheme }) };
-}
-
-/** Прежний отпечаток — по всей теме; им записаны дубли, снятые до `of: "baked"`. */
-export function wholeThemeFingerprint(vars: ThemeVars): string {
-  return fnv(JSON.stringify(Object.keys(vars).sort().map((k) => [k, vars[k]])));
 }
 
 /**

@@ -39,6 +39,7 @@ if (candidate?.name !== "agentic-screencast" || candidate?.version !== readManif
 
 const files = candidate.files.map(({ path, mode }) => ({ path, mode }));
 const paths = files.map(({ path }) => path);
+if (paths.includes("src/page.js")) throw new Error("Page helper emitted outside dist");
 const required = [
   "package.json",
   "README.md",
@@ -46,7 +47,7 @@ const required = [
   "docs/reference.md",
   "dist/cinematic.js",
   "dist/animatic.js",
-  "example/motion/mechanism-data.cinematic.json",
+  "example/motion/mechanism-data.md",
   "example/technical-views/policy-story.md",
   "example/storytelling/night.html",
   "docs/knowledge.md",
@@ -55,11 +56,15 @@ const required = [
   "docs/directing.md",
   "docs/combinations.md",
   "docs/atlas.md",
-  "dist/atlas.js",
+  "dist/compiler.js",
+  "skills/agentic-screencast/references/voice.md",
+  "skills/agentic-screencast/references/topics.md",
   "LICENSE",
   "dist/agentic-screencast.js",
   "dist/capture.js",
   "dist/capture.d.ts",
+  "dist/page.d.ts",
+  "dist/page.js",
   "dist/record-ui/index.html",
   "dist/record-ui/index.js",
   "example/story.md",
@@ -67,6 +72,8 @@ const required = [
   "example/kinetic-video.md",
   "example/live-capture.mjs",
   "skills/agentic-screencast/SKILL.md",
+  "skills/agentic-screencast/check-workflow.mjs",
+  "skills/agentic-screencast/agentic-screencast-video.json",
   "assets/palettes/shared-palettes.json",
 ];
 for (const path of required) {
@@ -97,6 +104,15 @@ try {
     stdio: "pipe",
     env: { ...process.env, npm_config_cache: consumerCache },
   });
+  const installed = resolve(consumer, "node_modules/agentic-screencast");
+  const graphPath = "skills/agentic-screencast/agentic-screencast-video.json";
+  const repositoryGraph = resolve(root, graphPath);
+  const bundledGraph = resolve(installed, graphPath);
+  const checker = resolve(installed, "skills/agentic-screencast/check-workflow.mjs");
+  const checkedWorkflow = JSON.parse(execFileSync(process.execPath, [checker, bundledGraph, repositoryGraph], {
+    cwd: consumer, encoding: "utf8",
+  }));
+  if (!checkedWorkflow.matches) throw new Error("Installed workflow differs from the release source");
   const binary = resolve(consumer, "node_modules/.bin/agentic-screencast");
   chmodSync(binary, 0o755);
   const version = execFileSync(binary, ["--version"], { cwd: consumer, encoding: "utf8" }).trim();
@@ -109,23 +125,23 @@ try {
     'import { recordTake, capturePage } from "agentic-screencast/capture"; console.log(typeof recordTake, typeof capturePage)'],
   { cwd: consumer, encoding: "utf8" }).trim();
   if (capture !== "function function") throw new Error("installed capture API is unavailable");
-  JSON.parse(execFileSync(binary, ["schema"], { cwd: consumer, encoding: "utf8" }));
-  const atlas = JSON.parse(execFileSync(binary, ["atlas", "--json"], { cwd: consumer, encoding: "utf8" }));
-  if (!atlas.kinds.some((kind) => kind.name === "slides.perspective") || !atlas.commands.includes("atlas")) {
-    throw new Error("installed tool atlas is incomplete");
-  }
-  const sourceGuide = JSON.parse(execFileSync(binary, ["craft", "landing", "--json"], {cwd:consumer, encoding:"utf8"}));
-  const checked = JSON.parse(execFileSync(binary, ["plan", "--source", sourceGuide.route.example], { cwd:consumer, encoding:"utf8" }));
+  writeFileSync(resolve(consumer, "page.mts"), `import { createPageTimeline, type AuthoredPageTimeline } from "agentic-screencast/page";
+const page: AuthoredPageTimeline = createPageTimeline(8);
+if (page.progress(4, 2, 6) !== 0.5) throw Error("Page timing unavailable");`);
+  execFileSync(process.execPath, [resolve(root, "node_modules/typescript/bin/tsc"), "--target", "ES2022", "--module", "NodeNext", "--strict", "page.mts"], { cwd: consumer });
+  execFileSync(process.execPath, ["page.mjs"], { cwd: consumer });
+  const source = resolve(installed, "example/story.md");
+  const scenes = JSON.parse(execFileSync(process.execPath, ["--input-type=module","-e",
+    'import { parseSource, sceneSchema, motionSchema } from "agentic-screencast/compiler"; if (!sceneSchema() || !motionSchema()) throw Error("No schema"); console.log(JSON.stringify(parseSource(process.argv[1]).scenes))',source],
+    {cwd:consumer,encoding:"utf8"}));
+  const checked = JSON.parse(execFileSync(binary, ["build",resolve(installed,"example/storytelling/story.md"),"--check"],{cwd:consumer,encoding:"utf8"}));
   if (checked.audio || checked.scenes[0]?.id !== "reply") throw new Error("Installed wordless page example is unavailable");
   execFileSync(binary, ["new", "pitch", "--cinematic"], { cwd: consumer });
-  execFileSync(binary, ["plan", "--source", "film.cinematic.json"], { cwd: consumer });
-  for (const topic of ["knowledge", "workflows", "directing", "combinations", "atlas", "composition"]) {
-    const guide = execFileSync(binary, ["help", topic], { cwd: consumer, encoding: "utf8" });
-    if (!guide.startsWith("# ")) throw new Error(`installed ${topic} guide is unavailable`);
+  execFileSync(binary, ["build","story.md","--check"], { cwd: consumer });
+  for (const topic of ["knowledge","workflows","directing","combinations","atlas","directed-scenes"]) {
+    if (!readFileSync(resolve(installed,"docs",topic+".md"),"utf8").startsWith("# "))
+      throw new Error("Missing knowledge file " + topic);
   }
-
-  const source = resolve(consumer, "node_modules/agentic-screencast/example/story.md");
-  const scenes = JSON.parse(execFileSync(binary, ["scenes", "--source", source], { cwd: consumer, encoding: "utf8" }));
   if (!Array.isArray(scenes) || scenes.length === 0) throw new Error("installed example has no scenes");
   const keys = JSON.parse(
     execFileSync(
@@ -151,7 +167,7 @@ const evidence = {
     sha256: createHash("sha256").update(bytes).digest("hex"),
   },
   entries: paths.length,
-  consumer: "installed CLI help/version/schema/scenes and stub-only build passed",
+  consumer: "installed CLI usage, compiler and stub-only build passed",
 };
 writeFileSync(resolve(output, "candidate-evidence.json"), `${JSON.stringify(evidence, null, 2)}\n`);
 process.stdout.write(`${JSON.stringify(evidence)}\n`);

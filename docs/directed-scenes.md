@@ -21,7 +21,7 @@ Use `@focus` for a moving subject, `@hold` for a stable frame around a readable 
 
 If a shot fails, distinguish the words, the address and the time. Leaving out the old rule needs a script edit. Highlighting multiplication during an explanation of equality needs a target edit. Hiding the right line behind the caption needs a layout edit. The inspector can locate a real but irrelevant expression. Only comparing the source, the statement and the visible change establishes relevance.
 
-A standalone page can expose a log under disclosure. A filmed passage must supply the relevant entry itself. Inspect the selected composition before the shot, then use `script --visual --audience --timing-from film.mp4` and the actual frame to see what the viewer gets. Page preview time is illustrative. The build rebinds the steps to measured speech. Keep print and reduced-motion versions useful by preserving the final meaning in the page.
+A standalone page can expose a log under disclosure. A filmed passage must supply the relevant entry itself. Inspect the selected composition before the shot, then read the build timeline and `review film.mp4 --around id --audience` for the text observed near the cue. Flag any placement that the samples cannot establish. Page preview time is illustrative. The build rebinds the steps to measured speech. Keep print and reduced-motion versions useful by preserving the final meaning in the page.
 
 ## Orient the viewer before focusing on a detail
 
@@ -118,7 +118,13 @@ A spotlight camera holds its fitted scale after arrival. A requested `pan` conti
 
 A named composition uses the same caption-free viewport for its overview, automatically fitted close-ups and return. The camera moves continuously from the fitted overview; a complete subject stays clear of top or bottom captions through the move and hold. Middle captions remain an overlay. `scale: 1` emphasizes the target while retaining that overview. Other explicit scales remain authored multipliers and can crop the subject. Ordinary page cameras retain their page framing. For code, select the actual `pre code` after establishing the source and owner; give separate fences separate reading moments, for example `pre:nth-of-type(2) code` within the named object.
 
-Use Agentic Report 0.24.1 for the complete set of examples. Compositions such as decision and lifecycle also work with 0.22.0. Its inspector exposes composition cues to `script --visual`, and its schema supports `decision` and `lifecycle`. Install the compiler in the film project with `npm install --save-dev agentic-report@0.24.1`. Ordinary Report pages remain compatible with 0.20.0. From a Screencast source checkout, run `node <checkout>/dist/agentic-screencast.js`.
+### Choose the Report compiler
+
+For the interactive comparisons in Report 1.1, start from `extensions/compare-cases` in the Report installation. Read the [model samples](reference.md#read-an-export) in order. Check that the input precedes the result and that the answer stays hidden until the reveal. If the conclusion depends on a drawing alone, a short label or narration can make the change explicit. Use [reading intervals](reference.md#reading-intervals) to check where a step falls relative to both cuts.
+
+For the packaged examples, source contract 2 and precise timing of isolated models through `sample`, use Node.js 24.18 or newer. Run `npm install --save-dev agentic-report@1.1.0` in the film project. Its compiler takes priority over one installed alongside Screencast. Ordinary `report` scenes and composition review with `visualScript` require Report 1.0.0 or newer.
+
+Use a `report` scene to rebuild the Markdown when the source changes and inspect its cues with `visualScript`. If you already have self-contained HTML from that compiler, use `page: model.html` in a `page` scene. The model runtime travels inside the HTML. Rebuild the HTML after changing the source.
 
 ## Show the operation in the real code
 
@@ -140,7 +146,7 @@ Read the Report directed-scenes reference for complete syntax and its real-code 
 
 ## Integrated real-code and pronunciation example
 
-[Directed code execution](../example/directed-code-execution/README.md) combines two actual Report functions with illustrative inputs and their real returned results. One short method sits beside its input/result group; a longer method takes a broad row. The shared Report source has stages with different narration lengths. The scenario selects each stage, annotates the actual operation, traces its returned value and hands focus from code to result. Its dictionary prepares Russian pronunciation while retaining exact identifiers in code and captions. `prepare.mjs`, `script --speech` and `frames` work without a film or paid synthesis; these are tools and examples, not extra approval gates.
+[Directed code execution](../example/directed-code-execution/README.md) combines two actual Report functions with illustrative inputs and their real returned results. One short method sits beside its input/result group; a longer method takes a broad row. The shared Report source has stages with different narration lengths. The scenario selects each stage, annotates the actual operation, traces its returned value and hands focus from code to result. Its dictionary prepares Russian pronunciation while retaining exact identifiers in code and captions. `prepare.mjs`, `speechPlan` and `frames` work without a film or paid synthesis; these are tools and examples, not extra approval gates.
 
 ## Worked directing recipes
 
@@ -201,7 +207,7 @@ Captions, titles and cards render separately at output size, while interface hig
 
 `frames --format vertical` uses the final builder's original landscape viewport, opening overview and detail window for converted pages and captures. Native `pageVertical` sources keep their portrait layout. Preview timing uses estimated speech; final timing uses measured beats. Choose the camera with that actual window: an explicit `scale` is a multiplier, not a request to fit the whole target. Portrait conversion already enlarges the landscape height, so a small additional multiplier may suffice. Omit scale for the fitted target default, use `pan` for an intentionally wider reading area, or a loupe to retain context. For live capture, a broad text block may need a smaller explicit zoom or a `withFocusCard` without moving the camera.
 
-For takes trimmed at fractional marks and previews between recorded frames, the decoded interface must remain visible beneath its captions. Use the existing geometry and warnings, checking the camera and caption positions in the source. A preview is available to the human reviewer. Agent preview follows the [media permissions](workflows.md#technical-verification-and-handoff).
+For takes trimmed at fractional marks and previews between recorded frames, the decoded interface must remain visible beneath its captions. Use the existing geometry and warnings, checking the camera and caption positions in the source. Check the [local preview](workflows.md#technical-verification-and-handoff) near the cut.
 
 For a moving clip with `speed` or `spotlight.slow`, use `frames --timing-from film.mp4` to retrieve the exported frame at its edited timing.
 
@@ -225,7 +231,7 @@ Both components now refer to the same value.
 
 A plain HTML scene can reveal a value using CSS under `html[data-sc-moment="accept"]`. The stage removes that attribute for the next unnamed part and after speech ends. Keep the map in its original layout while changing emphasis or a small region of content. An ordinary Report page can use `::cue{at="b2@accept" action="trace" target="caller" to="receiver"}` to show the connection. In the film, the name binds that action to the measured part even after a new line of narration has been inserted before it. The standalone page uses its own b2 timing.
 
-Read `agentic-screencast script --source story.md --visual` alongside the authored scene. The overview resolves Report actions, destinations and expressions; plain HTML remains available at the listed material and target. Repeated focus is a question for the editor. It can be a good choice during an extended reading. The build receipt separately shows which moments and routes were sampled, which result objects were visible, and whether each had active emphasis. A sample can verify geometry and timing. To assess the explanation, identify the operation the viewer can follow from its cause to its consequence. The paired Report and Screencast lifecycle sources are in the [technical views example](../example/technical-views/README.md).
+Read the timeline returned by `build` alongside the authored scene. The overview resolves Report actions, destinations and expressions; plain HTML remains available at the listed material and target. Repeated focus is a question for the editor. It can be a good choice during an extended reading. The build receipt separately shows which moments and routes were sampled, which result objects were visible, and whether each had active emphasis. A sample can verify geometry and timing. To assess the explanation, identify the operation the viewer can follow from its cause to its consequence. The paired Report and Screencast lifecycle sources are in the [technical views example](../example/technical-views/README.md).
 
 Choose the view by the question. A structural view shows ownership and dependency, a dynamic view shows the order in which the same participants collaborate, and separate views can use different scales. Introduce project terms where a reader with the expected technical background first needs them. [C4 diagrams](https://c4model.com/diagrams), [C4 dynamic diagrams](https://c4model.com/diagrams/dynamic), [Google Technical Writing on audience](https://developers.google.com/tech-writing/one/audience).
 
@@ -248,6 +254,35 @@ For a chart or spatial model, keep the scale, labels and meaningful reference po
 ### JavaScript on the scene clock
 
 A page marked `<html data-sc-page>` can implement `window.renderAt(t, timeline)`. The callback receives scene time in seconds and a timeline with `duration` and `moment(name)`. The latter returns the start and end of an `@moment name` in the same scene. A missing or ambiguous name is an error. Recalculate the visible state from `t` each time so pauses, direct seeks and backward seeks work. Code outside Screencast can run the page as an ordinary interactive model; guard for an absent timeline. Existing one-argument callbacks remain usable. Build supplies measured timing and the pre-render geometry and order checks use estimated timing.
+
+For an isolated model, [choose a Report build with sampling support](#choose-the-report-compiler). Before `DOMContentLoaded`, register `window.agenticReportIsland.on("sample", ({t, moments}) => draw(t, moments))`. The handler should finish drawing the requested state before returning or resolving its promise. A named `data-island-target` lets the model report its geometry without sharing its DOM. See [prepared scenes and subject observations](reference.md#prepared-scenes) for the observation API.
+
+The callback needs no imports. With TypeScript, import the type `AuthoredPageTimeline` from `agentic-screencast/page`. This silent five-second example keeps both ends of a route visible. The marker holds at the destination after the third second.
+
+```html
+<!doctype html>
+<html data-sc-page>
+<svg width="800" height="400" viewBox="0 0 240 120" aria-label="Path from A to B">
+  <path d="M20 50 H220" stroke="currentColor" />
+  <text x="15" y="35">A</text><text x="215" y="35">B</text>
+  <circle cy="50" cx="20" r="6" fill="teal" />
+</svg>
+<script>
+  const svg = document.querySelector("svg");
+  const stops = [15, 215].map(x => ({ x, y: 25, width: 10, height: 35 }));
+  window.renderAt = (t, api) => {
+    if (!api) return;
+    const box = api.frame(stops, { width: 800, height: 400 }, 12);
+    svg.setAttribute("viewBox", [box.x, box.y, box.width, box.height].join(" "));
+    svg.querySelector("circle").setAttribute("cx", 20 + 200 * api.progress(t, 1, 3));
+  };
+</script>
+</html>
+```
+
+`progress(t, "leave")` runs for the named beat. Give a second name to move between beat starts. Numbers are seconds and a lone number runs to the end of the scene. The interval must increase. Use the fraction to seek your animation library directly. `frame(boxes, outputSize, padding, anchor)` fits all boxes with padding in source units. An optional `{x,y}` anchor fixes the centre. Reuse this crop for all states. `project(rect, crop, destination)` returns the clipped rectangle in destination coordinates or `null` outside. All rectangles have `x,y,width,height`. These helpers calculate geometry. They do not operate the camera or verify visibility.
+
+Outside the stage, import `frameSubjects`, `projectRect` or `createPageTimeline(duration, resolve)` from the same package path. For take marks use a resolver returning one `{start, end}` per name in scene seconds after trimming and retiming. Return `undefined` for missing or duplicate marks. For live interaction use the capture API.
 
 Open the [technical views examples](../example/technical-views/README.md) for copyable code and commands. The examples illustrate possible treatments. Select or mix them when they explain something the viewer needs to understand.
 

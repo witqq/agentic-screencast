@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fontFaceCss, themeFamilies, FONT_PROBE } from "./fonts.js";
+import { inspectScene } from "./observe-subject.js";
 import { parseOverlay } from "./overlay.js";
 import { recordRenderInputs } from "./render-inputs.js";
 import { UI_OVERVIEW_BRIDGE } from "./ui-overview.js";
@@ -63,12 +64,18 @@ export async function sceneClip(page: Page, frame: Pick<RenderOpts, "width" | "h
 
 /** Advance the page and its embedded compositions in capture order. */
 export async function seekScenePage(page: Page, time: number, observeTarget?: string): Promise<boolean> {
-  const seen = await page.evaluate(async ({t, target}) => {
-    await window.__clock.seek(t);
-    return !target || window.__stage.shown(target);
-  }, {t:time, target:observeTarget});
+  const result = await page.evaluate(inspectScene, {seek:true as const, t:time, target:observeTarget});
+  if (result.status !== "seek") throw new Error("Expected a scene seek");
+  const {seen,managed} = result;
   for (const frame of page.frames()) {
     if (frame === page.mainFrame()) continue;
+    // The host speaks to isolated models only through their message bridge.
+    if (managed && frame.url() === "about:srcdoc") {
+      const element = await frame.frameElement();
+      try {
+        if (await element.evaluate(n => n instanceof Element && n.matches("iframe.semantic-island-frame[sandbox]"))) continue;
+      } finally { await element.dispose(); }
+    }
     await frame.evaluate((t) => window.__clock?.seek(t), time).catch(() => {});
   }
   return seen;
@@ -111,6 +118,13 @@ export async function mountScenePage(browser: Browser, scene: RenderScene,
     await ctx.addInitScript({ content: options.inspectFocus
       ? STAGE + "\n;(" + watchAuthoredMotion.toString() + ")();" : STAGE });
     const page = await ctx.newPage();
+    if (scene.pageInput && !scene.__overlayOnly) {
+      const url = pathToFileURL(resolve(scene.__src ?? HERE,scene.page)).href;
+      await page.addInitScript(({url, input}) => {
+        if (window === window.top && location.href === url)
+          Object.defineProperty(window,"screencast",{ value:JSON.parse(input) });
+      },{url, input:JSON.stringify(scene.pageInput)});
+    }
     const renderInputs = options.trackInputs ? recordRenderInputs(page, scene.__src ?? HERE) : async () => [];
     // Снимок интерфейса самодостаточен: сеть в прогоне запрещена, чтобы
     // «работает» не означало «дотянулось до живого сервера».
@@ -126,8 +140,7 @@ export async function mountScenePage(browser: Browser, scene: RenderScene,
         waitUntil: "load",
       });
     }
-    // Direct scene.json/pitch consumers bypass parseSource. Normalize their
-    // cards too, so automatic reading time matches the rendered duration.
+    // Normalize cards for direct API callers so their reading time matches the rendered duration.
     let staged = scene.overlay
       ? { ...scene, overlay: parseOverlay(JSON.stringify(scene.overlay)) } : scene;
     // Шрифты темы — из набора, вшитыми в страницу; кадр снимается только после того, как они

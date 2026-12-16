@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { CINEMATIC_ACCENTS, CINEMATIC_DIRECTIONS, CINEMATIC_KINDS, CINEMATIC_MOTIONS, CINEMATIC_MUSIC, CINEMATIC_SEAMS, isCinematicClip, type CinematicFilm } from "./cinematic.js";
 import { CINEMATIC_GENRES } from "./genre.js";
 import { CAPTION_POSITIONS, validateCaptions } from "./caption-options.js";
@@ -183,6 +182,8 @@ function validateMark(value: unknown, where: string): void {
     throw new Error(`${where}: expected @name from the take`);
 }
 
+export const motionFields = ["direction","seam","material","climax","duration","freezeAt","captions","look",...Object.keys(staging)];
+
 export function validateCinematicFilm(value: unknown): CinematicFilm {
   const film = object(value, "film", ["genre", "direction", "voice", "frame", "scenes", "zone", "look", "audio",
     "lang", "pronounce", "captions", ...Object.keys(staging)]);
@@ -212,8 +213,7 @@ export function validateCinematicFilm(value: unknown): CinematicFilm {
   const ids = new Set<string>();
   scenes.forEach((item, index) => {
     const where = `film.scenes[${index}]`;
-    const scene = object(item, where, ["id", "kind", "direction", "seam", "material", "beats", "climax", "duration",
-      "freezeAt", "captions", "look", ...Object.keys(staging)]);
+    const scene = object(item, where, ["id","kind","beats",...motionFields]);
     validateStaging(scene, where);
     required(scene, ["id", "kind", "material", "beats"], where);
     const id = text(scene.id, `${where}.id`);
@@ -268,11 +268,4 @@ export function validateCinematicFilm(value: unknown): CinematicFilm {
     });
   });
   return value as CinematicFilm;
-}
-
-export function parseCinematicFilm(path: string): CinematicFilm {
-  let value: unknown;
-  try { value = JSON.parse(readFileSync(path, "utf8")); }
-  catch (error) { throw new Error(`${path}: ${(error as Error).message}`); }
-  return validateCinematicFilm(value);
 }

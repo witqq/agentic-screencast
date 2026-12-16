@@ -1,6 +1,6 @@
 # Tools and examples atlas
 
-Generated from the provider registries, accepted field lists and source examples. Run `agentic-screencast atlas --out ./atlas` for local moving previews; `atlas --json` returns the live machine-readable catalog. Development regeneration: `node dist/atlas.js --markdown > docs/atlas.md`. Do not edit the generated tables by hand.
+Generated from the provider registries, accepted field lists and source examples. Use the fields and media references below to design a scene.
 
 Choose staging with [directing](directing.md) and [combinations](combinations.md), then use this atlas to inspect the implementation. For complete parameter semantics use the listed schema/help route. A technique list is not a recipe quota.
 
@@ -8,83 +8,84 @@ Choose staging with [directing](directing.md) and [combinations](combinations.md
 
 | Kind | Purpose | Required material | API |
 | --- | --- | --- | --- |
-| `slides.chapter` | animated opening or chapter with a clear headline and one explanatory sentence | title, body | `schema slides.chapter` |
-| `slides.compare` | a comparison in two columns: without and with, «Title (bad\|good\|plain) :: text \| item» | left, right | `schema slides.compare` |
-| `slides.chain` | a chain of nodes joined by arrows, with a line about what goes back | nodes | `schema slides.chain` |
-| `slides.number` | a large number with its label; several side by side, tags below | values or value | `schema slides.number` |
-| `slides.quote` | a verbatim quote of a real answer, in parts «label :: text» | parts | `schema slides.quote` |
-| `slides.hero` | opening statement: a headline that rises word by word over a live background, optional picture behind it; fill pours a picture into the letters of the headline | title | `schema slides.hero` |
-| `slides.steps` | numbered steps that light up one by one with the narration: «Title :: text \| …» | items | `schema slides.steps` |
-| `slides.features` | a grid of two to six capabilities with icons that flip in one by one: «🚀 Title :: text \| …» | items | `schema slides.features` |
-| `slides.timeline` | milestones along a line that draws itself: «2024 :: text \| …» | items | `schema slides.timeline` |
-| `slides.counter` | figures that roll up like an odometer, a ring for percentages: «1200+ :: label \| 98% :: label» | values or value | `schema slides.counter` |
-| `slides.beforeafter` | two states of an interface in one frame: before on the left, after on the right, and a divider that travels across | image, after | `schema slides.beforeafter` |
-| `slides.perspective` | a screenshot on a screen in perspective, drawn with WebGL: the camera orbits it, a glint crosses it, a reflection lies below | image | `schema slides.perspective` |
-| `slides.parallax` | a screenshot that comes apart into panels at different depths: «x y w h @ depth \| …», the near ones move more | image, panels | `schema slides.parallax` |
-| `slides.chart` | a bar or line chart drawn from a CSV «label,value» beside the scenario: bars grow, a line draws itself, the peak lights up; type: race runs a bar chart race over the periods of a CSV «name,2020,2021,…» | data | `schema slides.chart` |
-| `slides.code` | code that types itself with syntax colours; from the scenario (code) or a file (file, lines), highlight lines | code or file | `schema slides.code` |
-| `slides.photo` | a picture with a slow push-in towards a point (Ken Burns) and an optional caption | image | `schema slides.photo` |
-| `slides.shot` | a screenshot inside a browser or phone frame that floats in 3D; a tall screenshot scrolls | image | `schema slides.shot` |
-| `slides.marquee` | an endless strip of logos or short labels that runs sideways, one row or two in opposite directions: «🟣 Notes \| 🟢 Photos \| …» — "many use it and the list goes on" | items | `schema slides.marquee` |
-| `slides.stack` | a deck of cards: the top one flies off on each beat and the deck springs forward: «Title :: text \| …» — one at a time, the rest waiting | items | `schema slides.stack` |
-| `slides.orbit` | icons circling the product on one or two orbits around the centre (kicker and title in the middle): «🟣 Notes \| 🟢 Photos \| …» — integrations, an ecosystem | items | `schema slides.orbit` |
-| `slides.chat` | a conversation that writes itself: bubbles pop in turn, before each answer the assistant shows «Thinking…» with a sheen running over it and skeleton bars: «you :: question \| bot :: answer \| …» | items | `schema slides.chat` |
-| `slides.carousel` | cards standing in a real 3D ring that turns to bring the next card forward on each beat: «🚀 Title :: text \| …» — a whole set with no start or end | items | `schema slides.carousel` |
-| `slides.globe` | a WebGL globe of dots that turns; from the first city arcs fly to the others in turn and ping where they land: «Berlin :: 52.5 13.4 \| Tokyo :: 35.7 139.7 \| …» (latitude longitude) | items | `schema slides.globe` |
-| `slides.wall` | a wall of screenshots tilted in 3D, its columns sliding past each other with the title over it: «images: a.png \| b.png \| c.png \| …» — the product is big, there are many screens | images | `schema slides.wall` |
-| `slides.cloud` | labels or icons on a turning sphere, near ones large and bright, far ones small and dim: «🟣 Notes \| 🟢 Photos \| …» — everything revolves around the product, in depth | items | `schema slides.cloud` |
-| `slides.shell` | a terminal that works: commands type themselves after a prompt, a spinner turns, output appears line by line: «$ npm test :: ✔ 302 passed \| …» — a developer product doing real work | items | `schema slides.shell` |
-| `slides.layers` | an exploded view of a screenshot: its panels («x y w h @ depth \| …») lift off in 3D, the camera tilts round the stack, and they settle back flat by the end | image, panels | `schema slides.layers` |
-| `slides.bento` | a bento grid: cells of different sizes, the first one large and the last ones wide so the grid closes, each tilting in from depth: «🚀 Title :: text \| …» — what matters most gets the most room | items | `schema slides.bento` |
-| `slides.card` | a trailer card: one to three words across the whole frame that slam in with a flash, a shake, a sheen over metal letters and rising sparks | title | `schema slides.card` |
-| `slides.titlecard` | the film's title: spaced capitals in the theme's accent with a metal sheen, a line above (kicker), a date below (body), a flare across the frame; « / » breaks the title into lines | title | `schema slides.titlecard` |
-| `slides.outro` | closing card: headline, one line, a call to action and an address; with image, a short line over the frame of the result | title | `schema slides.outro` |
-| `page` | a finished page: a saved interface snapshot or any self-contained HTML, whose own animations run on the scene's clock | page | `schema page` |
-| `video` | a finished video file instead of a drawn page: a live take, a screen recording or a supplied clip | file | `schema video` |
-| `report` | a page built by agentic-report from Markdown; composition/object/cue actions bind bN anchors to measured narration, a composition target fits its overview and automatic close-ups outside the caption lane, and other blocks use data-review-target or section id | report | `schema report` |
+| `slides.chapter` | animated opening or chapter with a clear headline and one explanatory sentence | title, body | `references/slides.md` |
+| `slides.compare` | a comparison in two columns: without and with, «Title (bad\|good\|plain) :: text \| item» | left, right | `references/slides.md` |
+| `slides.chain` | a chain of nodes joined by arrows, with a line about what goes back | nodes | `references/slides.md` |
+| `slides.number` | a large number with its label; several side by side, tags below | values or value | `references/slides.md` |
+| `slides.quote` | a verbatim quote of a real answer, in parts «label :: text» | parts | `references/slides.md` |
+| `slides.hero` | opening statement: a headline that rises word by word over a live background, optional picture behind it; fill pours a picture into the letters of the headline | title | `references/slides.md` |
+| `slides.steps` | numbered steps that light up one by one with the narration: «Title :: text \| …» | items | `references/slides.md` |
+| `slides.features` | a grid of two to six capabilities with icons that flip in one by one: «🚀 Title :: text \| …» | items | `references/slides.md` |
+| `slides.timeline` | milestones along a line that draws itself: «2024 :: text \| …» | items | `references/slides.md` |
+| `slides.counter` | figures that roll up like an odometer, a ring for percentages: «1200+ :: label \| 98% :: label» | values or value | `references/slides.md` |
+| `slides.beforeafter` | two states of an interface in one frame: before on the left, after on the right, and a divider that travels across | image, after | `references/slides.md` |
+| `slides.perspective` | a screenshot on a screen in perspective, drawn with WebGL: the camera orbits it, a glint crosses it, a reflection lies below | image | `references/slides.md` |
+| `slides.parallax` | a screenshot that comes apart into panels at different depths: «x y w h @ depth \| …», the near ones move more | image, panels | `references/slides.md` |
+| `slides.chart` | a bar or line chart drawn from a CSV «label,value» beside the scenario: bars grow, a line draws itself, the peak lights up; type: race runs a bar chart race over the periods of a CSV «name,2020,2021,…» | data | `references/slides.md` |
+| `slides.code` | code that types itself with syntax colours; from the scenario (code) or a file (file, lines), highlight lines | code or file | `references/slides.md` |
+| `slides.photo` | a picture with a slow push-in towards a point (Ken Burns) and an optional caption | image | `references/slides.md` |
+| `slides.shot` | a screenshot inside a browser or phone frame that floats in 3D; a tall screenshot scrolls | image | `references/slides.md` |
+| `slides.marquee` | an endless strip of logos or short labels that runs sideways, one row or two in opposite directions: «🟣 Notes \| 🟢 Photos \| …» — "many use it and the list goes on" | items | `references/slides.md` |
+| `slides.stack` | a deck of cards: the top one flies off on each beat and the deck springs forward: «Title :: text \| …» — one at a time, the rest waiting | items | `references/slides.md` |
+| `slides.orbit` | icons circling the product on one or two orbits around the centre (kicker and title in the middle): «🟣 Notes \| 🟢 Photos \| …» — integrations, an ecosystem | items | `references/slides.md` |
+| `slides.chat` | a conversation that writes itself: bubbles pop in turn, before each answer the assistant shows «Thinking…» with a sheen running over it and skeleton bars: «you :: question \| bot :: answer \| …» | items | `references/slides.md` |
+| `slides.carousel` | cards standing in a real 3D ring that turns to bring the next card forward on each beat: «🚀 Title :: text \| …» — a whole set with no start or end | items | `references/slides.md` |
+| `slides.globe` | a WebGL globe of dots that turns; from the first city arcs fly to the others in turn and ping where they land: «Berlin :: 52.5 13.4 \| Tokyo :: 35.7 139.7 \| …» (latitude longitude) | items | `references/slides.md` |
+| `slides.wall` | a wall of screenshots tilted in 3D, its columns sliding past each other with the title over it: «images: a.png \| b.png \| c.png \| …» — the product is big, there are many screens | images | `references/slides.md` |
+| `slides.cloud` | labels or icons on a turning sphere, near ones large and bright, far ones small and dim: «🟣 Notes \| 🟢 Photos \| …» — everything revolves around the product, in depth | items | `references/slides.md` |
+| `slides.shell` | a terminal that works: commands type themselves after a prompt, a spinner turns, output appears line by line: «$ npm test :: ✔ 302 passed \| …» — a developer product doing real work | items | `references/slides.md` |
+| `slides.layers` | an exploded view of a screenshot: its panels («x y w h @ depth \| …») lift off in 3D, the camera tilts round the stack, and they settle back flat by the end | image, panels | `references/slides.md` |
+| `slides.bento` | a bento grid: cells of different sizes, the first one large and the last ones wide so the grid closes, each tilting in from depth: «🚀 Title :: text \| …» — what matters most gets the most room | items | `references/slides.md` |
+| `slides.card` | a trailer card: one to three words across the whole frame that slam in with a flash, a shake, a sheen over metal letters and rising sparks | title | `references/slides.md` |
+| `slides.titlecard` | the film's title: spaced capitals in the theme's accent with a metal sheen, a line above (kicker), a date below (body), a flare across the frame; « / » breaks the title into lines | title | `references/slides.md` |
+| `slides.outro` | closing card: headline, one line, a call to action and an address; with image, a short line over the frame of the result | title | `references/slides.md` |
+| `page` | a finished page: a saved interface snapshot or any self-contained HTML, whose own animations run on the scene's clock | page | `references/video.md` |
+| `video` | a finished video file instead of a drawn page: a live take, a screen recording or a supplied clip | file | `references/video.md` |
+| `report` | a page built by agentic-report from Markdown; composition/object/cue actions bind bN anchors to measured narration, a composition target fits its overview and automatic close-ups outside the caption lane, and other blocks use data-review-target or section id | report | `references/video.md` |
 
 ## Effect families
 
 | Family | Actual accepted names | API and combinations |
 | --- | --- | --- |
-| Entrances | `rise`, `word`, `left`, `right`, `pop`, `wipe`, `track`, `line`, `tilt`, `zoom`, `fade`, `spin`, `fly`, `swing`, `jolt`, `flip3d`, `tilt3d`, `mask`, `bounce`, `fan` | enter:; help slides — grouped reveal, then reading |
-| Kinetic titles | `rise`, `spin`, `fly`, `slide`, `zoom`, `bounce`, `glitch`, `beat`, `aurora`, `sparkle`, `swarm`, `drop`, `wave`, `split`, `flip`, `blur`, `swirl`, `flap`, `arc` | text: or overlay.titles.style; help text — claim emphasis with a result |
-| Backgrounds | `grid`, `aurora`, `waves`, `particles`, `bokeh`, `rays`, `lamp`, `meteors`, `flicker`, `beams`, `warp`, `vortex`, `none` | background:; help slides — subordinate atmosphere |
-| Slide camera | `drift`, `push`, `still`, `dolly`, `pan`, `orbit3d`, `handheld` | move:; schema <kind> — supported fields differ by kind |
-| Idle motion | `wiggle`, `float`, `jitter`, `pulse` | alive:; help slides — keep it subordinate during reading |
-| Entrance curves | `standard`, `emphasized`, `expressive`, `spring`, `bouncy` | ease:; help slides — coordinate groups |
-| Group order | `start`, `center`, `edges`, `random` | wave:; help slides — related objects arrive together |
-| Transitions | `whip`, `zoom`, `wipe`, `cube`, `flip`, `glitch`, `dip`, `push`, `melt`, `leak`, `clock`, `curl`, `tiles`, `blur`, `mask`, `dots`, `pixelate`, `morph`, `cut` | transition:; help transitions — shared object, direction or deliberate change of topic |
+| Entrances | `rise`, `word`, `left`, `right`, `pop`, `wipe`, `track`, `line`, `tilt`, `zoom`, `fade`, `spin`, `fly`, `swing`, `jolt`, `flip3d`, `tilt3d`, `mask`, `bounce`, `fan` | enter:; references/slides.md — grouped reveal, then reading |
+| Kinetic titles | `rise`, `spin`, `fly`, `slide`, `zoom`, `bounce`, `glitch`, `beat`, `aurora`, `sparkle`, `swarm`, `drop`, `wave`, `split`, `flip`, `blur`, `swirl`, `flap`, `arc` | text: or overlay.titles.style; references/text.md — claim emphasis with a result |
+| Backgrounds | `grid`, `aurora`, `waves`, `particles`, `bokeh`, `rays`, `lamp`, `meteors`, `flicker`, `beams`, `warp`, `vortex`, `none` | background:; references/slides.md — subordinate atmosphere |
+| Slide camera | `drift`, `push`, `still`, `dolly`, `pan`, `orbit3d`, `handheld` | move:; Scene fields — supported fields differ by kind |
+| Idle motion | `wiggle`, `float`, `jitter`, `pulse` | alive:; references/slides.md — keep it subordinate during reading |
+| Entrance curves | `standard`, `emphasized`, `expressive`, `spring`, `bouncy` | ease:; references/slides.md — coordinate groups |
+| Group order | `start`, `center`, `edges`, `random` | wave:; references/slides.md — related objects arrive together |
+| Transitions | `whip`, `zoom`, `wipe`, `cube`, `flip`, `glitch`, `dip`, `push`, `melt`, `leak`, `clock`, `curl`, `tiles`, `blur`, `mask`, `dots`, `pixelate`, `morph`, `cut` | transition:; references/transitions.md — shared object, direction or deliberate change of topic |
 
 ## Overlay families
 
-All overlays share scene time. Targets on pages follow material geometry; frame text is drawn at output size. A real capture is evidence; actions on a saved page are reconstruction. See `help overlay` for numeric limits, anchors and compatibility.
+All overlays share scene time. Targets on pages follow material geometry; frame text is drawn at output size. A real capture is evidence; actions on a saved page are reconstruction. See `references/overlay.md` for numeric limits, anchors and compatibility.
 
 | Family | Recognized keys (constraints in help) | API |
 | --- | --- | --- |
-| `pointer` | `at`, `x`, `y`, `click`, `magnet`, `drag` | `help overlay` |
-| `cards` | `at`, `title`, `body`, `position`, `hold`, `reveal`, `motion`, `from`, `enter`, `exit` | `help overlay` |
-| `camera` | `at`, `hold`, `target`, `area`, `scale`, `move`, `return`, `keep`, `shape`, `blur`, `desaturate`, `ring`, `dim`, `pan`, `follow`, `style` | `help overlay` |
-| `titles` | `at`, `text`, `style`, `position`, `hold` | `help overlay` |
-| `lower` | `at`, `title`, `subtitle`, `side`, `reveal`, `hold` | `help overlay` |
-| `callouts` | `at`, `text`, `target`, `area`, `point`, `side`, `hold` | `help overlay` |
-| `stickers` | `at`, `emoji`, `image`, `text`, `target`, `area`, `point`, `size`, `motion`, `rotate`, `hold` | `help overlay` |
-| `marks` | `at`, `kind`, `target`, `area`, `point`, `from`, `draw`, `color`, `hold` | `help overlay` |
-| `glints` | `at`, `target`, `area`, `hold` | `help overlay` |
-| `bursts` | `at`, `kind`, `target`, `area`, `point`, `seed`, `count`, `hold` | `help overlay` |
-| `loupe` | `at`, `target`, `area`, `point`, `scale`, `size`, `hold`, `place` | `help overlay` |
-| `boops` | `at`, `target`, `kind`, `hold` | `help overlay` |
-| `pings` | `at`, `target`, `area`, `point`, `hold` | `help overlay` |
-| `toasts` | `at`, `title`, `body`, `icon`, `hold` | `help overlay` |
-| `ease` | named curve | `help overlay` |
-| `actions` | `at`, `target`, `kind`, `class`, `order`, `glide`, `kinetic`, `style` | `help overlay` |
-| `torch` | `at`, `hold`, `size` | `help overlay` |
-| `thinking` | `at`, `hold`, `text`, `lines`, `target`, `area`, `point` | `help overlay` |
+| `pointer` | `at`, `x`, `y`, `click`, `magnet`, `drag` | `references/overlay.md` |
+| `cards` | `at`, `title`, `body`, `position`, `hold`, `reveal`, `motion`, `from`, `enter`, `exit` | `references/overlay.md` |
+| `camera` | `at`, `hold`, `target`, `area`, `scale`, `move`, `return`, `keep`, `shape`, `blur`, `desaturate`, `ring`, `dim`, `pan`, `follow`, `style` | `references/overlay.md` |
+| `titles` | `at`, `text`, `style`, `position`, `hold` | `references/overlay.md` |
+| `lower` | `at`, `title`, `subtitle`, `side`, `reveal`, `hold` | `references/overlay.md` |
+| `callouts` | `at`, `text`, `target`, `area`, `point`, `side`, `hold` | `references/overlay.md` |
+| `stickers` | `at`, `emoji`, `image`, `text`, `target`, `area`, `point`, `size`, `motion`, `rotate`, `hold` | `references/overlay.md` |
+| `marks` | `at`, `kind`, `target`, `area`, `point`, `from`, `draw`, `color`, `hold` | `references/overlay.md` |
+| `glints` | `at`, `target`, `area`, `hold` | `references/overlay.md` |
+| `bursts` | `at`, `kind`, `target`, `area`, `point`, `seed`, `count`, `hold` | `references/overlay.md` |
+| `loupe` | `at`, `target`, `area`, `point`, `scale`, `size`, `hold`, `place` | `references/overlay.md` |
+| `boops` | `at`, `target`, `kind`, `hold` | `references/overlay.md` |
+| `pings` | `at`, `target`, `area`, `point`, `hold` | `references/overlay.md` |
+| `toasts` | `at`, `title`, `body`, `icon`, `hold` | `references/overlay.md` |
+| `ease` | named curve | `references/overlay.md` |
+| `actions` | `at`, `target`, `kind`, `class`, `order`, `glide`, `kinetic`, `style` | `references/overlay.md` |
+| `torch` | `at`, `hold`, `size` | `references/overlay.md` |
+| `thinking` | `at`, `hold`, `text`, `lines`, `target`, `area`, `point` | `references/overlay.md` |
 
 ## Scene fields
 
 | Field | Accepted authoring form |
 | --- | --- |
+| `state` | page state passed to window.screencast.state at load time |
 | `title` | text |
 | `kicker` | text over the title |
 | `body` | text |
@@ -136,7 +137,7 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 | `map` | globe \| flat — a turning globe (default) or a flat map of dots with the same arcs |
 | `spark` | 1 3 2 5 \| 4 3 5 — a small line under each counter value, one series per value |
 | `label` | text |
-| `report` | page.md — rebuilt by agentic-report; composition cues use measured bN narration anchors; a composition target fits the complete stage with room for captions (help composition) |
+| `report` | page.md — rebuilt by agentic-report; composition cues use measured bN narration anchors; a composition target fits the complete stage with room for captions (docs/reference.md) |
 | `page` | pages/app.html |
 | `pageVertical` | pages/app.vertical.html — replaces page in a vertical build (pageVertical.en for English) |
 | `target` | CSS selector the scene frames |
@@ -145,27 +146,27 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 | `focus` | CSS selector @ anchor \| … |
 | `zoom` | scale, e.g. 1.2 |
 | `spotFrom` | when the spot starts, or none for an unobstructed view |
-| `freezeAt` | seconds or @mark |
-| `speed` | [{"from":1,"to":2.5,"rate":0.5,"ramp":0.3,"interpolate":true},{"at":4,"hold":2}] — clip seconds or @marks  (help overlay); on slides.marquee, points a second, 20–600 |
+| `freezeAt` | playback seconds after edits, or @mark with an optional offset in recording seconds |
+| `speed` | [{"from":1,"to":2.5,"rate":0.5,"ramp":0.3,"interpolate":true},{"at":4,"hold":2}] — clip seconds or @marks  (references/overlay.md); on slides.marquee, points a second, 20–600 |
 | `autoZoom` | true \| {"scale":1.8,"hold":1.2,"size":0.36,"follow":"cursor"}; portrait conversion establishes the full capture before entering the focus path |
 | `from` | clip second or @mark where the piece starts |
 | `to` | clip second or @mark where the piece ends |
 | `fit` | contain (default: the whole clip, bars of the theme's letterbox colour) or cover [x y]: fill the frame, keep the point x y (shares of the clip, 0.5 0.5 = centre) |
 | `tail` | seconds after the speech |
-| `overlay` | {"cards":[…],"camera":[…],"titles":[…],…}; at is seconds, b2+0.5, b3.end or 40%  (help overlay) |
+| `overlay` | {"cards":[…],"camera":[…],"titles":[…],…}; at is seconds, b2+0.5, b3.end or 40%  (references/overlay.md) |
 | `duration` | seconds (a silent scene needs it) |
 | `part` | name of the part the scene starts |
 | `transition` | kind [seconds], cut, dip [seconds] [colour], push\|whip [seconds] [left\|right\|up\|down], or {"kind","duration","sound","snap","element","color","direction","at"} |
 | `fade` | none, seconds, or {"in":…,"out":…}: the fades at the scene's edges (default about 0.3 s each) |
-| `align` | top \| center \| bottom \| fill: where a slide's content stands by height (help slides) |
+| `align` | top \| center \| bottom \| fill: where a slide's content stands by height (references/slides.md) |
 | `speechAt` | seconds from the scene's start where the narration begins (a hit first, the voice after it) |
-| `captions` | bottom \| top \| middle \| auto: where this scene's subtitles stand, over captions.position  (help text) |
-| `flash` | anchors «b2 \| 1.5s \| m16» or [{"at","length","strength"}]: the frame lights up in the theme's flash colour and dies out  (help overlay) |
-| `shake` | anchors «b2 \| 1.5s \| m16» or [{"at","length","strength"}]: the frame jolts and settles  (help overlay) |
-| `rgb` | anchors «b2 \| 1.5s \| m16» or [{"at","length","strength"}]: the colour channels split and come back together  (help overlay) |
-| `music` | stop [anchor] or {"file","at","from","level","duck","fadeIn","fadeOut"}: a new bed or a music stop from this scene  (help sound) |
-| `sfx` | [{"at":"b2","file":"click.wav","gain":-6,"from":0.2,"length":1,"fadeOut":0.2,"duck":12,"duckAll":false}]  (help sound) |
-| `spotlight` | selector @ b2 [.. b2.end] \| … or JSON with area, card, slow, scale (1: no push-in), ring, dim  (help overlay) |
+| `captions` | bottom \| top \| middle \| auto: where this scene's subtitles stand, over captions.position  (references/text.md) |
+| `flash` | anchors «b2 \| 1.5s \| m16» or [{"at","length","strength"}]: the frame lights up in the theme's flash colour and dies out  (references/overlay.md) |
+| `shake` | anchors «b2 \| 1.5s \| m16» or [{"at","length","strength"}]: the frame jolts and settles  (references/overlay.md) |
+| `rgb` | anchors «b2 \| 1.5s \| m16» or [{"at","length","strength"}]: the colour channels split and come back together  (references/overlay.md) |
+| `music` | stop [anchor] or {"file","at","from","level","duck","fadeIn","fadeOut"}: a new bed or a music stop from this scene  (references/sound.md) |
+| `sfx` | [{"at":"b2","file":"click.wav","gain":-6,"from":0.2,"length":1,"fadeOut":0.2,"duck":12,"duckAll":false}]  (references/sound.md) |
+| `spotlight` | selector @ b2 [.. b2.end] \| … or JSON with area, card, slow, scale (1: no push-in), ring, dim  (references/overlay.md) |
 | `theme` | name or {"preset":name,"scheme":"light\|dark","--var":value} |
 | `stills` | b2+0.3 :: what to check \| 80% \| @done |
 
@@ -173,6 +174,12 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 
 | Field | Authoring form |
 | --- | --- |
+| `page` | default HTML file for page scenes |
+| `data` | mapping shared by prose and page scripts |
+| `genre` | optional motion starter family |
+| `direction` | motion profile |
+| `effects` | true or false for motion scenes |
+| `sound` | motion music and accents, or false |
 | `voice` | {"engine":"stub\|say\|recorded\|…","name":…,"cps":15} |
 | `tail` | seconds after each scene's speech |
 | `providers` | {"name":"./provider.js"} |
@@ -180,7 +187,7 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 | `encode` | {"crf":18,"preset":"medium","pix":"yuv420p","audio":"192k"} |
 | `theme` | name or {"preset":name,"--var":value} |
 | `scheme` | light \| dark — the scheme of every named theme in the film (default: each theme's own) |
-| `pronounce` | ru-latin \| ru-abbr \| scenario-relative JSON file \| {"say":{"CanvasStage":"канвас стейдж"}}; schema pronounce describes rules, script --speech previews them |
+| `pronounce` | ru-latin \| ru-abbr \| scenario-relative JSON file \| {"say":{"CanvasStage":"канвас стейдж"}} |
 | `lang` | ru \| en \| … |
 | `captions` | {"style":"bar\|subtitle\|karaoke\|none","everywhere":true,"srt":true,"size":1.25,"look":"outline\|plate","position":"bottom\|top\|middle\|auto"} |
 | `pip` | {"file":"me.mp4","corner":…,"size":…,"from":…,"to":…} |
@@ -189,7 +196,7 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 | `sfx` | [{"at":"12.5s"\|"m16","file":"hit.wav"}] |
 | `loudness` | LUFS target, -30…-8 |
 | `audio` | false — the film without a sound track |
-| `flow` | auto — every seam without its own transition gets a connected one (help transitions) |
+| `flow` | auto — every seam without its own transition gets a connected one |
 | `motionBlur` | true \| {"samples":6,"shutter":0.5} |
 | `format` | landscape \| vertical \| square |
 | `zone` | platform (default: the feed's buttons kept clear, Reels, Shorts, TikTok) \| plain (watched outside a feed: even margins) |
@@ -209,11 +216,11 @@ These are buildable sources, not prescribed stories. The atlas previews use illu
 - [example/idea-video.md](../example/idea-video.md)
 - [example/interface-overview/story.md](../example/interface-overview/story.md)
 - [example/kinetic-video.md](../example/kinetic-video.md)
-- [example/motion/kinetic-typography.cinematic.json](../example/motion/kinetic-typography.cinematic.json)
-- [example/motion/masked-reveal.cinematic.json](../example/motion/masked-reveal.cinematic.json)
-- [example/motion/mechanism-data.cinematic.json](../example/motion/mechanism-data.cinematic.json)
-- [example/motion/transformation-continuity.cinematic.json](../example/motion/transformation-continuity.cinematic.json)
-- [example/motion/vertical-reel.cinematic.json](../example/motion/vertical-reel.cinematic.json)
+- [example/motion/kinetic-typography.md](../example/motion/kinetic-typography.md)
+- [example/motion/masked-reveal.md](../example/motion/masked-reveal.md)
+- [example/motion/mechanism-data.md](../example/motion/mechanism-data.md)
+- [example/motion/transformation-continuity.md](../example/motion/transformation-continuity.md)
+- [example/motion/vertical-reel.md](../example/motion/vertical-reel.md)
 - [example/story.md](../example/story.md)
 - [example/storytelling/story.md](../example/storytelling/story.md)
 - [example/technical-views/cycle-story.md](../example/technical-views/cycle-story.md)
@@ -234,11 +241,9 @@ These are buildable sources, not prescribed stories. The atlas previews use illu
 
 ## Operation and capture routes
 
-CLI commands from the actual dispatcher: `help`, `check-code-page`, `code-fragment`, `handover`, `atlas`, `craft`, `version`, `script`, `scenes`, `delivery`, `plan`, `build`, `slides`, `order`, `check`, `verify`, `paths`, `voice-check`, `provider-check`, `record`, `snapshot`, `animatic`, `schema`, `new`, `web`, `lint`, `frames`, `sheet`, `theme`, `voices`.
+CLI commands from the actual dispatcher: `review`, `build`, `record`, `snapshot`, `animatic`, `new`, `web`, `frames`, `sheet`, `theme`, `voices`.
 
-Help topics: `help video`, `help capture`, `help overlay`, `help themes`, `help slides`, `help vertical`, `help text`, `help transitions`, `help sound`, `help voice`, `help cinematic`, `help web`, `help knowledge`, `help workflows`, `help directing`, `help combinations`, `help atlas`, `help composition`.
-
-Public functions from `agentic-screencast/capture`: `capturePage`, `recordTake`, `trimBlankStart`. Read `help capture` and the [recording contract](reference.md#recording-real-actions); [live-capture.mjs](../example/live-capture.mjs) is the executable capture example. A narrative voice recording and a product screen capture are different inputs.
+Public functions from `agentic-screencast/capture`: `capturePage`, `recordTake`, `trimBlankStart`. Read `references/capture.md` and the [recording contract](reference.md#recording-real-actions); [live-capture.mjs](../example/live-capture.mjs) is the executable capture example. A narrative voice recording and a product screen capture are different inputs.
 
 
 ## Preview and composition limits

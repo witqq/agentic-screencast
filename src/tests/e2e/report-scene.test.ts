@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 // Сначала реестр поставщиков: он и `source.ts` ссылаются друг на друга, как в самой команде.
 import { BUILTIN } from "../../provider/index.js";
+import { reviewCompositions } from "../../provider/report.js";
 
 const reportProvider = BUILTIN.report!;
 
@@ -19,7 +20,6 @@ const [major, minor] = process.versions.node.split(".").map(Number) as [number, 
 const nodeOk = major > 24 || (major === 24 && minor >= 18);
 
 const REPORT = `---
-contractVersion: 1
 title: Release
 language: en
 ---
@@ -31,15 +31,35 @@ Builds are **38% faster** after the cache moved next to the sources.
 ::::::
 `;
 
-test("an older compiler is refused before it can silently ignore scene defaults", () => {
+test("the scene builder and visual script reject unsupported Report compilers before loading them", async () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-report-old-"));
   const compiler = join(dir, "node_modules", "agentic-report");
   mkdirSync(compiler, { recursive: true });
-  writeFileSync(join(compiler, "package.json"), JSON.stringify({ version: "0.19.0", type: "module", exports: { ".": "./index.js" } }));
   writeFileSync(join(compiler, "index.js"), "throw new Error('The incompatible compiler must not run');\n");
   writeFileSync(join(dir, "report.md"), REPORT);
-  assert.throws(() => reportProvider.page!({ id: "r", provider: "report", kind: "report", fields: { report: "report.md" } } as never,
-    join(dir, "slides"), { dir } as never), /need agentic-report >=0\.20\.0; found 0\.19\.0/u);
+  const fields = { report: "report.md" };
+  for (const version of ["0.19.0", "0.20.0", "0.21.9", "0.22.0-rc.1", "0.25.0", "1.0.0-rc.1"]) {
+    writeFileSync(join(compiler, "package.json"), JSON.stringify({ version, type: "module", exports: { ".": "./index.js" } }));
+    const refused = (error: unknown) => error instanceof Error && error.message.includes("need agentic-report >=1.0.0. Found " + version);
+    assert.throws(() => reportProvider.page!({ id: "r", provider: "report", kind: "report", fields } as never,
+      join(dir, "slides"), { dir } as never), refused);
+    await assert.rejects(reviewCompositions(dir, fields), refused);
+  }
+});
+
+test("Report 1.0 must supply the actual build inputs even when inspection could list different files", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-report-inputs-"));
+  const compiler = join(dir, "node_modules", "agentic-report");
+  mkdirSync(compiler, { recursive: true });
+  writeFileSync(join(compiler, "package.json"), JSON.stringify({ version: "1.0.0", type: "module", exports: { ".": "./index.js" } }));
+  writeFileSync(join(compiler, "index.js"), `
+    import { writeFileSync } from "node:fs";
+    export function buildReport({output}) { writeFileSync(output, "page"); return {}; }
+    export function inspectReport() { return {projectPath: ".", sourceFiles: ["different.md"]}; }
+  `);
+  writeFileSync(join(dir, "report.md"), REPORT);
+  assert.throws(() => reportProvider.page!({ id: "r", fields: { report: "report.md" } } as never,
+    dir, { dir } as never), /Report compiler must supply its source files/);
 });
 
 test("report scene defaults accept plain Markdown and preserve author metadata", { skip: nodeOk ? false : "agentic-report needs Node 24.18+" }, () => {
@@ -114,13 +134,15 @@ test("report camera targets retain the authored report's identity across builds"
   symlinkSync("actual.md", join(dir, "alias.md"));
   const { buildReport } = await import("agentic-report");
   const original = join(dir, "original.html");
-  await buildReport({ input, output: original, format: "single-file" });
+  const { sourceFiles } = await buildReport({ input, output: original, format: "single-file" });
   const targets = (html: string) => [...html.matchAll(/\bdata-review-target="([^"]+)"/gu)].map((match) => match[1]);
   const expected = targets(readFileSync(original, "utf8"));
   assert.ok(expected.length > 2, "the comparison includes implicit targets as well as the explicit section");
   const scene = { id: "r", provider: "report", kind: "report", fields: { report: "report.md" } } as never;
   for (let build = 0; build < 2; build++) {
-    const page = reportProvider.page!(scene, join(dir, "slides"), { dir } as never);
+    const inputs: string[] = [];
+    const page = reportProvider.page!(scene, join(dir, "slides"), { dir, recordInputs: files => inputs.push(...files) });
+    assert.deepEqual(inputs, sourceFiles);
     assert.deepEqual(targets(readFileSync(page, "utf8")), expected,
       "scene defaults preserve the original compiler's targets, not just repeatable substitute targets");
   }

@@ -1,6 +1,6 @@
 # Vertical short video: Reels, Shorts, TikTok, VK Clips
 
-Start from where the film will play. For a messenger, private pitch or embedded portrait story, use `zone: plain` and give the material time to register. For a feed, reserve space for its controls with `zone: platform`. A 9:16 request alone sets neither the pace nor the duration. Use `agentic-screencast help vertical` for framing controls.
+Start from where the film will play. For a messenger, private pitch or embedded portrait story, use `zone: plain` and give the material time to register. For a feed, reserve space for its controls with `zone: platform`. A 9:16 request alone sets neither the pace nor the duration. Use `references/vertical.md` for framing controls.
 
 The platform figures below describe the cited sources. Check the destination’s current requirements when publishing. Treat third-party measurements as estimates.
 
@@ -69,14 +69,13 @@ Two conservative zones for one master, each margin the worst of all platforms on
 
 The bottom-right corner is covered on every platform, so both zones lean left [2][9][10][30].
 Check the applicable zone using the layout and report warnings. Before an authorized publication,
-the owner can check the platform's presentation [2][3][4]. Agent preview follows the
-[media permissions](workflows.md#technical-verification-and-handoff).
+the owner can check the platform's presentation [2][3][4]. Check the [local preview](workflows.md#technical-verification-and-handoff) at phone size.
 
 **These zones are for a feed only.** A vertical film sent in a messenger, shown to colleagues on a
 phone or embedded in a page has no buttons over it, and the feed's zone only shrinks the text and
 pushes the space for it to the left. Decide where the film will be watched before laying it out: in
 a feed keep the working zone; outside one keep even margins at the sides and small ones at the top
-and bottom (`zone: plain` in the tool, `help vertical`). Where the subtitles go when the lower part of
+and bottom (`zone: plain` in the tool, `references/vertical.md`). Where the subtitles go when the lower part of
 the frame carries the subject is film craft rule 53.
 
 ## Story shape of a short
@@ -157,7 +156,7 @@ rather than one shot [14].
 - Word-by-word (karaoke) highlighting is widely recommended by caption tools but no public A/B test
   shows a retention gain; a 2024 study called it "useful but distracting" [28]. If you use it, sync
   it to words — uniform stretching across a phrase is noticed at once [28]. The tool times karaoke
-  words by their length, not by recognising speech (`help text`): a synthesised voice at an even pace
+  words by their length, not by recognising speech (`references/text.md`): a synthesised voice at an even pace
   stays close. Compare the prepared text and measured beat length with the expected word weighting.
   A human can check any remaining reading question at the intended viewing size.
 
@@ -191,7 +190,7 @@ When the location of a detail matters, establish the relevant application viewpo
 - Record at a resolution where labels stay sharp: zoom cannot rescue a blurred source; 720p+ gave
   +312% conversion in TikTok ads [14][36]. A take's video is as many pixels wide as its viewport
   is in CSS pixels, so a phone layout at 390 CSS px records a 390 px picture unless the take is
-  given a scale (`help capture`); probe three seconds first (film craft 55).
+  given a scale (`references/capture.md`); probe three seconds first (film craft 55).
 
 ## Architecture and real interfaces on a phone
 
@@ -240,26 +239,23 @@ bottom along the tall axis; a colour code needs a shape or a label beside it, li
 3:1 contrast and text 4.5:1 [57][58], and a 1–2 px line of a desktop diagram vanishes at phone
 scale — draw arrows 6–8 px wide in the frame.
 
-**Pace and shape.** State the point in the first three seconds [47]; name the components, then
-3–6 built segments of 15–30 s, each ending on a pause over the finished part, then the whole flow
-once — one to three minutes; engagement with instructional video peaks at about six minutes
-whatever its length, and fast speech is followed when the picture carries the same content [45].
+**Pace and shape.** Introduce the task and any starting state the viewer needs. Follow one change at a time, pausing where the viewer needs to inspect the result. Revisit the whole flow if it helps connect the parts. The three-second figure concerns advertising [47]. Use the instructional viewing data [45] as context when setting a pace for this audience.
 
 **In the tool.** The rules above map onto: the build's `legibility` report, which names every focus
 whose text is under 48 px, and its `small` report, which names every line of a built-in slide under
-the 36 px floor for secondary text (`help vertical`); a push-in (`spotlight`), `"pan": true` along a wide
-subject and `overlay.loupe` for one detail (`help overlay`, `help text`); a diagram built on the
+the 36 px floor for secondary text (`references/vertical.md`); a push-in (`spotlight`), `"pan": true` along a wide
+subject and `overlay.loupe` for one detail (`references/overlay.md`, `references/text.md`); a diagram built on the
 narration's beats as a `page` of your own — its elements carry `data-at` anchors and
-`window.renderAt(t)` draws them, as `help video` shows under `page` — or a slide that enters its
-items one by one (`help slides`); a spotlight per beat walking the flow, consecutive focuses travelling without a
-return to the overview (`help overlay`). For one scenario shipped in landscape and portrait,
+`window.renderAt(t)` draws them, as `references/video.md` shows under `page` — or a slide that enters its
+items one by one (`references/slides.md`); a spotlight per beat walking the flow, consecutive focuses travelling without a
+return to the overview (`references/overlay.md`). For one scenario shipped in landscape and portrait,
 give a `page` scene both `page: pages/diagram.html` and
 `pageVertical: pages/diagram.vertical.html`; add `.en` variants for translated pages.
 The portrait page replaces the landscape page in a vertical build instead of being cropped.
 Lay it out in frame pixels so the text the viewer must read reaches at least 48 px, then
 use the source, sampled legibility and delivery measurements. The report's size alone does not
 prove that subtitles leave the page visible. A live take of your own product recorded at
-a phone-width viewport reflows instead of being zoomed (`help capture`). For automatic landscape-to-portrait conversion, pages and capture takes first fit their complete source viewport into the frame, then smoothly enter the existing focus path; opening actions keep their recorded times. Captions remain at output size. An unmarked supplied clip keeps its previous crop behavior, so establish a UI clip explicitly with `contain` or `device`. See [automatic vertical overview](directed-scenes.md#automatic-vertical-overview) and the [buildable example](../example/interface-overview/README.md).
+a phone-width viewport reflows instead of being zoomed (`references/capture.md`). For automatic landscape-to-portrait conversion, pages and capture takes first fit their complete source viewport into the frame, then smoothly enter the existing focus path; opening actions keep their recorded times. Captions remain at output size. An unmarked supplied clip keeps its previous crop behavior, so establish a UI clip explicitly with `contain` or `device`. See [automatic vertical overview](directed-scenes.md#automatic-vertical-overview) and the [buildable example](../example/interface-overview/README.md).
 
 For
 a landscape take used in a portrait film, `autoZoom: {"follow":"cursor"}`
@@ -298,7 +294,7 @@ ffmpeg joins the frames and the sound into one file.
 
 The tool side of everything above — `format: vertical` and its safe zone, a landscape scenario built
 vertical with `build --format vertical`, the slides' portrait grid, the checks — is in
-`agentic-screencast help vertical`; the size the subtitles are drawn at is in `help text`. The skeleton
+`references/vertical.md`; the size the subtitles are drawn at is in `references/text.md`. The skeleton
 of a vertical short is `agentic-screencast new reel` ([`templates/reel.md`](../templates/reel.md)).
 
 ## Sources

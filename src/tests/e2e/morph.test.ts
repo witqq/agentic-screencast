@@ -42,7 +42,7 @@ page: b.html
 duration: 3
 transition: {"kind":"morph","element":"#card","duration":1}
 `);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-500));
   const report = JSON.parse(r.stdout) as { transitions: Array<{ kind: string; renderer: string; at: number; duration: number }> };
@@ -92,7 +92,7 @@ test("morph selects the visible element when an earlier view has the same id", (
     + `frame: {"width":320,"height":180,"fps":10,"scale":1}\n\n`
     + `## a · page\npage: a.html\nduration: 2\n\n## b · page\npage: b.html\nduration: 2\n`
     + `transition: {"kind":"morph","element":"#card","duration":0.6}\n`);
-  const result = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
+  const result = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(result.status, 0, result.stderr.slice(-600));
   const report = JSON.parse(result.stdout) as { transitions: Array<{ at: number; duration: number; renderer: string }> };

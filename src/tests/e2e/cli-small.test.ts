@@ -1,3 +1,5 @@
+import { parseSource } from "../../source.js";
+import { filmMarkdown } from "../../film-markdown.js";
 // Мелочи CLI: язык заготовки, язык описаний в schema, высота голоса.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,23 +13,23 @@ import { recordingPath } from "../../voice/recorded.js";
 
 const require = createRequire(import.meta.url);
 const ffmpeg = require("ffmpeg-static") as string;
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 
 test("an original title keeps the chosen frame and exposes the cinematic direction without the sample story", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-title-"));
   const run = (...args: string[]) => execFileSync("node", [ENTRY, ...args], {cwd:dir, encoding:"utf8"});
   run("new", "pitch", "--title", "A < B", "--cinematic", "--format", "vertical");
   assert.match(readFileSync(join(dir, "title.html"), "utf8"), /A &lt; B/u);
-  const plan = JSON.parse(run("plan"));
+  const plan = JSON.parse(run("build","--check"));
   assert.equal(plan.format, "vertical");
   assert.equal(plan.scenes.length, 1);
   assert.equal(plan.scenes[0].directionFrom, "genre");
-  const source = join(dir, "film.cinematic.json");
-  const film = JSON.parse(readFileSync(source, "utf8"));
+  const source = join(dir, "story.md");
+  const film = parseSource(source).cinematicFilm!;
   film.direction = "editorial";
   film.scenes[0].direction = "technical";
-  writeFileSync(source, JSON.stringify(film));
-  const scene = JSON.parse(run("plan")).scenes[0];
+  writeFileSync(source, filmMarkdown(film));
+  const scene = JSON.parse(run("build","--check")).scenes[0];
   assert.deepEqual([scene.direction,scene.directionFrom], ["technical","scene"]);
 });
 
@@ -41,20 +43,20 @@ test("new --lang writes the film's language into the skeleton", () => {
 
 test("a CLI file error follows the requested run language", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-cli-language-"));
-  const run = (args: string[]) => spawnSync("node", [ENTRY, "build", "--pitch", "missing.json", ...args],
+  const run = (args: string[]) => spawnSync("node", [ENTRY, "build","--details", "--source", "missing.md", ...args],
     { cwd: dir, encoding: "utf8", env: { ...process.env, LANG: "en_US.UTF-8", AGENTIC_SCREENCAST_LANG: "en" } });
   const en = run([]), ru = run(["--lang", "ru"]);
   assert.equal(en.status, 2);
   assert.equal(ru.status, 2);
-  assert.match(en.stderr, /scene file not found: missing\.json\nThe tool input is a scenario file/);
-  assert.match(ru.stderr, /файл сцен не найден: missing\.json\nВход инструмента — файл сценария/);
+  assert.match(en.stderr, /source missing\.md: file not found/);
+  assert.match(ru.stderr, /источник missing\.md: файл не найден/);
 });
 
 test("build validates voice settings in the scenario's language", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-build-language-"));
   const story = `# Film\nlang: ru\nvoice: {"engine":"stub","name":"silent","pitch":30}\n\n## one · slides.number\nvalues: 1 :: item\n\nA spoken beat.\n`;
   writeFileSync(join(dir, "story.md"), story);
-  const run = () => spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "film.mp4"],
+  const run = () => spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "film.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home"), LANG: "en_US.UTF-8" } });
   const ru = run();
   assert.equal(ru.status, 2);
@@ -73,7 +75,7 @@ test("new --format vertical gives a phone skeleton: the zone to decide and the p
   assert.match(text, /^format: vertical\nzone: platform$/m);
   assert.match(text, /^voice: \{"engine":"stub","name":"silent","cps":13\}$/m, "13 characters a second, the phone pace of docs/vertical-video.md");
   writeFileSync(join(dir, "story.md"), text.replace("zone: platform", "zone: platform\nframe: {\"fps\":5}"));
-  const b = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
+  const b = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(b.status, 0, b.stderr.slice(-500));
   const plain = spawnSync("node", [ENTRY, "new", "explainer", "--out", "h.md"], { cwd: dir, encoding: "utf8" });
   assert.equal(plain.status, 0);
@@ -96,7 +98,7 @@ test("pitch shifts a beat's voice by semitones and keeps its length", () => {
   writeFileSync(join(dir, "p.html"), "<html><body style='margin:0;background:#222'></body></html>");
   const build = (pitch: string): { beat: number; crossings: number } => {
     writeFileSync(join(dir, "story.md"), `# P\nlang: en\nvoice: {"engine":"recorded","dir":"${recs}"${pitch}}\nframe: {"width":160,"height":90,"fps":10,"scale":1}\n\n## one · page\npage: p.html\n\n${line}\n`);
-    const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+    const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
       { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr);
     const rep = JSON.parse(r.stdout) as { beats: Array<{ spoken: number }> };
@@ -110,7 +112,7 @@ test("pitch shifts a beat's voice by semitones and keeps its length", () => {
   assert.ok(Math.abs(low.beat - plain.beat) < 0.05, `the beat keeps its length (${plain.beat} → ${low.beat})`);
   assert.ok(Math.abs(low.crossings / plain.crossings - 0.5) < 0.08, `an octave down halves the fundamental (${plain.crossings} → ${low.crossings} crossings a second)`);
   writeFileSync(join(dir, "story.md"), readFileSync(join(dir, "story.md"), "utf8").replace('"pitch":-12', '"pitch":30'));
-  const bad = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
+  const bad = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.match(bad.stderr, /voice\.pitch: expected semitones from -12 to 12/);
 });
 
@@ -135,7 +137,7 @@ test("a silent render preserves film-wide visuals and skips the declared soundtr
     "The second state.",
     "~ The second state.",
   ].join("\n"));
-  const run = spawnSync(process.execPath, [ENTRY, "build", "story.md", "--narration", "silent", "--out", "silent.mp4"],
+  const run = spawnSync(process.execPath, [ENTRY, "build","--details", "story.md", "--narration", "silent", "--out", "silent.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(run.status, 0, run.stderr);
   const receipt = JSON.parse(run.stdout);

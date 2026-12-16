@@ -1,6 +1,6 @@
 {
   "name": "agentic-screencast",
-  "version": "2.4.1",
+  "version": "4.1.1",
   "type": "module",
   "description": "A video-building CLI for AI agents: declarative scenarios, narration, reproducible frames and MP4 output.",
   "author": {
@@ -33,6 +33,12 @@
       "types": "./dist/capture.d.ts",
       "import": "./dist/capture.js"
     },
+    "./diagnostics": {"types":"./dist/diagnostics.d.ts","import":"./dist/diagnostics.js"},
+    "./compiler": {"types":"./dist/compiler.d.ts","import":"./dist/compiler.js"},
+    "./page": {
+      "types": "./dist/page.d.ts",
+      "import": "./dist/page.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -48,12 +54,9 @@
     "e2e": "npm run build && npm run e2e:tests && npm run suite && npm run site:check",
     "suite": "node --import ./dist/tests/locale.js dist/tests/suite.js",
     "matrix:transitions": "node --import ./dist/tests/locale.js dist/tests/transitions-matrix.js",
-    "check": "node dist/agentic-screencast.js check",
-    "verify": "node dist/agentic-screencast.js verify",
     "voices": "node dist/agentic-screencast.js voices",
     "test": "npm run build && npm run types && npm run lint && npm run unit",
     "voice-check": "node dist/voice-check.js",
-    "schema": "node dist/agentic-screencast.js schema",
     "record": "node dist/agentic-screencast.js record",
     "pack:check": "npm run build && node scripts/check-package.mjs",
     "history:check": "node scripts/check-public-history.mjs",
@@ -73,7 +76,9 @@
     "ffmpeg-static": "5.3.0",
     "playwright": "1.66.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "ws": "8.23.2",
+    "yaml": "2.9.1"
   },
   "license": "GPL-3.0-or-later",
   "bin": {
@@ -85,11 +90,14 @@
   "files": [
     "dist",
     "!dist/tests",
+    "!dist/atlas.*",
     "src",
     "!src/tests",
+    "!src/atlas.ts",
     "assets",
     "templates",
     "docs/knowledge.md",
+    "skills/agentic-screencast/references",
     "docs/workflows.md",
     "docs/technique-selection.md",
     "docs/assembly.md",
@@ -123,6 +131,8 @@
     "example/pages/prototype.html",
     "example/live-capture.mjs",
     "skills/agentic-screencast/SKILL.md",
+    "skills/agentic-screencast/check-workflow.mjs",
+    "skills/agentic-screencast/agentic-screencast-video.json",
     "README.md",
     "README.ru.md",
     "docs/reference.md",
@@ -139,15 +149,16 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
     "@vitejs/plugin-react": "6.3.1",
-    "agentic-report": "0.24.1",
+    "agentic-report": "1.1.0",
     "ajv": "8.20.0",
     "oxlint": "1.97.0",
     "typescript": "7.0.2",
     "vite": "8.4.2"
   },
   "peerDependencies": {
-    "agentic-report": ">=0.20.0"
+    "agentic-report": ">=1.0.0"
   },
   "peerDependenciesMeta": {
     "agentic-report": {

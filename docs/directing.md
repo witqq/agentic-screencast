@@ -69,11 +69,32 @@ Use perspective, layers and an orbit to reveal depth or introduce a screen, then
 
 For data, a common scale and visible units can carry the relation more clearly than a transfer metaphor. A chart, paired counters or a measured before/after can show a difference; use copy or transfer only when the source proves that operation. Keep source, date or missing-date qualification near the associated values, inside the filmed target, without making a long qualification the largest object. In Report before-after, the `source` role is the baseline value or originating object, not a bibliographic citation. A source line or short nearby note usually serves provenance better.
 
+## Edit across a change
+
+Take the last thing viewers noticed and the first thing they need next. A cut can feel smooth across a large change of view when the action continues. Two similar frames can feel disconnected when the purpose changes. In [a study of narrative film](https://pmc.ncbi.nlm.nih.gov/articles/PMC3208769/), a change in action was particularly important in how viewers perceived event boundaries. Use that distinction as a starting point for judgement in other genres.
+
+- **Continue the event.** Keep an action, object or direction recognisable. Cut from the action to its consequence. A wide shot can lead directly to its detail. A chapter card between them can delay the answer.
+- **Change the question.** Let the result settle, then establish why the next view is relevant. Carry a constraint, comparison or unanswered consequence across the join. Where the connection is missing in the argument, [repair it there](scenario-playbook.md#repair-the-thought). A dissolve cannot supply it.
+- **Begin a different event.** Reorient the viewer with an establishing shot, a sound from the new place or a brief title if the audience needs one. A deliberate shock can work when surprise is the point. Keep the new action understandable even if its cause is withheld.
+- **Give one change weight.** Decide whether the audience should hear a word, see a result or notice a reaction first. Coordinate supporting changes around it. Delay or remove competing text, movement or sound. A still frame after movement can be the strongest accent. [Research on signalling](https://doi.org/10.1016/j.edurev.2015.12.003) concerns learners relating words to pictures. Relevance and prior knowledge matter.
+
+For a concrete edit, suppose an arrival board predicts a late train. Cut to the platform clock as the announcement continues. That keeps the passenger’s problem alive. If the next passage concerns the whole network, establish how many lines share the delay before opening the map. One train alone cannot support a claim about the network. Borrow the reasoning only when it fits the material.
+
+Use `review film.mp4 --around id` to see neighbouring shots and the timing available on either side. Read the [playback ranges](reference.md#review-a-join) against the exported film. The command cannot see where a person looks or judge whether the link works.
+
 ## Let time carry the explanation
 
 Leave enough time to recognize the baseline before a change, follow the action and read its result. Narration can anticipate an action, accompany it or interpret it afterwards; choose intentionally. A line about a copied value should coincide with the copy or its completed state, not an unrelated opening screen. Use measured `bN` anchors for final speech timing. Reserve enough arrival time before a dependent action; do not assume a paragraph lasts the standalone Report preview's three seconds.
 
 Reading holds are part of motion design. During a hold, reduce movements that disturb the reading task. `still-stretch` observes unchanged pixels; it does not establish that a pause is poorly directed. Keep a hold that lets the viewer establish an interface, read code or compare a result. Shorten or develop a hold when nothing new is being understood. Do not introduce ambient motion merely to make a warning disappear.
+
+## Test an explanation in two passes
+
+When an argument should make sense by ear, import `audienceParagraphs`, `speechPlan` and `parseSource` from `agentic-screencast/compiler` and start with `audienceParagraphs(speechPlan(parseSource(path)))`. Read the prepared words in order without titles, the brief or the author's intended answer. Where could a listener still predict the next consequence? Where did you supply an unstated fact? If someone reads independently, keep their first answer before opening the visual material. If a number, spatial relation or gesture is easier to show, let the audience see it and explain what follows before that conclusion is needed again. For a silent piece use the visible sequence from the start. A line in a stub plan need never be heard.
+
+Try [the crossing](../example/storytelling/reading-time.md). One minute remains. Give the viewer time to notice the footbridge and predict the result. The next line connects the detour to the rule at closing. In the [reading interval](reference.md#reading-intervals) for `crossing`, the beat-free shot lasts three seconds. The overlap uses the first 0.4 seconds. At 25 fps the next transition uses three of its five frames here. That leaves 2.48 seconds from 0.40 to 2.88 in the shot. Try moving the explanation earlier and decide whether the viewer still gets to reason about the outcome. The example uses a timing stub.
+
+Read [the intervals](reference.md#reading-intervals) against what actually changes. If a call moves while a reader is finding its argument, carry the caller across the cut, hold the condition or defer the change. With a recorded interface, allow time to see the action acknowledged. With a diagram, a still overview can stay in view while a local value changes. A moving model can explain a transformation during a pause. A gap invites a question about what the viewer can do there. It sets no minimum and imposes no pace. For different mechanisms vary the example, return to a familiar landmark or introduce a new independent question.
 
 ## Stage the same question differently
 

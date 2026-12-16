@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { parseSource } from "../../source.js";
 import { clicheSigns, lint } from "../../lint.js";
 import { useLang } from "../../msg.js";
-import { THEMES, themeFingerprint, wholeThemeFingerprint } from "../../theme.js";
+import { THEMES, themeFingerprint } from "../../theme.js";
 
 function story(text: string): string {
   const dir = mkdtempSync(join(tmpdir(), "sc-fmt-"));
@@ -19,7 +19,7 @@ function story(text: string): string {
   writeFileSync(file, text);
   return file;
 }
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 const HEAD = `# F\nvoice: {"engine":"stub","name":"silent","cps":15}\nlang: en\n`;
 const HERO = `\n## a · slides.hero\ntitle: Hi\nduration: 3\n`;
 
@@ -78,7 +78,7 @@ test("a typo in a field or a header names the closest valid name", () => {
     (e: Error) => /not allowed/.test(e.message) && !/did you mean/.test(e.message));
 });
 
-test("the director lint names a card over the caption and an overloaded line, and passes a clean film", () => {
+test("the director lint names a card over timed captions without limiting recording length, and passes a clean film", () => {
   const long = "This beat runs on and on, far longer than two lines of subtitles can hold, so the viewer "
     + "would have to read a paragraph at the bottom of a moving frame while also watching the product.";
   const CAPS = `captions: {"style":"subtitle","everywhere":true}\n`;
@@ -93,7 +93,7 @@ ${long}
 `));
   const rules = found.map((f) => `${f.index}:${f.id}`);
   assert.ok(rules.includes("1:two-text-layers"), rules.join(", "));
-  assert.ok(rules.includes("1:overloaded-line"), rules.join(", "));
+  assert.ok(!rules.includes("1:overloaded-line"), rules.join(", "));
   // Та же карточка на удержании камеры законна: подпись в это время уходит.
   const held = lint(story(`${HEAD}${CAPS}
 ## p · page
@@ -157,18 +157,21 @@ test("a merged name is refused with the one to write wherever it is written", ()
   assert.match(String(found?.message), /«scramble» was merged into «flap»/u);
 });
 
-test("overloaded-line uses the effective portrait subtitle width, including --format", () => {
-  const beat = "A readable sentence with enough words to need several subtitle lines in a narrow portrait frame.";
-  const file = story(`${HEAD}\n## p · page\npage: p.html\n\n${beat}\n`);
-  assert.ok(!lint(file).some((f) => f.id === "overloaded-line"), "the same beat fits the landscape limit");
+test("only a visible static bar accumulates text across beats, timed captions and SRT can page", () => {
+  const part = "A readable sentence with enough words to fill a line.";
+  const file = (caps: string) => story(`${HEAD}captions: ${caps}\n\n## p · page\npage: p.html\n\n${part}\n\n${part}\n`);
+  const bar = file('{"style":"bar","everywhere":true}');
+  const crowded = (path: string) => lint(path).find(f => f.id === "overloaded-line");
+  assert.equal(crowded(bar), undefined);
   const previous = process.env.AGENTIC_SCREENCAST_FILM_FORMAT;
   process.env.AGENTIC_SCREENCAST_FILM_FORMAT = "vertical";
   try {
-    const finding = lint(file).find((f) => f.id === "overloaded-line");
-    assert.ok(finding, "the portrait cut uses its narrower subtitle band");
-    assert.match(finding.message, /more than two subtitle screens of two lines each/);
-    const russian = story(`# Ролик\nlang: ru\nformat: vertical\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n## p · page\npage: p.html\n\n${"Очень длинная реплика о том, как человек работает с интерфейсом и почему ему нужен читаемый вертикальный кадр."}\n`);
-    assert.match(lint(russian).find((f) => f.id === "overloaded-line")!.message, /такт 1 содержит .* знаков — больше двух экранов субтитров по две строки/);
+    assert.equal(crowded(bar)?.advisory, true);
+    for (const style of ["subtitle", "karaoke", "none"]) {
+      const storyFile = story(`${HEAD}captions: {"style":"${style}","everywhere":true,"srt":true}\n\n## p · page\npage: p.html\n\n${part.repeat(4)}\n`);
+      assert.equal(crowded(storyFile), undefined, style);
+    }
+    assert.equal(crowded(file('{"style":"bar","everywhere":false}')), undefined);
   } finally {
     if (previous === undefined) delete process.env.AGENTIC_SCREENCAST_FILM_FORMAT;
     else process.env.AGENTIC_SCREENCAST_FILM_FORMAT = previous;
@@ -264,11 +267,15 @@ The second beat follows.
   // Язык шапки выбирается и явно — это тот же оригинал.
   assert.equal(parseSource(file, { lang: "en" }).scenes[0]!.fields.title, "The first part");
 
-  // Перевод речи обязан быть в каждой сцене с речью и такт в такт. Ошибка русской сборки — на
+  // Перевод сохраняет номера при позиционной привязке. Ошибка русской сборки — на
   // языке ролика.
   assert.throws(() => parseSource(story(BI.replace(/\[ru\][\s\S]*$/u, "")), { lang: "ru" }), /сцена a: нет реплики \[ru\]/u);
-  assert.throws(() => parseSource(story(BI.replace("\nВторой такт идёт следом.\n", "\n")), { lang: "ru" }),
+  const shorter = BI.replace("\nВторой такт идёт следом.\n", "\n");
+  assert.equal(parseSource(story(shorter),{lang:"ru"}).scenes[0]!.beats.length,1);
+  assert.throws(() => parseSource(story(shorter.replaceAll('"at":0.3','"at":"b2"')), { lang: "ru" }),
     /в \[ru\] тактов 1, в оригинале 2/u);
+  for (const field of ["music: stop b2","flash: b2","shake: b2","rgb: b2",'flash: {"at":"b2"}'])
+    assert.throws(() => parseSource(story(shorter.replace("kicker: CHAPTER ONE",field+"\nkicker: CHAPTER ONE")), {lang:"ru"}),/тактов 1/);
   assert.throws(() => parseSource(file, { lang: "de" }), /the scenario has no de text/);
   // Опечатка в поле чужого языка видна и в сборке оригинала.
   assert.throws(() => parseSource(story(BI.replace("kicker.ru:", "kikcer.ru:"))), /kikcer.*kicker/su);
@@ -371,7 +378,7 @@ test("still-scene follows local scripts linked by a page without treating a remo
 });
 
 test("a Russian lint run reports findings and visual cliches in Russian", () => {
-  const file = story(`# Ролик\nlang: ru\nformat: vertical\nlook: {"grain":0.1}\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n`
+  const file = story(`# Ролик\nlang: ru\nformat: vertical\ncaptions: {"style":"bar","everywhere":true}\nlook: {"grain":0.1}\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n`
     + `## p · page\npage: p.html\nduration: 8\n\n`
     + `Эта длинная реплика рассказывает о работе с интерфейсом достаточно подробно, чтобы не поместиться в две строки субтитров и задержать кадр.\n`);
   const findings = lint(file);
@@ -383,14 +390,14 @@ test("a Russian lint run reports findings and visual cliches in Russian", () => 
   for (const sign of signs) assert.match(sign.message, /[а-яё]/iu, `${sign.id}: ${sign.message}`);
 });
 
-test("lint names a live take recorded in another theme than the scene that shows it, or without one", () => {
+test("lint names a live take recorded in another theme than the scene that shows it", () => {
   const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
   const file = story(`${HEAD}theme: midnight\n\n## v · video\nfile: take.mp4\ntheme: noir\nduration: 3\n`);
   const dir = dirname(file), marks = join(dir, "take.mp4.marks.json");
   execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=320x180:r=10:d=3", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(dir, "take.mp4")]);
   const takeTheme = (): string[] => lint(file).filter((f) => f.id === "take-theme").map((f) => f.message);
   writeFileSync(marks, JSON.stringify({ marks: {}, clicks: [] }));
-  assert.match(takeTheme().join("\n"), /was recorded before takes stored their theme, .* noir; .* theme: "noir"/);
+  assert.deepEqual(takeTheme(), [], "time marks alone supply no evidence of a theme mismatch");
   // Дубль снят в теме ролика, а сцена носит свою: называется и та, и другая.
   writeFileSync(marks, JSON.stringify({ marks: {}, clicks: [], theme: themeFingerprint(THEMES.midnight!) }));
   assert.match(takeTheme().join("\n"), /recorded in midnight, the scene wears noir; record it again with theme: "noir"/);
@@ -411,11 +418,6 @@ test("lint compares only the tokens a take bakes in: subtitle tokens leave it al
   };
   assert.deepEqual(at('{"preset":"midnight","--sc-sub-ink":"#00000000","--sc-sub-bg":"#00000000"}'), []);
   assert.equal(at('{"preset":"midnight","--sc-cursor-fill":"#ff0000"}').length, 1);
-  // Дубль, снятый до отпечатка по впекаемой части, сверяется по имени темы.
-  const file = story(`${HEAD}theme: {"preset":"midnight","--sc-sub-ink":"#00000000"}\n\n## v · video\nfile: take.mp4\nduration: 3\n`);
-  execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=320x180:r=10:d=3", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(dirname(file), "take.mp4")]);
-  writeFileSync(join(dirname(file), "take.mp4.marks.json"), JSON.stringify({ marks: {}, clicks: [], theme: { id: wholeThemeFingerprint(THEMES.midnight!), name: "midnight" } }));
-  assert.deepEqual(lint(file).filter((f) => f.id === "take-theme"), []);
 });
 
 test("the tokens a take bakes in are exactly those its capture layers draw with", async () => {

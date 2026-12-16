@@ -8,7 +8,7 @@
 // исполняемом, а не на пересказе.
 //
 // Подкоманды и их ответы описаны в README, раздел про договор о движке.
-import { BUILTIN } from "./voice/builtin.js";
+import { BUILTIN, isBuiltin } from "./voice/builtin.js";
 import type { VoiceData } from "./voice/types.js";
 import { msg } from "./msg.js";
 
@@ -25,21 +25,20 @@ const fail = (why: string): never => {
 
 const voiceData = (): VoiceData => {
   const raw = arg("voice-json");
-  if (!raw) return { engine: arg("engine") ?? "stub", name: arg("voice") ?? "" };
+  if (!raw) return fail(msg("build.voiceObject"));
   return JSON.parse(raw) as VoiceData;
 };
 
 const engineOf = (voice: VoiceData): (typeof BUILTIN)[string] => {
   const name = String(voice.engine ?? "");
-  const engine = BUILTIN[name];
-  if (!engine) fail(`нет такого движка: ${name || "(не назван)"}`);
-  return engine!;
+  if (!isBuiltin(name)) fail(`нет такого движка: ${name || "(не назван)"}`);
+  return BUILTIN[name]!;
 };
 
 /** Голос назван и известен движку — иначе отказ, а не молчаливый синтез. */
 const requireKnownVoice = async (engine: (typeof BUILTIN)[string], voice: VoiceData): Promise<void> => {
   const known = await engine.voices();
-  const name = String(voice.name ?? "");
+  const name = engine.settings?.(voice).name ?? String(voice.name ?? "");
   if (known.length && !known.includes(name)) {
     fail(`движок ${engine.name} не знает голоса ${name || "(не назван)"}`);
   }
@@ -47,7 +46,7 @@ const requireKnownVoice = async (engine: (typeof BUILTIN)[string], voice: VoiceD
 
 switch (cmd) {
   case "voices": {
-    const voice = voiceData();
+    const voice = rest.includes("--voice-json") ? voiceData() : { engine: arg("engine") ?? "stub" };
     console.log(JSON.stringify(await engineOf(voice).voices()));
     break;
   }
@@ -57,8 +56,8 @@ switch (cmd) {
     const out = arg("out");
     if (!text || !out) fail("synth требует --text и --out");
     const engine = engineOf(voice);
-    await requireKnownVoice(engine, voice);
     try {
+      await requireKnownVoice(engine, voice);
       console.log(JSON.stringify(await engine.synth(text!, voice, out!)));
     } catch (e) {
       fail(String((e as Error).message));

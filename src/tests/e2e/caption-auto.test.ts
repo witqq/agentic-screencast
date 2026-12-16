@@ -25,7 +25,7 @@ test("captions: auto puts a scene's subtitles away from its busy part and the re
   writeFileSync(join(dir, "low.html"), `<!doctype html><body style="margin:0;background:#fff;height:100vh;display:flex;flex-direction:column;justify-content:flex-end">${rows(30)}</body>`);
   writeFileSync(join(dir, "high.html"), `<!doctype html><body style="margin:0;background:#fff;height:100vh">${rows(30)}</body>`);
   writeFileSync(join(dir, "story.md"), `# A\nformat: vertical\nzone: plain\ncaptions: {"style":"karaoke","everywhere":true,"position":"auto"}\nvoice: {"engine":"stub","name":"silent","cps":15}\n\n## low · page\npage: low.html\n\nThe list fills the lower part of the screen.\n\n## high · page\npage: high.html\n\nThe list fills the upper part of the screen.\n`);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-600));
   const report = JSON.parse(r.stdout) as { captionPlaces?: Array<{ scene: string; position: string }> };
   assert.deepEqual(report.captionPlaces, [{ scene: "low", position: "top" }, { scene: "high", position: "bottom" }]);
@@ -38,7 +38,7 @@ test("auto protects a flat button in landscape and portrait while an authored po
 <div style="height:75%;background:repeating-linear-gradient(90deg,#111 0 3px,#fff 3px 7px);opacity:.35"></div>
 <button id="save" style="position:absolute;left:25%;top:78%;width:50%;height:16%;border:0;background:#29394b;color:white;font:24px sans-serif">Save result</button></body></html>`);
     writeFileSync(join(dir, "story.md"), `# Control\n${portrait ? "format: vertical\nzone: plain\n" : ""}frame: {"width":${portrait ? 360 : 640},"height":${portrait ? 640 : 360},"fps":8}\nvoice: {"engine":"stub","name":"silent","cps":15}\ncaptions: {"style":"subtitle","everywhere":true,"position":"auto"}\n\n## automatic · page\npage: page.html\ntarget: #save\nduration: 3\n\nSave the result using this control.\n\n## authored · page\npage: page.html\ntarget: #save\ncaptions: bottom\nduration: 3\n\nThe bottom caption was deliberately placed by the author.\n`);
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8",
+    const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8",
       env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, `${portrait ? "portrait" : "landscape"}: ${r.stderr.slice(-600)}`);
     const report = JSON.parse(r.stdout) as { captionPlaces?: Array<{ scene: string; position: string }> };
@@ -51,7 +51,7 @@ test("auto protects a flat button in landscape and portrait while an authored po
 test("auto accepts the slide camera's el2 shorthand as an important subject", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-auto-el-"));
   writeFileSync(join(dir, "story.md"), `# Focus\nframe: {"width":640,"height":360,"fps":8}\nvoice: {"engine":"stub","name":"silent","cps":15}\ncaptions: {"style":"subtitle","everywhere":true,"position":"auto"}\n\n## steps · slides.steps\ntitle: Process\nitems: One :: first | Two :: second | Three :: third\nspotlight: {"target":"el2","at":"b1","scale":1.1}\n\nThe second step is the important element.\n`);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "film.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-600));
   const report = JSON.parse(r.stdout) as { captionPlaces?: Array<{ scene: string; position: string }> };

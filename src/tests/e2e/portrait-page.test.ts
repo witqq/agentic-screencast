@@ -66,7 +66,7 @@ ${moving ? '<style>@keyframes drift{to{opacity:.5}} body::before{content:"";anim
 
   const run = (...args: string[]) => spawnSync(process.execPath, [ENTRY, ...args], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
-  const missingBuild = run("build", "missing.md", "--lang", "en", "--format", "vertical", "--only", "native", "--out", "missing.mp4");
+  const missingBuild = run("build","--details", "missing.md", "--lang", "en", "--format", "vertical", "--only", "native", "--out", "missing.mp4");
   assert.notEqual(missingBuild.status, 0);
   assert.match(missingBuild.stderr, /absent\.en\.html/, "the chosen portrait file is required; no landscape fallback");
   const missingFrame = run("frames", "missing.md", "--lang", "en", "--format", "vertical", "--scene", "native", "--out", "missing.png");
@@ -77,7 +77,7 @@ ${moving ? '<style>@keyframes drift{to{opacity:.5}} body::before{content:"";anim
   const previewPixel = pixel(join(dir, "preview.png"), 900, 800);
   assert.ok(previewPixel[2]! > previewPixel[0]! + 50, `frames uses the portrait page: ${[...previewPixel]}`);
 
-  const built = run("build", "story.md", "--lang", "en", "--format", "vertical", "--only", "native", "--out", "native.mp4");
+  const built = run("build","--details", "story.md", "--lang", "en", "--format", "vertical", "--only", "native", "--out", "native.mp4");
   assert.equal(built.status, 0, built.stderr.slice(-600));
   const report = JSON.parse(built.stdout) as { scenes: Array<{ nativePortrait?: boolean; reframe?: boolean }> };
   assert.equal(report.scenes[0]!.nativePortrait, true);
@@ -85,7 +85,7 @@ ${moving ? '<style>@keyframes drift{to{opacity:.5}} body::before{content:"";anim
   const filmPixel = pixel(join(dir, "native.mp4"), 900, 800);
   assert.ok(filmPixel[2]! > filmPixel[0]! + 50, `the finished film shows the portrait page's right edge: ${[...filmPixel]}`);
 
-  const fallback = run("build", "story.md", "--lang", "en", "--format", "vertical", "--only", "fallback", "--out", "fallback.mp4");
+  const fallback = run("build","--details", "story.md", "--lang", "en", "--format", "vertical", "--only", "fallback", "--out", "fallback.mp4");
   assert.equal(fallback.status, 0, fallback.stderr.slice(-600));
   assert.equal((JSON.parse(fallback.stdout) as { scenes: Array<{ reframe?: boolean }> }).scenes[0]!.reframe, true);
 
@@ -116,7 +116,7 @@ ${moving ? '<style>@keyframes drift{to{opacity:.5}} body::before{content:"";anim
   }
 
   writeFileSync(join(dir, "portrait.en.html"), page("#167843", "#ed6928", true));
-  const changed = run("build", "story.md", "--lang", "en", "--format", "vertical", "--only", "native", "--keys-only");
+  const changed = run("build","--details", "story.md", "--lang", "en", "--format", "vertical", "--only", "native", "--keys-only");
   assert.equal(changed.status, 0, changed.stderr.slice(-500));
   assert.equal((JSON.parse(changed.stdout) as { keys: Array<{ cached: boolean }> }).keys[0]!.cached, false,
     "changing the selected portrait file invalidates the scene cache");

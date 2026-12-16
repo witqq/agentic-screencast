@@ -15,16 +15,41 @@ The genre shapes below are researched alternatives, not a compulsory sequence. C
 
 For a worked example, use the relevant [template](../templates/) with the free `stub` voice. Borrow its structure if it serves this commission. Replace the sample's material and claims. When an existing recording already carries the story, start with that recording.
 
+## Shape the whole film
+
+Work out what keeps this particular piece together. It may be a task in progress, an unanswered observation, a character pursuing something, a pattern in sound or a choice between possibilities. Give the parts different jobs. A viewer who has followed one part should be ready for the next. If several parts are interchangeable, present them as peers under a shared comparison. Do not invent a chain of causes to keep a list moving.
+
+At a major turn, finish the previous thought where its consequence becomes clear. Establish what changes and why it matters now. Give a change of person, place, scale or criterion a new point of entry when the audience would otherwise lose its bearings. A first action, a recurring view, a voice or an opening shot can do this. Use a chapter card when a visible reset helps. `part` names a navigation chapter. It supplies no introduction by itself.
+
+Give the moment that changes the interpretation room to land. In a demonstration, the effect of an action may deserve more time than reaching the control. In a comparison, return to the same criterion after the alternatives. In an investigation, let the audience recognise which earlier explanation a finding rules out. In a story or silent film, a returning image can acquire a different meaning through a changed action. A quick answer may need none of these divisions.
+
+Look back at the opening from the ending. A recommendation that addresses one part of a wider brief needs its scope stated. Leave other possibilities visible and say what evidence could separate them. For the individual turns use [editing](directing.md#edit-across-a-change) and [spoken rhythm](sound.md#shape-a-spoken-passage).
+
+## Build the argument before the shots
+
+For a narrated analysis, work back from the first proposal to the situation that made it worth considering. Set the proposal aside for a moment. A listener should still understand what prompted the discussion, why it matters and what remains open. Use the actual observation, constraint or ambition in the material. Distinguish a hypothesis from an established change. If the assignment already names the solution, give the context needed to judge or use it. The question that guides the author can remain implicit. Keep the owner's proposals in the comparison when they are part of the assignment. A reference can also illustrate tone or clarity. Distinguish those roles before choosing what gets screen time.
+
+Write one continuous explanation. At a conclusion, pause just before the claim and consider what the listener could reasonably infer so far. If another conclusion fits equally well, supply the missing condition, comparison or cost. If the evidence cannot distinguish them, say where the choice remains open. Replace a transition such as “another interesting opportunity” with the constraint that made the alternative relevant. Separate independent ideas by a clear shared criterion rather than inventing a causal chain.
+
+**Worked repair.** “The team repeats the work every Friday. Sell them software.” Frequency alone also supports a recurring service. The missing distinction is who can do the work at lower cost. “Each Friday the team orders a new edition. Most of the fee goes to adapting the figures to their layout. If an editor can do that faster with the tool, a licence may pay for itself. If the figures still need expert interpretation, the team may prefer to keep buying finished editions.” Borrow the reasoning only. Use facts from the actual brief.
+
+**Keep the voice appropriate.** In an analytical voice-over, put the subject first. Instead of «Давайте разберёмся, почему так произошло. Мы выяснили, что…», state the cause and how it was established. Replace an anonymous «считается» with the source or a clear qualification. Let a host speak in the first person when personal experience or accountability matters. Questions can carry real uncertainty, dialogue or participation. Do not apply a phrase blacklist.
+
+**Fit time to the point.** With no hard limit, let the explanation determine runtime. When space is tight, remove repetition, decorative detail and redundant examples first. Keep the setup that makes the first example meaningful. Keep the necessary comparison, the mechanism and the limit of the evidence together. A longer spoken thought may continue over several shots. A screen change does not require a new topic. If a fixed limit conflicts with requested coverage, surface the trade-off before cutting it.
+
 ## Write for a listener
 
-Before drafting, pick the moment that makes this story worth hearing. What has changed for someone, what looks puzzling, or what choice is now possible? Recover the audience's starting knowledge from the request. Someone opening a clip from a message has no access to the prior conversation. Give them the missing context by the first moment they need it. An expert can start at the exception. A newcomer may need to see the ordinary case before the exception makes sense.
+Imagine the film arriving on its own. Separate what the audience brings from what only the author knows. Work back from the intended ending to find the earliest idea, experience or image the viewer can follow. Start there. A subject tells people what the film concerns. An introduction lets them understand why the next moment matters. That can happen in the action itself, over several scenes or in a single sentence.
+
+Follow the change in the viewer’s understanding through the whole film. At a turn, identify what the viewer has just learned or felt that makes the next passage belong here. Supply a missing reason, move the passage or cut a detour. A deliberate mystery can withhold the cause while the audience understands what is at stake. At the end, return to what set the story in motion and make clear what has changed. These are decisions for the author. Leave the planning questions out of the narration.
 
 **Write one working version.** If the owner supplies an example, identify its address to the reader, precision, emotional temperature and rhythm. Retain the useful traits in new wording. Few examples alone give language models limited ability to reproduce an author's implicit style ([Wang et al.](https://aclanthology.org/2025.findings-emnlp.532/)). Never invent personal memories, quotations or credentials to lend a script authority.
 
 | Viewer’s reason to watch | First useful moment | What earns the ending |
 |---|---|---|
-| Decide whether to try an idea | A concrete choice with a consequence. “Can the bakery cut its evening price without losing revenue?” | State what must happen for the arithmetic to hold, what remains unknown and the smallest fair test. |
-| Understand a failure | Two results from the same input. “The shop quoted 60. Why did the invoice say 80?” | Show the differing condition, restore the actual rule and test the boundary. |
+| Explore possibilities | Establish the opportunity or difficulty that the options share. | Show which differences matter and what remains undecided. |
+| Decide whether to try an idea | A concrete choice with a consequence. “The bakery throws out unsold bread each evening. A discount could attract more buyers, but regulars might wait for the lower price.” | State what must happen for the arithmetic to hold, what remains unknown and the smallest fair test. |
+| Understand a failure | Two results from the same input. “The shop quoted 60 for the order and charged 80.” | Show the differing condition, restore the actual rule and test the boundary. |
 | Find a control under pressure | Show where the action starts and name the result. | Leave the visible success state and a way to recover if it fails. |
 | Enjoy a story | Let a character do something whose outcome matters. One lit window sends a paper plane into the dark. | An answering light changes what that first gesture means. Dialogue is optional. |
 | See what changed in a release | Show one completed task sooner, safer or clearer, if the evidence supports it. | Return to exactly what changed for the person, including any limit or migration step. |
@@ -50,11 +75,11 @@ For a confusing passage, read the draft in order with the production notes hidde
 
 In Russian, look for a hidden action inside a chain of nouns. The [language guide on administrative prose](https://rusexpert.ru/news/ptl-gmt-b-ficil-dlvm-til-kk-yazyk-byuktii-i-g-klti-k-kpii-) illustrates the construction. Use a direct verb when it restores the actor and action. Retain a technical term when a synonym might introduce a second entity. Keep the register of a formal report, a technical lecture or an intimate story. Forced slang, anonymous enthusiasm, rhythmic lists and a question at the start of every section can sound equally artificial. No single phrase diagnoses machine authorship.
 
-### Listen without the picture, then look without sound
+### Read the speech and visual tracks separately
 
-Use `script --speech` for what the engine will pronounce. Read difficult phrases aloud. Break a long qualification at a natural breath and keep it beside its claim. State a number with its unit and comparator. Give the listener a name when “it” could refer to two things. For example, on screen write `count >= 20`, in Russian speech say «тираж не меньше двадцати». [Broadcast writing guidance](https://ask.ifas.ufl.edu/publication/WC193) addresses listeners who cannot reread a sentence. [Mayer’s review](https://onlinelibrary.wiley.com/doi/full/10.1111/jcal.12197) concerns learning from words and images. Timing the relevant picture to the spoken idea is especially useful for explanations.
+Read the narration as one continuous argument. For the prepared wording, import `parseSource`, `speechPlan` and `audienceParagraphs` from `agentic-screencast/compiler`. Create `const plan = speechPlan(parseSource(path))` and read `audienceParagraphs(plan)`. When editing a passage, `audienceParagraphs(plan, id)` includes the nearest spoken passage on each side, skipping intervening silent shots. If only a title explains a change of topic, carry the missing link into the speech or let an unmistakable action establish it. For intentional silence, inspect the action. Check where a listener could lose the thread in a difficult phrase. Break a long qualification at a natural breath and keep it beside its claim. State a number with its unit and comparator. Give the listener a name when “it” could refer to two things. For example, on screen write `count >= 20`, in Russian speech say «тираж не меньше двадцати». [Broadcast writing guidance](https://ask.ifas.ufl.edu/publication/WC193) addresses listeners who cannot reread a sentence. [Mayer’s review](https://onlinelibrary.wiley.com/doi/full/10.1111/jcal.12197) concerns learning from words and images. Timing the relevant picture to the spoken idea is especially useful for explanations.
 
-Use `script --visual --audience` to separate caption and speech channels from authoring notes. Confirm the result in the actual frame. A reader can open the water log on a page. A viewer who never sees it needs the inflow and withdrawal in a visible label, narration or subtitle. For a musical or wordless piece, inspect the progression of actions and sound instead. Keep purposeful pauses and ambiguity that belongs to the story.
+For a draft, import `visualScript` from the same module. Use `await visualScript(path, parseSource(path), {around: id, audience: true})` to include silent neighbours and distinguish planned speech and captions from authoring notes. For a built film, compare the [export timeline](workflows.md#read-the-cut-as-text) with the words at the cue. Flag any unresolved visual dependency. A reader can open the water log on a page. A viewer who never sees it needs the inflow and withdrawal in a visible label, narration or subtitle. For a musical or wordless piece, trace the action and sound cues in the score. Keep purposeful pauses and ambiguity that belongs to the story.
 
 ### Present an open question
 
@@ -63,6 +88,10 @@ Read the commission before the genre label. A viewer exploring possibilities nee
 Suppose a bakery has six loaves left. A demo can open on the price control and end on the new total. A briefing on waste could open with “Should we change how much we bake, or what we charge at closing?” Show the price control only to explain one path. Return to the difference between selling a surplus and preventing it. A correct discount calculation alone cannot settle demand. Include alternatives only when the material supports them.
 
 Let the first image or words give the viewer the missing context before they must interpret a sample. A short demonstration inside a briefing can address the customer. Frame it for the decision maker and say what the sample leaves unproven. When cutting for time, shorten the sample before dropping a direction, its evidence or its limitation. Use a supplied companion for detail when appropriate.
+
+**When several ideas have to fit.** State what someone could actually use and why before giving a detail. Keep a supplied example in its intended role. It can illustrate how clearly to explain an option without choosing its subject. Do not invent a chain of events to take a fictional character through unrelated products. A change of question can connect two independent options more honestly. For example, “That would help people find a class. But if classes already fill up, the organiser needs a way to handle cancellations.” Use the distinction only if the material supports it. Explain what an observation changes in the comparison and where inference starts.
+
+If there is too much for one pass, keep the map of directions in the film. Group related items by the difference they make and leave individual variants in the companion page. Preserve any coverage explicitly requested for the film. An unbroken list of examples forces the listener to reconstruct the argument.
 
 Read the opening, each change of direction and the last line together. If the whole film could pass for an advert for one example, restore the original question where the focus shifted. A story may earn its context through action. An urgent instruction can start with the action itself.
 
@@ -82,19 +111,13 @@ When locating a part of an interface matters, establish its relevant whole or a 
 
 ## How to interpret common recommendations
 
-- **The first seconds decide.** Every source asks for the main thing at once; the window ranges
-  from 3 s [3] through 8 s [6], under 10 s [29], 10 s [8] and 15 s — the seconds that decide
-  whether the rest of the script is needed at all [11] — to 20 s for the problem [1] and 30 s for
-  the value [5][13]. Never open on a logo [7][27] or a long introduction [14]. The sources disagree
-  on what fills the window — a demo "sets the situation" in its first ten seconds [8][9], a vertical
-  short shows the result in one to three [the vertical-video guide](vertical-video.md), a page puts
-  the product on its first screen ([the visual-design guide](visual-design.md)). For a brief demo, put a recognizable result or problem early (film craft 64). A lesson or a story can first establish the context its payoff depends on.
-- **Shorter is finished more often.** 65% finish a business video under a minute, 20% one longer
+- **Interpret timing by purpose.** Published advice ranges from 3 s [3] through 8 s [6], under 10 s [29], 10 s [8] and 15 s [11] to 20 s for the problem [1] and 30 s for the value [5][13]. These windows measure different things. A brief demo can establish the situation early [8][9]. A feed ad may lead with a result ([vertical guide](vertical-video.md)). A logo [7][27] or a drawn-out preface [14] can delay the useful part. Keep the context that makes the rest intelligible. See film craft 64.
+- **Completion data describes a particular audience.** Treat these figures as context when completion is the goal. Preserve the explanation needed by a viewer who has chosen to watch. 65% finish a business video under a minute, 20% one longer
   than 20 minutes [3]; most web video runs 1–2 minutes, because people browsing the web dislike
   watching passively for long [15]; learning video plateaus at about six
   minutes of watching whatever its length [43]. A longer film can still earn more total watch time
   from a more interested audience [2].
-- **One idea per unit.** One slide, one idea [17]; a slide is understood in about three seconds —
+- **One visual focus at a time.** One argument can span multiple shots. One slide, one idea [17]; a slide is understood in about three seconds —
   the glance test [21]; one demo, one scenario [8]; one release film, one launch [7]; a long
   process becomes a series [14][43].
 - **Problem → solution → action** is a common product and persuasion shape, with the viewer as the hero and the product as the guide [1][8][9][19][22][23]. Keep it as one option alongside the researched pitch order, trailer acts, investigation, result-to-cause and parallel comparison. A short vertical film may use hook, value, proof and call ([the vertical-video guide](vertical-video.md)). For an interface operation, orientation, action, evidence and interpretation keep the behavior understandable; they need not be separate scenes or the order of the whole film. Every UI action
@@ -129,7 +152,7 @@ range and holds on a landscape screen; on a phone read slower, about 13 characte
 ([the vertical-video guide](vertical-video.md), "Architecture and real interfaces on a phone").
 
 **In the tool.** A beat of narration is one paragraph; at 150 wpm a 25-word beat lasts about ten
-seconds. Use `agentic-screencast script` to count words before paying for speech.
+seconds. Read the prepared words together before paying for speech.
 
 **Motion.** Each genre below closes with the motion it wants: which recipe of [the motion-design
 guide](motion-design.md) ("Composition recipes") fits its scenes, which transitions, how much energy
@@ -351,7 +374,7 @@ spectacle. A wall can instead show breadth, warp can express speed, and fill can
 so find a free track first: [the sound guide](sound.md) lists the sources whose licences allow it.
 A trailer that must stay silent keeps its rhythm in the cut and the type: hard `cut`s on the
 narration's stresses, scenes of two to three seconds in the climax, a kinetic title on the claim,
-the product in every card — and no hits (`lint` names hits with nothing to sound them, `silent-hits`).
+the product in every card — and no hits (`build --check` names hits with nothing to sound them, `silent-hits`).
 `slides.card` slams in with a flash of its own, so a silent trailer sets its words on
 `slides.hero` with a kinetic title instead. The button card holds longer, since no sting ends it.
 
@@ -429,7 +452,7 @@ picture; the split phrase is a row of short `slides.card` scenes joined by `tran
 with a hit; the title is a `slides.titlecard` entered by `transition: dip`; white flashes and shakes
 on the climax's hits are `flash` and `shake`; slow motion with a ramp and drawn frames is `speed`
 with `ramp` and `interpolate`; a hit before the voice is `speechAt`; `theme: blockbuster` gives the
-chrome capitals and the fire. `agentic-screencast help overlay`, `help transitions` and `help sound`
+chrome capitals and the fire. `references/overlay.md`, `references/transitions.md` and `references/sound.md`
 name the fields.
 
 ## Explaining an idea or a concept
@@ -459,9 +482,7 @@ length, and viewers spend about three minutes on videos longer than twelve [43].
   to timecodes so a viewer can jump straight to the step they need [14]; Guo's own conclusion is
   to cut lectures into small pieces [43].
 
-**Hook.** Open with the viewer's problem [1]; win attention with the first line [12]; no long
-introductions — the main complaint in NN/g studies [14]; attention drops within about 30 s and
-viewers check the progress bar early [13].
+**Hook.** Start with a problem the viewer can recognise [1][12]. Viewers may check the progress bar early [13]. Cut preliminaries that delay the explanation [14]. Leave enough of the ordinary case for a newcomer to recognise the exception.
 
 **Rhythm.** Narration and its animation at the same time, not one after the other (temporal
 contiguity); signals that show structure — arrows, highlights, section dividers (signalling) [40].
@@ -478,9 +499,7 @@ but it should not repeat the narration word for word over a busy frame.
 
 **Close.** A call to action pointing to where to learn more [1].
 
-**Mistakes.** Long explanations, busy editing with extra transitions, distracting music, features
-instead of benefits [10]; a smooth exposition that never names the misconception [41][42]; a long
-introduction [14].
+**Mistakes.** Busy editing, distracting music and features without benefits [10] can obscure the point. Introduce the misconception the lesson resolves [41][42]. Remove preamble that does no explanatory work [14].
 
 **In the tool.** Name the terms on a `slides.chain` before the demonstration; state the
 misconception on a `slides.compare` whose column is marked bad (`left: The belief (bad) :: …`) and refute it on the next beat; move the
@@ -553,12 +572,12 @@ saw (film craft 2 and 56).
 
 **A film about the effects themselves.** When the product is a visual tool and the film shows its
 effects — a showreel, a release of motion features — each effect is the subject of its own shot, not
-decoration. A study of one effect can name it on screen and show it large; a study of a combination can show several coordinated actions around one understandable event. Explain their relationship rather than forcing an animation count. Calm staging choices about transitions, living kinds and backgrounds are conditional choices throughout the playbook; `lint` still counts each as a cliché sign, so name in the handoff which counted signs are
+decoration. A study of one effect can name it on screen and show it large; a study of a combination can show several coordinated actions around one understandable event. Explain their relationship rather than forcing an animation count. Calm staging choices about transitions, living kinds and backgrounds are conditional choices throughout the playbook; `build --check` still counts each as a cliché sign, so name in the handoff which counted signs are
 the film's subject.
 
 ## Vertical short (reel)
 
-A 15–35 second film for a feed — Reels, Shorts, TikTok — or for colleagues on a phone. Its hook
+This example is a 15–35 second feed film. For a briefing sent to a phone, keep the briefing’s structure and use the vertical guide for readability. For the feed film, hook
 types, structure (hook → value → proof → payoff), length by purpose, pace and loop are in the
 vertical-video guide, "Story shape of a short", and what a phone can read in its sections on safe
 zones and text; read them in full. Skeleton: [`templates/reel.md`](../templates/reel.md); its

@@ -24,7 +24,7 @@ test("b1.end of the last beat is the end of its speech for music stops and accen
   execFileSync(ffmpeg, ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=880:duration=0.3", join(dir, "a", "hit.wav")]);
   // Такт в 30 знаков при 15 знаках в секунду — около двух секунд речи; сцена — шесть секунд.
   writeFileSync(join(dir, "story.md"), `# B\nvoice: {"engine":"stub","name":"silent","cps":15}\nmusic: {"file":"a/bed.wav"}\n\n## a · slides.chapter\ntitle: A\nbody: B\nduration: 6\nmusic: stop b1.end\nsfx: [{"at":"b1.end","file":"a/hit.wav"}]\n\nThirty characters of speech ok.\n`);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-400));
   const rep = JSON.parse(r.stdout) as { beats: Array<{ start: number; spoken: number }>; audio: { music: { spans: Array<{ end: number }> }; sfx: Array<{ at: number }> } };
   const speechEnd = rep.beats[0]!.start + rep.beats[0]!.spoken;

@@ -198,7 +198,7 @@ right: Стало :: свой голос
 
     // Сборка теми же командами, что и из синтеза.
     const out = join(dir, "out.mp4");
-    const keys = execFileSync("node", [ENTRY, "build", "--source", story, "--out", out, "--keys-only"],
+    const keys = execFileSync("node", [ENTRY, "build","--details", "--source", story, "--out", out, "--keys-only"],
       { encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: home } });
     const spoken = (JSON.parse(keys) as {
       keys: Array<{ id: string; spoken: number; voiced: string;
@@ -218,7 +218,7 @@ right: Стало :: свой голос
     facts["ключи тактов b различны"] =
       new Set(two.beats.map((b) => b.key)).size === two.beats.length ? "да" : "НЕТ";
     facts["начало второго такта b"] = two.beats[1]?.starts ?? -1;
-    execFileSync("node", [ENTRY, "build", "--source", story, "--out", out],
+    execFileSync("node", [ENTRY, "build","--details", "--source", story, "--out", out],
       { env: { ...process.env, AGENTIC_SCREENCAST_HOME: home }, stdio: "pipe" });
     facts["ролик"] = `${out} (${durationOf(out)} с)`;
     facts["тон в ролике"] = toneOf(out, 0.6);
@@ -296,7 +296,7 @@ right: Стало :: свой голос
       await again.close();
     }
     const out2 = join(dir, "out2.mp4");
-    execFileSync("node", [ENTRY, "build", "--source", story, "--out", out2],
+    execFileSync("node", [ENTRY, "build","--details", "--source", story, "--out", out2],
       { env: { ...process.env, AGENTIC_SCREENCAST_HOME: home }, stdio: "pipe" });
     facts["тон в ролике после перезаписи"] = toneOf(out2, 0.6);
     facts["тон второго микрофона"] = toneOf(mic2, 0.6);

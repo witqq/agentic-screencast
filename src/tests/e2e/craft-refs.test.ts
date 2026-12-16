@@ -5,13 +5,11 @@
 // красный: поправьте каждую ссылку, которую он перечисляет, и только потом этот список.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const ENTRY = resolve(ROOT, "dist", "agentic-screencast.js");
 
 /** Правила, на которые можно ссылаться: номер и название в том виде, в каком ссылки их подразумевают. */
 const RULES: Array<[number, string]> = [
@@ -120,8 +118,8 @@ test("the film-craft rules keep their numbers, and every numbered reference name
     ...["skills/agentic-screencast/SKILL.md", "docs/film-craft.md", "docs/scenario-playbook.md", "docs/vertical-video.md",
       "docs/visual-assets.md", "docs/visual-design.md", "docs/sound.md", "templates/checklist.md", "README.md", "README.ru.md", "CONTRIBUTING.md"]
       .map((f) => [f, readFileSync(resolve(ROOT, f), "utf8")] as [string, string]),
-    ["help", ["", "video", "capture", "overlay", "slides", "vertical", "text", "transitions", "sound", "themes", "voice", "web"]
-      .map((t) => execFileSync(process.execPath, [ENTRY, "help", ...(t ? [t] : [])], { encoding: "utf8" })).join("\n")],
+    ["references", ["video", "capture", "overlay", "slides", "vertical", "text", "transitions", "sound", "themes", "voice", "web"]
+      .map(t=>readFileSync(resolve(ROOT,"skills/agentic-screencast/references",t+".md"),"utf8")).join("\n")],
   ];
   const bad = sources.flatMap(([file, text]) => ruleRefs(text).filter((n) => !known.has(n)).map((n) => `${file}: rule ${n}`));
   assert.deepEqual(bad, [], "a reference names a rule that does not exist");

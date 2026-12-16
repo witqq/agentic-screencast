@@ -1,6 +1,8 @@
 /** Bind Report's directed objects to the existing Screencast speech clock. */
 import { anchorSeconds } from "./spotlight.js";
 type Moments = typeof anchorSeconds;
+export interface BoundCue { at: number; composition: string; action: string; target: string }
+declare global { interface Window { __scBoundCues?: BoundCue[] } }
 interface CompositionControl { anchors(id?: string): string[]; bind(resolve: (anchor: string) => number, id?: string): void }
 export type SceneInspection = "bindings" | "frame" | "camera-invalid";
 export type SceneMountIssue =
@@ -31,6 +33,7 @@ function installReportComposition(moment: Moments, scope: typeof selectedComposi
   };
   const mount = host.__stage.mount;
   host.__stage.mount = (raw, inspection) => {
+    delete window.__scBoundCues;
     const control = host.__reportComposition;
     const selected = raw as { target?: string };
     const target = control && selected.target ? document.querySelector(selected.target) : null;
@@ -51,6 +54,18 @@ function installReportComposition(moment: Moments, scope: typeof selectedComposi
         times.set(anchor,Math.max(0,moment(resolved,starts,scene.duration,ends)));
       }
       if (inspection === "bindings") return;
+      // Record the bindings chosen by the active controller, including named beat overrides.
+      const cues: BoundCue[] = [];
+      for (const root of document.querySelectorAll<HTMLElement>('[data-semantic="composition"][data-composition]')) {
+        const composition = root.dataset.compositionId;
+        if (!composition || (id && id !== composition)) continue;
+        for (const node of root.querySelectorAll<HTMLElement>(':scope > [data-semantic="cue"]')) {
+          const { at, action, target } = node.dataset;
+          const time = at && times.get(at);
+          if (typeof time === "number" && action && target) cues.push({ at: time, composition, action, target });
+        }
+      }
+      window.__scBoundCues = cues;
       control.bind(anchor=>{
         const time=times.get(anchor);
         if(time===undefined) throw new Error(`Unbound report composition cue: ${anchor}`);

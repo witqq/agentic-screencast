@@ -24,11 +24,13 @@ interface StageFocusState {
 }
 
 interface Window {
+  __reportIslands?: import("./observe-subject.js").IslandBridge;
   // Часы внедряются `addInitScript` во все кадры страницы, поэтому здесь
   // они обязательны. Осторожное `?.` в обходе вложенных кадров остаётся:
   // кадр может быть о чужом происхождении и до внедрения не дожить.
   __clock: { seek(t: number): void; now(): number; realNow(): number };
   __stage: {
+    moments(): Array<{name:string; start:number; end:number}>;
     mount(scene: unknown, inspection?: import("./report-composition.js").SceneInspection):
       import("./report-composition.js").SceneMountIssue | void;
     inspectFocus(authoredMotion?: boolean): StageFocusInspection[];
@@ -47,10 +49,11 @@ interface Window {
     captionLines(): { lines: number; text: string };
     /** текст страницы за безопасной зоной ленты в кадре как есть */
     outsideSafe(safe: { top: number; bottom: number; left: number; right: number }): Array<{ text: string; side: string }>;
+    clippedRect: typeof import("./dom-visibility.js").clippedRect;
     /** текст, видимый в кадре сейчас: страница и слой */
-    visibleText(): string;
+    visibleText(clip?: import("./dom-visibility.js").CaptureRect): string;
     floor(): number;
-    readonly scene: { __compositionFrame?: boolean; target?: string; mustRead?: string; duration?: number } | null;
+    readonly scene: { __compositionFrame?: boolean; __cropWidth?: number; target?: string; mustRead?: string; duration?: number } | null;
   };
   renderAt?: (t: number) => void;
 }

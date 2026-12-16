@@ -12,7 +12,7 @@ import { renderScene, type RenderScene } from "../../render.js";
 import { generateFrom } from "../../generate.js";
 
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 const W = 480, H = 270;
 const HEAD = `lang: en\nvoice: {"engine":"stub","name":"silent","cps":15}\nframe: {"width":${W},"height":${H},"fps":10,"scale":1}\n`;
 
@@ -26,7 +26,7 @@ test("flow: auto connects every seam, and the camera, living and 3D fields build
     + `## grid · slides.bento\npart: Depth\nitems: Big :: main | Two :: b | Three :: c | Wide :: d | Five :: e\nmove: dolly\nduration: 3\n\n`
     + `## parts · slides.layers\nimage: shot.png\npanels: 0.1 0.1 0.4 0.3 @ 1 | 0.5 0.5 0.4 0.3 @ 0.5\nmove: pan\nduration: 4\n\n`
     + `## end · slides.outro\ntitle: Thanks\nduration: 3\n`);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-800));
   const report = JSON.parse(r.stdout) as { transitions: Array<{ scene: string; kind: string; renderer: string; at: number }> };

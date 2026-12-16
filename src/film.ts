@@ -184,7 +184,15 @@ export function cuesOf(scenes: FilmScene[], max = SUB_MAX): Cue[] {
     if (s.at !== undefined) offset = s.at;
     s.beats.forEach((b, i) => {
       const from = offset + (s.starts[i] ?? 0);
-      const parts = chunks(b.text, max);
+      // A word boundary can leave the second row longer than 42 even if
+      // the whole cue fits 84. Rebalance only that cue, preserving one take.
+      const parts = chunks(b.text, Math.min(max, SUB_MAX)).flatMap(part => {
+        let pieces = [part];
+        for (let limit = part.length - 1; limit >= SUB_MAX / 2 && pieces.some(p => subtitleRows(p).length > 2); limit--) {
+          pieces = chunks(part, limit);
+        }
+        return pieces;
+      });
       const total = parts.reduce((n, p) => n + p.length + 1, 0);
       let at = from;
       for (const p of parts) {
@@ -205,13 +213,24 @@ const stamp = (t: number): string => {
   return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms % 1000, 3)}`;
 };
 
+function subtitleRows(text: string): string[] {
+  const rows: string[] = [];
+  let row = "";
+  for (const word of text.split(" ")) {
+    if (row && row.length + 1 + word.length > SUB_MAX / 2) {
+      rows.push(row);
+      row = "";
+    }
+    row = row ? row + " " + word : word;
+  }
+  if (row) rows.push(row);
+  return rows;
+}
+
 /** Текст файла SRT. Две строки по 42 знака — норма субтитров. */
 export function srtOf(cues: Cue[]): string {
   return cues.map((c, i) => {
-    const words = c.text.split(" ");
-    let first = "";
-    while (words.length && `${first} ${words[0]}`.trim().length <= 42) first = `${first} ${words.shift()}`.trim();
-    const lines = [first, words.join(" ")].filter(Boolean);
+    const lines = subtitleRows(c.text);
     return `${i + 1}\n${stamp(c.start)} --> ${stamp(c.end)}\n${lines.join("\n")}\n`;
   }).join("\n");
 }

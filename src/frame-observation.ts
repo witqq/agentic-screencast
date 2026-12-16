@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { intersectsVisibleRect, type CaptureRect } from "./dom-visibility.js";
+import { clippedRect, intersectsVisibleRect, type CaptureRect } from "./dom-visibility.js";
 
 /** Describe a failure to observe the applied effect in the actual capture window. */
 export function appliedFocusFailure(cue: { target: string; expression?: string; alsoVisible?: string[] }, state: StageFocusState): string | undefined {
@@ -13,10 +13,64 @@ export function appliedFocusFailure(cue: { target: string; expression?: string; 
 }
 
 /** A DOM sample from the same clock tick as the browser screenshot. Coordinates are CSS pixels. */
-export async function observePage(page: Page, clip?: CaptureRect): Promise<Awaited<ReturnType<typeof readPageObservation>>> {
-  // The fragment checker observes a bare HTML page. Pass the same browser
-  // geometry without mounting the stage or changing the authored page.
-  return page.evaluate(`(${readPageObservation})(${intersectsVisibleRect}, ${JSON.stringify(clip ?? null)})`);
+export async function observePage(page: Page, clip?: CaptureRect) {
+  // A standalone code check runs without a mounted stage.
+  const { readIslands, ...outer } = await page.evaluate<Awaited<ReturnType<typeof readPageObservation>>>(
+    `(clippedRect => (${readPageObservation})(${intersectsVisibleRect}, ${JSON.stringify(clip ?? null)}))(${clippedRect})`);
+  return { ...outer, ...(readIslands ? await observeIslands(page, clip) : {}) };
+}
+
+/** The host has already sought each model. Read its own layout without exposing its DOM to the host. */
+export async function observeIslands(page: Page, clip?: CaptureRect) {
+  const selector = 'figure.semantic-island[data-island-document][data-island-state="live"] > iframe.semantic-island-frame[srcdoc][sandbox="allow-scripts"]';
+  const frames = await page.$$(selector);
+  const parts: string[] = [];
+  let missing = false;
+  for (const handle of frames) {
+    try {
+      const area = await handle.evaluate((node, crop) => {
+        if (!(node instanceof HTMLIFrameElement) || !node.isConnected || !window.__reportIslands ||
+            node.srcdoc !== node.parentElement?.dataset.islandDocument ||
+            !node.checkVisibility({opacityProperty:true,visibilityProperty:true})) return;
+        const bounds = node.getBoundingClientRect();
+        const seen = window.__stage.clippedRect(bounds, node, crop, false);
+        if (!seen) return;
+        for (let el: Element | null = node; el; el = el.parentElement) {
+          const css = getComputedStyle(el);
+          if (Number(css.opacity) < 0.05) return;
+          // A bounding rectangle alone cannot locate text in a tilted or masked document.
+          if (css.clipPath !== "none" || css.maskImage !== "none") return null;
+          if (css.transform !== "none") {
+            const m = new DOMMatrixReadOnly(css.transform);
+            if (!m.is2D || m.a <= 0 || m.d <= 0 || m.b || m.c) return null;
+          }
+        }
+        // Report frames have no padding or border. Convert the surviving region to viewport fractions.
+        return { x: (seen.x - bounds.x) / bounds.width, y: (seen.y - bounds.y) / bounds.height,
+          width: seen.width / bounds.width, height: seen.height / bounds.height };
+      }, clip);
+      if (area === undefined) continue;
+      const frame = area && await handle.contentFrame();
+      if (!area || !frame || frame.parentFrame() !== page.mainFrame() || frame.url() !== "about:srcdoc") {
+        missing = true;
+        continue;
+      }
+      const text = await frame.evaluate(box => {
+        if (location.href !== "about:srcdoc" || !window.__stage) return "";
+        return window.__stage.visibleText({
+          x: box.x * innerWidth, y: box.y * innerHeight,
+          width: box.width * innerWidth, height: box.height * innerHeight,
+        }).replace(/\s+/gu, " ").trim().slice(0, 600);
+      }, area);
+      if (text) parts.push(text);
+      else missing = true;
+    } catch (error) {
+      // The document may have been replaced between layout and the read.
+      if (!(error instanceof Error) || !/detached|execution context was destroyed/i.test(error.message)) throw error;
+      missing = true;
+    } finally { await handle.dispose(); }
+  }
+  return { ...(parts.length ? { islandText: parts.join(" / ") } : {}), ...(missing ? { islandGap: true } : {}) };
 }
 
 async function readPageObservation(intersects: typeof intersectsVisibleRect, clip: CaptureRect | null) {
@@ -155,7 +209,11 @@ async function readPageObservation(intersects: typeof intersectsVisibleRect, cli
     .filter(node => seen(node) && intersects(node.getBoundingClientRect(), node, clip, true, true))
     .map(node => Array.from(node.childNodes, part => part instanceof HTMLImageElement ? part.alt : part.textContent).join(""))
     .join("").trim();
-  return { moment: document.documentElement.dataset.scMoment, codeStyles, ...focus,
+  // This is a layout sample. The final mix can still obscure the browser layer.
+  const layout = !obscured && window.__stage?.visibleText(clip ?? { x: 0, y: 0, width: innerWidth, height: innerHeight });
+  const readIslands = !obscured && !!window.__stage && !!window.__reportIslands;
+  return { readIslands, moment: document.documentElement.dataset.scMoment, codeStyles, ...focus,
+    ...(layout ? { layoutText: layout.replace(/\s+/gu, " ").trim().slice(0, 600) } : {}),
     ...(captionText ? { captionText } : {}),
     viewport: { width: innerWidth, height: innerHeight }, dpr: devicePixelRatio, images: images.filter(image => image !== null), traces, focusedObjects };
 }

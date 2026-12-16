@@ -1,29 +1,34 @@
+import { readingTime } from "./reading-time.js";
+import { DEFAULTS } from "./render.js";
 import { readFile } from "node:fs/promises";
+import { transitionWindow } from "./assemble.js";
 import { reviewCompositions } from "./provider/report.js";
 import { resolveSpeechAnchor } from "./report-composition.js";
 import { speechPlan } from "./speech-plan.js";
 import { cinematicMeasuredTiming, planCinematicFilm } from "./cinematic.js";
-import { estimatedSpeech } from "./scene-timing.js";
+import { msg } from "./msg.js";
+import { estimatedSpeech, tailForTransition } from "./scene-timing.js";
 import { verifyDeliveryReport } from "./delivery.js";
 import { specOf, toPitch, type Source } from "./source.js";
 import type { VoiceData } from "./voice/types.js";
 
 interface Receipt {
-  scenes: Array<{id:string; start:number; end:number; frameObservations?: Array<{beat:number; captionText?:string; focusedObjects?:Array<{id?:string; text:string}>}>}>;
+  scenes: Array<{id:string; frames:number; start:number; end:number; frameObservations?: Array<{beat:number; captionText?:string; focusedObjects?:Array<{id?:string; text:string}>}>}>;
   beats: Array<{scene:string; index:number; localStart:number; measuredDuration:number; speech:string; observation:unknown; narration?:unknown}>;
-  audit:{measured:{audioStreams:number}};
+  audit:{expected:{fps:number}; measured:{audioStreams:number}};
 }
 
 export async function visualScript(path: string, input: Source, options: {
-  scene?: string; audience?: boolean; film?: string; voice?: VoiceData;
+  scene?: string; around?: string; audience?: boolean; film?: string; voice?: VoiceData;
 }) {
   let receipt: Receipt | undefined;
   if (options.film) {
-    if (options.voice) throw new Error("Use --voice-json for estimates or --timing-from for an existing film.");
+    if (options.voice) throw new Error(msg("visualScript.voiceFilm"));
     const report = JSON.parse(await readFile(options.film.replace(/\.[^./]+$/u, "") + ".report.json", "utf8"));
     input = (await verifyDeliveryReport(path, options.film, report)).source;
     receipt = report;
   }
+  if (options.around !== undefined && options.scene !== undefined) throw new Error(msg("visualScript.scope"));
   const selected = input.scenes.filter(s => !options.scene || s.id === options.scene);
   if (!selected.length) throw new Error("Unknown scene: " + options.scene);
   const source = { ...input, scenes: selected };
@@ -36,10 +41,16 @@ export async function visualScript(path: string, input: Source, options: {
     ? cinematicMeasuredTiming(receipt.beats)
     : Object.fromEntries(selected.map((s, i) => [s.id, estimated[i]!.ends.map((end, k) =>
       ({ duration: end - estimated[i]!.starts[k]! }))])));
-  const scenes = await Promise.all(speech.scenes.map(async (scene, i) => {
+  // Resolve chapters, automatic transitions and cinematic timing before narrowing the view.
+  const center = options.around === undefined ? undefined : selected.findIndex(s => s.id === options.around);
+  if (options.around !== undefined && center === -1) throw new Error(msg("build.noScene", { id: options.around }));
+  const first = center === undefined ? 0 : Math.max(0, center - 1);
+  const window = center === undefined ? speech.scenes : speech.scenes.slice(first, center + 2);
+  const scenes = await Promise.all(window.map(async (scene, offset) => {
+    const i = first + offset;
     const raw = selected[i]!;
     const staged = pitch.scenes[i]!;
-    const directed = timeline?.scenes[i];
+    const directed = timeline?.scenes.find(d => d.id === scene.id);
     const actual = receipt?.scenes.find(s => s.id === scene.id);
     const measured = receipt?.beats.filter(b => b.scene === scene.id);
     const estimate = estimated[i]!;
@@ -77,18 +88,48 @@ export async function visualScript(path: string, input: Source, options: {
         target:event?.target, motion:event?.motion, mark:event?.mark, clipAt:event?.clipAt,
         observation:beat?.observation, captionSamples:actual ? snippets : undefined };
     });
-    const duration = actual ? actual.end - actual.start : directed?.duration ?? staged.duration ??
-      (scene.beats.length ? estimate.spoken + (staged.tail ?? pitch.tail ?? 0.4) : undefined);
+    const tail = tailForTransition(staged.tail ?? pitch.tail, pitch.scenes[i + 1]?.transition);
+    const duration = actual ? actual.end - actual.start : (directed ? Math.max(staged.duration ?? 0,directed.duration) : undefined) ??
+      (scene.beats.length ? Math.max(staged.duration ?? 0, estimate.spoken + tail) : staged.duration);
     const fields = specOf(raw, source.providers ?? {}).shown ?? [];
     const authoredText = Object.fromEntries(fields.flatMap(key => raw.fields[key] ? [[key,raw.fields[key]]] : []));
     if (options.audience) return {id:scene.id, duration, spans,
       authoredText: Object.keys(authoredText).length ? authoredText : undefined };
-    return { id:scene.id, provider:raw.provider, kind:directed?.kind ?? raw.kind, duration,
+    // A standalone scene loses both neighbours during parsing. Never promise clear edges there.
+    const reading = options.scene ? { status: "isolated" as const } :
+      readingTime(actual ?? duration, spans, receipt?.audit.expected.fps ?? pitch.frame?.fps ?? DEFAULTS.fps,
+        i > 0 ? staged.transition : undefined, pitch.scenes[i + 1]?.transition);
+    return { id:scene.id, provider:raw.provider, kind:directed?.kind ?? raw.kind, duration, reading,
       material:raw.fields.report ?? raw.fields.page ?? raw.fields.file, target:raw.fields.target,
       captions, compositions, spans, events:directed?.events, camera:directed ? undefined : raw.fields.overlay,
       stills:raw.fields.stills, state:raw.fields.focus, transition:raw.fields.transition };
   }));
+  const seconds = (value: number) => Number(value.toFixed(3));
+  const joins = center === undefined ? undefined : scenes.slice(1).map((next, offset) => {
+    const previous = scenes[offset]!;
+    const incoming = pitch.scenes[first + offset + 1]!;
+    const last = previous.spans.at(-1), entry = next.spans[0];
+    const transition = incoming.transition;
+    const left = receipt?.scenes[first + offset], right = receipt?.scenes[first + offset + 1];
+    // Derive the effect from verified inputs, not the optional list of renderer diagnostics.
+    const effect = receipt && right && transition && transition.duration > 0
+      ? transitionWindow(transition, receipt.audit.expected.fps, right.start) : undefined;
+    // Keep silent neighbours intact and cover the full effect even across a very short beat.
+    const review = left && right ? {
+      start: seconds(Math.min(left.start + (last?.start ?? 0), effect?.at ?? right.start)),
+      nextSceneStart: right.start,
+      end: seconds(Math.max(left.end, entry ? right.start + entry.end : right.end, effect?.end ?? 0)),
+    } : undefined;
+    return {
+      from: previous.id, to: next.id, chapter: incoming.chapter,
+      transition: { kind: transition?.kind ?? "none", seconds: effect ? seconds(effect.duration) : transition?.duration ?? 0,
+        filmStart: effect && seconds(effect.at) },
+      afterLastBeat: last && previous.duration !== undefined ? seconds(Math.max(0, previous.duration - last.end)) : undefined,
+      beforeFirstBeat: entry?.start, review,
+    };
+  });
   return { timing: receipt ? "measured" : "estimated", timebase: "scene seconds",
-    ...(options.audience ? { scope: receipt ? "Narration probes, sampled captions and object text. Authored fields describe source material. Check final framing and sound."
-      : "Planned speech, captions and authored fields. Page content, occlusion and final mix require playback." } : {}), scenes };
+    ...(joins && { joins, joinTiming: "Beat margins in scene seconds include transition time. Review windows use film seconds. These timings do not measure acoustic silence." }),
+    ...(options.audience ? { scope: receipt ? "Narration probes, sampled captions and object text. Authored fields describe source material. Use review film.mp4 for local export observations."
+      : "Planned speech, captions and authored fields. Use review film.mp4 after export. Occlusion cannot be established from text." } : {}), scenes };
 }

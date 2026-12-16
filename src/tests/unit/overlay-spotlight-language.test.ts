@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const cli = resolve(dirname(fileURLToPath(import.meta.url)), "../../agentic-screencast.js");
+const cli = resolve(dirname(fileURLToPath(import.meta.url)), "../../tests/probe.js");
 
 function lintScenario(lang: "en" | "ru", fields: { film?: string; scene?: string }): string {
   const dir = mkdtempSync(join(tmpdir(), "sc-validation-lang-"));

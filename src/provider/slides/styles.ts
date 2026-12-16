@@ -5,13 +5,7 @@ export const CSS = `
 /* Палитру, шрифты, формы и шкалу отступов даёт тема (page.ts кладёт её в корень страницы);
    своих значений у правил нет, и слайд без темы носит ночную. */
 *{box-sizing:border-box;margin:0;padding:0}
-/* Живой фон. Слайд, у которого движение кончается вместе с появлением
-   элементов, дальше стоит в кадре неподвижной картинкой — а ролик
-   смотрят как видео, а не как presentation. Поэтому у КАЖДОГО слайда
-   есть три постоянных слоя: дышащее пятно света, медленно плывущая
-   сетка и редкий блик. Все три — чистые функции времени сцены, их ведёт
-   функция времени страницы, а не CSS-анимация: иначе кадр зависел бы
-   от того, когда его сняли. */
+/* Background layers follow the scene clock and the explicit scene or theme choice. */
 .amb{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .amb span{position:absolute;display:block}
 .amb-glow{width:1100px;height:1100px;left:52%;top:-42%;border-radius:50%;
@@ -45,7 +39,9 @@ padding-bottom:var(--space-xs);margin-bottom:28px}
 /* Черта под шапкой прочерчивается при появлении: её длину ведёт ход входа (--p). */
 .head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--hairline);background:var(--line);
 transform:scaleX(var(--p,1));transform-origin:left center}
-.head h1{margin-bottom:0}
+.head h1{margin-bottom:0;text-wrap:balance;overflow-wrap:anywhere}
+.head .kicker{line-height:1.2}
+body:has(.cols,.chain) .head{min-height:120px}
 /* Нижняя черта того же цвета, что и акцент: кадр перестаёт быть
    «текстом в пустоте» и получает низ. */
 .rule{margin-top:auto;height:var(--rule-size);border-radius:var(--rule-size);
@@ -58,17 +54,26 @@ font-weight:var(--display-weight,700);text-transform:var(--display-case,none);fo
 .kicker{color:var(--acc2);font-size:28px;font-weight:600;letter-spacing:var(--kicker-tracking);
 text-transform:var(--kicker-case);margin-bottom:14px}
 .el{opacity:0;transform:translateY(18px)}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:stretch;perspective:1200px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));font-variant-numeric:tabular-nums;gap:34px;align-items:stretch;perspective:1200px}
 /* Колонки — одной высоты. Прежде обёртка появления была grid-элементом,
    а карточка внутри тянулась по своему тексту, и две колонки кончались
    на разной высоте: выравнивание ломалось на каждом слайде сравнения. */
-.cols>.el{display:flex}
+.cols>.el{display:flex;min-width:0}
+.cols .col{min-width:0;overflow-wrap:anywhere;position:relative}
+.cols .col h2{display:flex;align-items:center;gap:var(--space-s);text-wrap:balance;line-height:1.15}
+.cols .col h2::before{content:"";flex:none;width:var(--space-m);height:var(--rule-size);background:currentColor}
+.cols .col.plain h2::before{content:none}
 .col{background:var(--card);border:var(--hairline) solid var(--line);border-radius:var(--radius-lg);padding:var(--space-xl) var(--space-xl);
 flex:1;min-height:320px;display:flex;flex-direction:column}
 .col h2{color:var(--ink);font-size:30px;margin-bottom:16px;font-weight:600}
 .col.bad h2{color:var(--bad)} .col.good h2{color:var(--good)}
 .col.plain h2{color:var(--ink)}
-.col p{font-size:29px;color:var(--body)}
+.col p{font-size:29px;color:var(--body);line-height:1.35;text-wrap:pretty}
+.cols .col p:only-of-type:last-child{font-size:29px;text-wrap:balance}
+.cols[data-measures] .col{container-type:inline-size;justify-content:center;gap:var(--space-s)}
+.cols[data-measures] .col h2{margin-bottom:0}
+.cols[data-measures] .col p:last-child{font-size:clamp(30px,13cqi,76px);line-height:1.1;
+  font-weight:var(--display-weight,700);font-variant-numeric:tabular-nums;text-wrap:balance}
 .col ul{list-style:none;margin-top:10px} .col li{font-size:28px;padding:var(--space-xs) 0 var(--space-xs) var(--space-l);position:relative}
 .col li:before{content:"→";position:absolute;left:0;color:var(--mut)}
 /* Узлы делят ширину строки поровну: раньше каждый был по своему тексту,
@@ -84,6 +89,7 @@ flex:1;min-height:320px;display:flex;flex-direction:column}
 .node{background:var(--node);border:var(--hairline) solid var(--node-line);border-radius:var(--radius-md);padding:var(--space-m) var(--space-l);
 color:var(--ink);font-size:28px;font-weight:600;flex:1;text-align:center;min-width:0;
 min-height:132px;display:flex;align-items:center;justify-content:center}
+.node{line-height:1.24;text-wrap:balance;overflow-wrap:anywhere}
 .node.acc{border-color:var(--acc);color:var(--acc)}
 .node.bad{border-color:var(--bad-line);color:var(--bad)}
 .arrow{color:var(--mut);font-size:30px;display:inline-block;transform:scaleX(var(--p,1));transform-origin:left center}
@@ -276,7 +282,7 @@ padding:var(--space-l) var(--space-xl) var(--space-l) calc(var(--space-3xl) + va
   color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 .chart-col.peak .chart-v,.chart-dot.peak .chart-v{color:var(--ink)}
 .chart-labels{display:flex;gap:18px;padding:0 var(--space-xs)}
-.chart-labels .chart-l{flex:1;min-width:0;text-align:center;font-size:26px;line-height:1.2;color:var(--body);overflow-wrap:anywhere}
+.chart-labels .chart-l{text-wrap:balance;font-variant-numeric:tabular-nums;flex:1;min-width:0;text-align:center;font-size:26px;line-height:1.2;color:var(--body);overflow-wrap:anywhere}
 .chart-labels .chart-l.peak{color:var(--ink);font-weight:700}
 .chart-line .chart-plot{display:block}
 .race-plot{position:relative;flex:1 1 auto;min-height:320px}
@@ -352,7 +358,12 @@ padding:var(--space-l) var(--space-xl) var(--space-l) calc(var(--space-3xl) + va
 .ln .no{display:inline-block;width:60px;margin-right:26px;text-align:right;color:var(--code-gutter)}
 .code.done .ln.hl{background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 26%,transparent),transparent);
   box-shadow:var(--code-hl-shadow)}
-.code.done.has-hl .ln:not(.hl) .src{opacity:.5}
+.code-bar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr}
+.code .ln{font-variant-numeric:tabular-nums}
+.code.done.has-hl .ln:not(.hl) .src{opacity:1}
+.code.done.has-hl .ln.hl .no{font-weight:600}
+.code-win:not(.term-win) .code-bar i{width:10px;height:10px;flex-shrink:0}
+.code-win:not(.term-win) .code-bar span{font-variant-numeric:tabular-nums}
 .tk-kw{color:var(--code-kw)}.tk-str{color:var(--code-str)}.tk-num{color:var(--code-num)}.tk-fn{color:var(--code-fn)}
 .tk-type{color:var(--code-type)}.tk-com{color:var(--code-com)}.tk-pun{color:var(--code-pun)}
 

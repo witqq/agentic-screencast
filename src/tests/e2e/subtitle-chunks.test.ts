@@ -2,7 +2,25 @@
 // ровные, и хвост реплики не остаётся одним словом на экране.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chunks } from "../../film.js";
+import { chunks, cuesOf, srtOf } from "../../film.js";
+
+test("SRT keeps a single recording intact across uneven word boundaries and small caption sizes", () => {
+  const sentences = ["Раньше мы сверяли отчёты раз в неделю.", "Теперь проверка отчётов занимает четыре дня."];
+  const example = cuesOf([{ duration: 6, starts: [0], beats: [{ text: sentences.join(" "), spoken: 6 }] }]);
+  assert.deepEqual(example.map(c => c.text), sentences);
+  const text = ["a".repeat(36), "b".repeat(12), "c".repeat(33)].join(" ");
+  for (const max of [84, 120]) {
+    const cues = cuesOf([{ duration: 8, starts: [1], beats: [{ text, spoken: 6 }] }], max);
+    assert.equal(cues.length, 2);
+    assert.equal(cues.map(c => c.text).join(" "), text);
+    assert.equal(cues[0]?.start, 1);
+    assert.ok(Math.abs(cues.at(-1)!.end - 7) < 1e-8);
+    for (const block of srtOf(cues).trim().split("\n\n")) {
+      const rows = block.split("\n").slice(2);
+      assert.ok(rows.length <= 2 && rows.every(row => row.length <= 42), block);
+    }
+  }
+});
 
 test("a beat a little over two subtitle lines splits into even halves, not a line and an orphan word", () => {
   const text = "Каждое слово этой речи подсвечивается, пока звучит, а субтитры не выходят за две строки.";

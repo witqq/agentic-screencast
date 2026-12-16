@@ -156,7 +156,7 @@ frame: {"width":320,"height":180,"fps":10,"scale":1}
 file: clip.mp4
 spotlight: {"area":[0.28,0.24,0.28,0.3],"at":"1s","until":"4.5s","slow":0.25,"scale":1.8}
 `);
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "v.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "v.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr);
   const frame = (t: number): Uint8Array => new Uint8Array(execFileSync(ffmpeg, ["-loglevel", "error", "-ss", String(t), "-i", join(dir, "v.mp4"),
@@ -189,7 +189,7 @@ A first sentence runs for a while before the focus.
 
 The focus arrives with this second sentence.
 `);
-    const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "c.mp4", "--keys-only"],
+    const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "c.mp4", "--keys-only"],
       { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr);
     const rep = JSON.parse(r.stdout) as { keys: Array<{ spotlights: Array<{ at: number }>; beats: Array<{ starts: number }> }> };
@@ -278,7 +278,7 @@ test("a focus can desaturate and blur the rest of a page while the subject keeps
 
 test("keep from the help's example holds the last focus pushed in to the end of the scene; keep with until is refused", () => {
   // Пример берётся из самой справки: справка и разбор не расходятся.
-  const help = spawnSync("node", [ENTRY, "help", "overlay"], { encoding: "utf8" }).stdout;
+  const help = readFileSync(new URL("../../../skills/agentic-screencast/references/overlay.md",import.meta.url),"utf8");
   const example = help.split("\n").find((l) => l.startsWith("{") && l.includes('"keep":true'));
   assert.ok(example, "the help shows a keep example");
   const c = compileSpotlights(parseSpotlight(example), { starts: [0.5, 4], ends: [4, 8], duration: 9, video: false });
@@ -297,7 +297,7 @@ test("a spotlight chain mixes the short form and objects, and a | inside an obje
   assert.deepEqual(list.map((f) => [f.target, f.at, f.until, f.scale, f.card?.title]),
     [["#n1", "b1", undefined, undefined, undefined], ["#n2", "b2", undefined, 1, "A | B"], ["#n3", "b3", "b4", undefined, undefined]]);
   // Пример из справки разбирается как есть.
-  const help = spawnSync("node", [ENTRY, "help", "overlay"], { encoding: "utf8" }).stdout;
+  const help = readFileSync(new URL("../../../skills/agentic-screencast/references/overlay.md",import.meta.url),"utf8");
   const mixed = help.split("\n").find((l) => l.startsWith("spotlight: #") && l.includes("{"));
   assert.ok(mixed, "the help shows a mixed chain");
   assert.equal(parseSpotlight(mixed.slice("spotlight:".length)).length, 3);

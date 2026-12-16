@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 // Сборщик: сценарий → озвучка → сегменты (с кэшем) → склейка.
-// Запуск: build.js --pitch pitch.json --out video.mp4 [--voice baya]
+// Внутренний вызов: build.js --pitch <план> --out video.mp4 [--voice-json '{…}']
 import { FLASH_DEFAULT, RGB_DEFAULT, SHAKE_DEFAULT, hitsFilter, type FilmHit, type Hit } from "./effects.js";
 import { fitFilter, type Fit } from "./fit.js";
 import { screenOverlay, takeOverlay } from "./frame-composition.js";
 import { renderScene, savePageFrame, projectedMaterial, projectRect, encode, DEFAULTS, ENCODE } from "./render.js";
 import { selfHash } from "./self-hash.js";
+import { stageOutput } from "./output-set.js";
+import { finishFilm } from "./film-result.js";
+import { synthesizeOnce } from "./voice/request.js";
+import { providerKey } from "./voice/credentials.js";
 import { engineFor, fingerprint, voiceKey } from "./voice/index.js";
 import type { VoiceData } from "./source.js";
 import type { FrameObservation, PixelProbe, RenderOpts, RenderScene } from "./render.js";
@@ -14,7 +18,7 @@ import { cpus, totalmem } from "node:os";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import {
-  createReadStream, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, rmSync, renameSync,
+  createReadStream, linkSync, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, rmSync, renameSync,
 } from "node:fs";
 import { dirname, resolve, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,9 +26,9 @@ import { createRequire } from "node:module";
 import { msg, useLang } from "./msg.js";
 import { overlayEnd, parseOverlay, type SceneOverlay } from "./overlay.js";
 import { filmTimeOf, type SpeedStep } from "./speed.js";
-import { cameraPerspective, fitScale, overviewWindowExpressions, overviewWindowPose, windowFilter, windowNeedsZoom, windowPose, windowYFilter, windowZoomFilter } from "./camera.js";
+import { cameraPerspective, perspectivePose, fitScale, overviewWindowExpressions, overviewWindowPose, windowFilter, windowNeedsZoom, windowPose, windowYFilter, windowZoomFilter } from "./camera.js";
 import { detectTempo } from "./tempo.js";
-import { loupeLayout, withLoupes, type LoupeAt } from "./loupe.js";
+import { loupeLayout, loupeVisible, withLoupes, type LoupeAt } from "./loupe.js";
 import { assetsForScene } from "./stage-assets.js";
 import { chaptersOf, filmPass, subtitleMax, writeChapters, writeSrt, type FilmScene } from "./film.js";
 import { layerSafe } from "./part-label.js";
@@ -63,10 +67,10 @@ const require = createRequire(import.meta.url);
 import { measureNarration, narrationMode } from "./narration.js";
 import { focusFailure, inspectMeasuredFocus, preflightScenes, type FocusCheck, type MeasuredFocusCheck } from "./focus-check.js";
 import { appliedFocusFailure } from "./frame-observation.js";
-import { beatFrameRange, beatSampleFrames, eventFrame, filmFrameSeek, naturalClipDuration, timedOverlay, type SpeechTiming } from "./scene-timing.js";
+import { beatFrameRange, beatSampleFrames, eventFrame, filmFrameSeek, freezeSecond, naturalClipDuration, tailForTransition, timedOverlay, visibleMarkSecond, type SpeechTiming } from "./scene-timing.js";
 import { stageFrame, stageScene } from "./scene-stage.js";
-import { cameraTake, clipDevice, clipMarks, frozenPage, mediaDuration as dur, prepareClip } from "./video-material.js";
-import { buildAudioEnabled, buildLanguage, legacyVoice, prepareBuildSpeech, readBuildFlag, readVoiceOverride, resolveBuildVoice, selectBuildScenes } from "./build-options.js";
+import { needsTakeGeometry, cameraTake, clipDevice, clipMarks, frozenPage, mediaDuration as dur, prepareClip } from "./video-material.js";
+import { buildAudioEnabled, buildLanguage, prepareBuildSpeech, readBuildFlag, readVoiceOverride, resolveBuildVoice, selectBuildScenes, unsupportedVoiceOption } from "./build-options.js";
 const FFMPEG = require("ffmpeg-static");
 /**
  * `ffmpeg` без блокировки: сцены собираются по нескольку сразу, и синхронный вызов остановил бы
@@ -145,6 +149,7 @@ interface BuiltScene {
   effects?: Record<string, unknown>;
   __frames?: number;
   freezeAt?: number;
+  freezeMark?: string;
   fit?: Fit;
   /** кусок дубля: секунды исходного клипа */
   trim?: Trim;
@@ -301,13 +306,16 @@ function sceneJobs(): number {
 }
 
 async function main() {
-  const PITCH_FILE = resolve(arg("pitch", "pitch.json"));
+  const pitchPath = readBuildFlag(process.argv, "pitch");
+  if (!pitchPath) throw new Error(msg("build.optionValue", { name: "pitch" }));
+  const PITCH_FILE = resolve(pitchPath);
   // Подложки адресуются относительно ФАЙЛА-ИСТОЧНИКА, а не каталога
   // инструмента: иначе опубликованный продукт годен только из одного
   // места на диске.
   const SRC = dirname(PITCH_FILE);
   const pitch = JSON.parse(readFileSync(PITCH_FILE, "utf8")) as {
     scenes: BuiltScene[]; tail?: number;
+    selection?: {incoming?:Transition;outgoing?:Transition};
     authoredParts?: string[];
     frame?: Partial<RenderOpts>; encode?: Partial<typeof ENCODE>; theme?: Record<string, string>;
     pronounce?: unknown; lang?: string; dir?: string; format?: string;
@@ -329,12 +337,9 @@ async function main() {
   try {
     only = readBuildFlag(process.argv, "only");
     narration = narrationMode(readBuildFlag(process.argv, "narration"));
-    voice = resolveBuildVoice(
-      readVoiceOverride(readBuildFlag(process.argv, "voice-json"))
-        ?? legacyVoice(readBuildFlag(process.argv, "engine"), readBuildFlag(process.argv, "voice")),
-      narration,
-      pitch.audio,
-    );
+    const invalidVoice = unsupportedVoiceOption(process.argv);
+    if (invalidVoice) throw new Error(invalidVoice);
+    voice = resolveBuildVoice(readVoiceOverride(readBuildFlag(process.argv, "voice-json")), narration, pitch.audio);
     taken = selectBuildScenes(pitch.scenes, only, narration);
     preparedSpeech = prepareBuildSpeech(taken, voice, pitch.pronounce, pitch.dir ?? SRC, narration);
     pitch.audio = buildAudioEnabled(narration, pitch.audio);
@@ -344,20 +349,44 @@ async function main() {
     return;
   }
 
-  // Ролик без темы (в том числе собранный из готового pitch) носит ночную тему из таблицы тем.
-  // Ролик без темы носит neutral. Тема из готового pitch.json (старого или написанного руками)
-  // проверяется так же, как в сценарии: неполная — ошибка с перечнем недостающего, а не падение
-  // на первом отсутствующем токене посреди сборки.
+  // У ролика без темы применяется neutral. Проверяем полноту темы до начала рендера.
   pitch.theme = resolveTheme(pitch.theme);
   const focusBindings = new Map<string, FocusCheck[]>();
   const measuredFocus: MeasuredFocusCheck[] = [];
+  const layout: string[] = [];
+  const preparedClips = new Map<string,string>();
+  const editKey = (scene:BuiltScene) => JSON.stringify([scene.page,scene.trim,scene.speed]);
+  const parallelism = sceneJobs();
   if (!process.argv.includes("--keys-only")) {
     const report = await preflightScenes(taken, pitch, SRC, {
       codeStyle: process.argv.includes("--code-style"),
     });
     const { failures } = report;
+    layout.push(...report.layout);
+    // Only speech-driven edits need to wait for the measured timeline.
+    for (const scene of taken) {
+      if (!scene.video) continue;
+      const path = resolve(SRC,scene.page);
+      try {
+        if (!existsSync(path)) throw new Error(msg("build.noPage",{path}));
+        if (scene.spotlight?.some(cue => cue.slow !== undefined) || (scene.cinematic !== undefined && scene.freezeAt === undefined)) {
+          dur(path);
+          continue;
+        }
+        const clip = prepareClip(path,scene,CACHE,pitch.frame?.fps ?? DEFAULTS.fps);
+        const stop = freezeSecond(scene,scene.speed);
+        const duration = dur(clip);
+        if (!(duration > 0)) throw new Error("Missing video duration");
+        if (stop !== undefined && stop >= duration) throw new Error(msg("build.freezePast",{id:scene.id}));
+        preparedClips.set(editKey(scene),clip);
+      } catch (error) {
+        const reason = (error as Error).message.split("\n")[0]!;
+        const prefix = msg("build.sceneError",{id:scene.id,why:""});
+        failures.push(msg("build.failed",{said:reason.startsWith(prefix) ? reason : prefix + reason}));
+      }
+    }
     if (failures.length) {
-      if (process.argv.includes("--summary")) console.log(JSON.stringify({ phase: "preflight", ...report }));
+      if (process.argv.includes("--result") || process.argv.includes("--summary")) console.log(JSON.stringify({ status:"blocked", phase: "preflight", ...report }));
       for (const failure of failures) console.error(failure);
       process.exitCode = 2;
       return;
@@ -396,8 +425,18 @@ async function main() {
   // Сегмент, собранный в одиночку, обязан быть тем же самым файлом,
   // что и в полном ролике, — иначе предпросмотр показывал бы одно,
   // а готовый ролик содержал другое.
-  const out = arg("out", `${TMP}/pitch.mp4`);
-  if (!process.argv.includes("--keys-only")) mkdirSync(dirname(out), { recursive: true });
+  const requested = arg("out", `${TMP}/pitch.mp4`);
+  if (!only && !pitch.music?.bpm) {
+    const cues = [...(pitch.sfx ?? []),...taken.flatMap(s=>[...s.flash ?? [],...s.shake ?? [],...s.rgb ?? []])];
+    const missing = cues.filter(c=>/^m\d/.test(c.at));
+    if (missing.length) throw new Error(missing.map(c=>msg("build.sfxTempo",{at:c.at})).join(", "));
+  }
+  const exportMode = process.argv.includes("--result") && !process.argv.includes("--keys-only");
+  if (!process.argv.includes("--keys-only")) mkdirSync(dirname(requested), { recursive: true });
+  const targets = exportMode ? await stageOutput(requested,[
+    arg("source-path",""), ...JSON.parse(arg("source-inputs","[]")).map((v:{path:string}) => resolve(SRC,v.path)),
+    ...taken.map(s=>resolve(SRC,s.page))],only) : undefined;
+  const out = targets?.out ?? requested;
   mkdirSync(CACHE, { recursive: true });
   const log: Array<Record<string, unknown>> = [];
   /** места субтитров, выбранные сборкой для сцен с `captions: auto` */
@@ -418,16 +457,37 @@ async function main() {
     const fp = await fingerprint(speech, base);
     const key = voiceKey(speech, base, fp);
     const wav = `${CACHE}/${key}.wav`;
+    // A real recording predating canonical option order remains paid material.
+    if (!existsSync(wav) && engineFor(base).credential) {
+      const old = md5(JSON.stringify(fp ? [speech,base,fp] : [speech,base]));
+      const recording = `${CACHE}/${old}.wav`;
+      if (old !== key && existsSync(recording) && existsSync(recording+".json") && dur(recording)>0) {
+        const saved = JSON.parse(readFileSync(recording+".json","utf8"));
+        if (saved.engine === base.engine) {
+          writeFileSync(wav+".json",JSON.stringify({...saved,file:wav}));
+          try { linkSync(recording,wav); }
+          catch (e) { if ((e as NodeJS.ErrnoException).code!=="EEXIST") throw e; }
+        }
+      }
+    }
     if (!existsSync(wav)) {
       try {
         // Запись идёт во временный файл и встаёт на место переименованием: сборки вариантов идут
         // параллельно в одном кэше, и соседняя читала недописанный файл («Invalid data»).
         const part = `${CACHE}/${key}.${process.pid}-${Date.now()}.part.wav`;
-        try {
-          const said = await engineFor(base).synth(speech, base, part);
+        const engine = engineFor(base);
+        const commit = async () => {
+          try {
+          const said = await engine.synth(speech, base, part);
           writeFileSync(`${wav}.json`, JSON.stringify({ ...said, file: wav }));
           renameSync(part, wav);
-        } finally { rmSync(part, { force: true }); }
+          } finally { rmSync(part, { force: true }); }
+        };
+        if (engine.credential) {
+          const authorized = process.argv.includes("--allow-paid");
+          if (authorized) providerKey(engine,base.key_env == null ? undefined : String(base.key_env));
+          await synthesizeOnce(wav,{authorized,retry:readBuildFlag(process.argv,"retry")},commit);
+        } else await commit();
       } catch (e) {
         if ((e as { engineError?: boolean }).engineError) {
           console.error(String((e as Error).message));
@@ -481,6 +541,7 @@ async function main() {
   // следующую сцену на свою длину раньше. Нужно для привязки переходов к долям
   // музыки; при сборке одной сцены его не знает никто, и привязка не делается.
   let clock = 0;
+  let provisionalClock = false;
   const jobs: Array<() => Promise<void>> = [];
   const weights: number[] = [];
   const slots: Array<Array<Record<string, unknown>>> = [];
@@ -514,7 +575,9 @@ async function main() {
     let spoken = lead;
     for (const b of s.beats) {
       const speech = preparedSpeech.get(b)!;
-      const got = await voiceOf(speech);
+      const got = await voiceOf(speech).catch(error => {
+        throw new Error(s.id + "/b" + (starts.length+1) + ": " + (error as Error).message);
+      });
       b.__speech = speech;
       b.__wav = got.wav;
       b.__key = got.key;
@@ -556,7 +619,8 @@ async function main() {
     try {
       const materialDuration = s.overlayRaw || s.spotlight?.length
         ? naturalClipDuration(s, () => dur(resolve(SRC, s.page))) : 0;
-      const { overlay, compiled, speed } = timedOverlay(s, timeline, materialDuration);
+      const { overlay, compiled, speed, freezeAt } = timedOverlay(s, timeline, materialDuration);
+      if (freezeAt !== undefined) s.freezeAt = freezeAt;
       if (overlay) s.overlay = overlay;
       if (speed) s.speed = speed;
       if (compiled) s.__spotlights = compiled.resolved;
@@ -569,22 +633,24 @@ async function main() {
       const extra = s.cinematic !== undefined ? pitch.cinematicFilm?.scenes[s.cinematic]?.material.marks : undefined;
       captures.set(s, clipMarks(marksOf(resolve(SRC, s.page)), extra));
     }
-    const take = s.video && (s.autoZoom || s.overlay?.camera?.some(cue => cue.follow))
-      ? cameraTake(resolve(SRC, s.page), captures.get(s), s, pitch.reframe ?? opts) : undefined;
+    const take = s.video && needsTakeGeometry(s.autoZoom,s.overlay)
+      ? cameraTake(resolve(SRC, s.page), captures.get(s), s, s.device ? opts : pitch.reframe ?? opts) : undefined;
     if (s.autoZoom && s.video) {
       const clicks = take?.clicks ?? [];
       // In a portrait crop the visible source width is much narrower than in the landscape
       // take. Keep the automatic subject box inside that width so a small element can grow;
       // an explicitly named size remains the author's choice.
-      const portraitShare = pitch.reframe ? (opts.width / opts.height) / (pitch.reframe.width / pitch.reframe.height) : 1;
+      const portraitShare = pitch.reframe && !s.device ? (opts.width / opts.height) / (pitch.reframe.width / pitch.reframe.height) : 1;
       try { s.overlay = takeOverlay(s.overlay, take, s.autoZoom, portraitShare); }
       catch (e) { console.error(msg("build.autoZoomCollision", { id: s.id, why: (e as Error).message })); process.exit(2); }
       s.__autoZoom = clicks.length;
     }
     // Наезд над живым дублем исполняет браузер: сборка переснимает дубль его же скриптом с камерой
     // сцены, и сцена берёт пересъёмку уже без камеры по видео (live-camera.ts).
+    let pendingCamera = false;
     if (s.video && s.overlay?.camera?.length) {
-      const live = liveCamera(s, SRC, Boolean(pitch.reframe), opts);
+      const live = liveCamera(s, SRC, Boolean(pitch.reframe), opts, !process.argv.includes("--keys-only"));
+      pendingCamera = "pending" in live;
       if (live.baked) {
         s.page = live.page;
         captures.set(s, marksOf(resolve(SRC, live.page)));
@@ -597,7 +663,7 @@ async function main() {
     }
     // Клип берётся уже переигранным: и длина сцены, и кадры считаются
     // по тому материалу, который попадёт в ролик.
-    const clip = s.video ? prepareClip(resolve(SRC, s.page), s, CACHE, opts.fps) : "";
+    const clip = s.video ? preparedClips.get(editKey(s)) ?? prepareClip(resolve(SRC, s.page), s, CACHE, opts.fps) : "";
     if (!s.beats.length && s.video && s.freezeAt === undefined && s.duration === undefined) {
       // Длину задаёт сам материал: иначе сцена длилась бы только хвост
       // тишины, то есть мелькала бы. Названная `duration` сильнее файла: клип
@@ -612,14 +678,17 @@ async function main() {
     // не короче перехода, иначе последние слова реплики ушли бы под чужую
     // картинку и наложились на речь следующей сцены.
     const index = pitch.scenes.indexOf(s);
-    const into = pitch.scenes[index + 1]?.transition;
-    const tail = Math.max(s.tail ?? pitch.tail ?? 0.4, into ? into.duration + 0.15 : 0);
+    const into = pitch.scenes[index + 1]?.transition ?? pitch.selection?.outgoing;
+    const incoming = index > 0 ? s.transition : pitch.selection?.incoming;
+    const tail = tailForTransition(s.tail ?? pitch.tail, into);
     let frames = durationFrames(s.cinematic !== undefined ? s.duration : Math.max(spoken + tail, s.duration ?? 0,
       s.overlay ? overlayEnd(s.overlay) + 0.25 : 0), opts.fps);
     // Переход «в долю»: сцена продлевается до ближайшей доли музыки, чтобы
     // склейка пришлась на ритм. Сцена только растёт — речь не обрезается.
     // Глаз ловит смену кадра на середине перехода, а ухо слышит долю на пару кадров позже, чем
     // она звучит: поэтому на долю ставится середина перехода с упреждением в два кадра (pre-hit).
+    const uncertainSegment = pendingCamera || (provisionalClock && into?.snap && pitch.music?.bpm && !only);
+    if (pendingCamera) provisionalClock = true;
     if (into?.snap && pitch.music?.bpm && !only) {
       // Середина перехода с перекрытием — за половину перехода до конца сцены; у перехода на стыке — сам стык.
       const half = overlapFrames(into, opts.fps) / opts.fps / 2, lead = 2 / opts.fps;
@@ -633,10 +702,10 @@ async function main() {
     s.__at = clock;
     clock += s.duration - (into ? overlapFrames(into, opts.fps) / opts.fps : 0);
     // На стыке с переходом затемнения нет: переход сам ведёт из сцены в сцену.
-    if ((s.transition && index > 0) || into) {
+    if (incoming || into) {
       const fx: Record<string, unknown> = Object.assign({}, s.effects);
       const fade = { ...(fx.fade as Record<string, unknown> | undefined) };
-      if (s.transition && index > 0) fade.in = 0;
+      if (incoming) fade.in = 0;
       if (into) fade.out = 0;
       fx.fade = fade;
       s.effects = fx;
@@ -670,6 +739,19 @@ async function main() {
     // более сильное свидетельство: прямоугольники целей, уже названных сценой и камерой.
     // Их меряет тот же рендер, который рисует пробный кадр; ручное место не меняем.
     const sceneStage = { ...stageBase, emoji: assets.emoji, __stickers: assets.stickers };
+    // One device layout drives the caption obstacles and both film branches.
+    const dev=s.video ? clipDevice(clip,s.device,opts,s.overlay) : undefined;
+    const fitMaterial=(fill:string)=>{
+      const screen=dev?.layout.screen;
+      return screen ? `scale=${screen.w}:${screen.h},pad=${opts.width}:${opts.height}:${screen.x}:${screen.y}:color=${fill}`
+        :fitFilter(s.fit, opts.width, opts.height, fill);
+    };
+    const inWindow=(area:readonly number[],pose:{x:number;y:number;z:number},width=opts.width*pose.z,height=opts.height*pose.z)=>{
+      const offset=(full:number,size:number,centre:number)=>full<size ? (full-size)/2
+        : Math.max(0,Math.min(full-size,centre*full-size/2));
+      return {left:area[0]!*width-offset(width,opts.width,pose.x),top:area[1]!*height-offset(height,opts.height,pose.y),
+        width:area[2]!*width,height:area[3]!*height};
+    };
     let captionPos = captions?.style === "none" ? undefined : s.captionsAt ?? captions?.position;
     if (captionPos === "auto") {
       const zone = stageSafe ?? { top: Math.round(opts.height * 0.03), bottom: Math.round(opts.height * 0.03) };
@@ -687,15 +769,19 @@ async function main() {
           anchor: /^el\d+$/.test(c.target!) ? { cue: c.target! } : { target: c.target! } }))];
       const crop = pitch.reframe && s.provider === "page" && !s.nativePortrait ? pitch.reframe : undefined;
       const k = crop ? opts.height / crop.height : 1;
-      const cameraCues = s.overlay?.camera ?? [];
+      const cameraCues = (dev?.overlay ?? s.overlay)?.camera ?? [];
       const takePath = take?.path ?? [];
       const share = pitch.reframe ? (opts.width / opts.height) / (pitch.reframe.width / pitch.reframe.height) : 1;
       const subjects = cameraCues.flatMap((c) => {
         if (!c.area) return [];
-        if (!pitch.reframe) return [{ left: c.area[0] * opts.width, top: c.area[1] * opts.height,
-          width: c.area[2] * opts.width, height: c.area[3] * opts.height }];
-        if (!s.video) return []; // Page targets are measured in the actual cropped render below.
         const t = Math.min(s.duration! - 1 / opts.fps, c.at + (c.move ?? 0.9) + c.hold / 2);
+        if (!pitch.reframe || dev) {
+          const base = {left:c.area[0]*opts.width,top:c.area[1]*opts.height,width:c.area[2]*opts.width,height:c.area[3]*opts.height};
+          if(!s.video)return [base];
+          const pose=perspectivePose(cameraCues,t,takePath);
+          return pose.z===1 ? [base] : [base,inWindow(c.area,pose)];
+        }
+        if (!s.video) return []; // Page targets are measured in the actual cropped render below.
         const pose = s.autoZoom || captures.get(s)
           ? overviewWindowPose(cameraCues, t, takePath, share, s.duration!) : windowPose(cameraCues, t, takePath, share);
         const height = opts.height * pose.z;
@@ -712,7 +798,7 @@ async function main() {
         subjects,
         ...(s.video
           ? { clip: { file: clip, from: s.freezeAt ?? 0, to: s.freezeAt !== undefined ? s.freezeAt + 0.5 : s.duration!,
-            vf: fitFilter(s.fit, opts.width, opts.height, ffmpegColour(theme["--sc-letterbox"]!)) } }
+            vf: fitMaterial(ffmpegColour(theme["--sc-letterbox"]!)) } }
           : { render: async () => {
             const got = await renderScene({ ...s, ...sceneStage, stills: undefined, captionStyle: "none", codeStyle },
               { ...pageFrame, at: s.duration! / 2, probes: targets });
@@ -767,7 +853,7 @@ async function main() {
       measuredFocus.push(...focus);
       const failures = focus.filter(row => row.status === "failed").map(focusFailure);
       if (failures.length) {
-        if (process.argv.includes("--summary")) console.log(JSON.stringify({ phase: "timing", focus: measuredFocus, failures }));
+        if (process.argv.includes("--summary") || process.argv.includes("--result")) console.log(JSON.stringify({ status:"blocked", phase: "timing", focus: measuredFocus, failures }));
         for (const failure of failures) console.error(failure);
         process.exitCode = 2;
         return;
@@ -839,7 +925,7 @@ async function main() {
       observations: FrameObservation[]): Record<string, unknown> => {
       const lens = items.flatMap(({ loupe, rect, floor }) => {
         const g = loupeLayout(loupe, rect, frame, floor);
-        const outside = rect.left + rect.width < 0 || rect.left > frame.width;
+        const outside = !loupeVisible(rect,frame);
         return g.k < g.asked - 0.005 || outside
           ? [{ at: loupe.at, asked: g.asked, scale: Number(g.k.toFixed(2)), ...(outside ? { outside: "the subject is outside the reframed window" } : {}) }] : [];
       });
@@ -876,7 +962,6 @@ async function main() {
     // снимается окном у цели; экранная половина — в новом кадре; сборка кладёт вторую
     // на первую и затемняет входы, как затемнил бы слой.
     const observe = s.beats.flatMap((b, beat) => {
-      if (!b.focus && !b.moment && !codeStyle && captions?.style === "none") return [];
       const start = starts[beat]!, end = timeline.ends[beat]!;
       const samples = beatSampleFrames(start, end, frames, opts.fps);
       if (b.focus?.hold && (samples.length === 1 || b.focus.alsoVisible?.length)) {
@@ -885,8 +970,8 @@ async function main() {
       }
       return samples.map(frame => ({ beat, frame }));
     });
-    if (!s.beats.length && process.argv.includes("--code-style")) {
-      for (const fraction of [0.15,0.5,0.85]) observe.push({beat:-1, frame:Math.min(frames-1,Math.floor(frames*fraction))});
+    if (!s.beats.length) {
+      for (const frame of beatSampleFrames(0, frames / opts.fps, frames, opts.fps)) observe.push({ beat: -1, frame });
     }
     const reframePage = async (material: RenderScene): Promise<Record<string, unknown>> => {
       const src = reframe!;
@@ -905,10 +990,11 @@ async function main() {
         const b = await draw({ ...s, ...stage, overlay: screenOverlay(s.overlay), __overlayOnly: true, __layerPart: "screen",
           __materialFrames: projectedMaterial(a, opts), beats: s.beats.length, starts, theme: s.theme ?? pitch.theme },
           { ...opts, observe });
-        const captionsByFrame = new Map(b.observations.map(sample => [sample.frame, sample.captionText]));
+        const screenByFrame = new Map(b.observations.map(sample => [sample.frame, sample]));
         for (const sample of a.observations) {
-          const caption = captionsByFrame.get(sample.frame);
-          if (caption) sample.captionText = caption;
+          const screen = screenByFrame.get(sample.frame);
+          if (screen?.captionText) sample.captionText = screen.captionText;
+          if (screen?.layoutText) sample.layoutText = [sample.layoutText, screen.layoutText].filter(Boolean).join(" / ");
         }
         const k = opts.height / src.height;
         const items: LoupeAt[] = loupes.map((loupe, li) => {
@@ -949,14 +1035,18 @@ async function main() {
       // синтеза, своя длина и своё начало в сцене. Без этого перезапись
       // одного такта неотличима снаружи от перезаписи всей сцены —
       // суммарная длительность в обоих случаях меняется одинаково.
-      log.push({ id: s.id, key, cached: Boolean(fromCache),
+      log.push({ id: s.id,
+        ...(uncertainSegment ? {key:null,cached:null,duration:null,estimatedDuration:s.duration,
+          pending:pendingCamera ? "live-camera" : "music-snap"}
+          : provisionalClock && musicBeats !== undefined ? {key:null,cached:null,duration:s.duration,pending:"music-beats"}
+          : {key,cached:Boolean(fromCache),duration:s.duration}),
         beats: s.beats.map((b, bi) => ({
           key: b.__key, speech: b.__speech, voiced: voicedBy(b.__wav!),
           spoken: Number((b.__spoken ?? 0).toFixed(3)),
           starts: Number((starts[bi] ?? 0).toFixed(3)),
         })),
         voiced: s.beats.length ? voicedBy(s.beats[0]!.__wav!) : "silent",
-        spoken: Number(spoken.toFixed(3)), duration: s.duration });
+        spoken: Number(spoken.toFixed(3)) });
       s.__seg = seg; s.__wav = s.beats.length ? joinBeats(s.beats) : ""; s.__key = key;
       continue;
     }
@@ -984,7 +1074,6 @@ async function main() {
         if (s.freezeAt >= dur(src)) throw new Error(msg("build.freezePast", { id: s.id }));
         const still = `${CACHE}/${key}.freeze.png`;
         const html = `${CACHE}/${key}.freeze.html`;
-        const dev = clipDevice(src, s.device, opts, s.overlay);
         const frozen = await frozenPage(material, src, s.freezeAt, { still, html }, pageFrame, s.fit, dev);
         // Подсветка обязана ложиться НА ПРЕДМЕТ. Области названы долями кадра, и промах в доле
         // виден только на готовом ролике — там, где зритель смотрит на пустое место и не понимает,
@@ -1002,11 +1091,11 @@ async function main() {
         if (pageFrame.crop) {
           notes = await reframePage(frozen);
         } else {
-          const { shots, observations, rects, floor } = await draw(frozen, { ...pageFrame, observe, ...(dev ? {} : { probes: loupeProbes }) });
-          const items = dev ? [] : loupes.map((loupe, li) => ({ loupe, rect: rects[li]!, floor }));
+          const { shots, observations, rects, floor } = await draw(frozen, { ...pageFrame, observe, probes: loupeProbes });
+          const items = loupes.map((loupe, li) => ({ loupe, rect: rects[li]!, floor }));
           await encode(shots, part, opts, withLoupes([], items, opts, sceneTheme));
           renameSync(part, seg);
-          notes = geometry(items, opts, dev ? [] : [...camRects(rects), ...areaPushes()], observations);
+          notes = geometry(items, opts, [...camRects(rects), ...areaPushes(dev?.overlay ?? s.overlay)], observations);
         }
         slot.push({ id: s.id, cached: false, key: key.slice(0, 10), frames, freezeAt: s.freezeAt, ...(reframe && !dev ? { reframe: true } : {}), ...notes });
       } else if (s.video) {
@@ -1019,8 +1108,6 @@ async function main() {
         const src = clip;
         if (!existsSync(src)) throw new Error(msg("build.noPage", { path: src }));
         const e = opts.encode!;
-        const dev = clipDevice(src, s.device, opts, s.overlay);
-        const sc = dev?.layout.screen;
         // В рамке клип масштабируется в экран рамки и ставится на его место; фон вокруг и
         // корпус рисует слой композиции.
         // Кадрирование в другой формат (кроме клипа в рамке — рамку раскладывают заново):
@@ -1029,8 +1116,7 @@ async function main() {
         const fw = cut ? cut.width : opts.width, fh = cut ? cut.height : opts.height;
         // Поля вокруг клипа другой пропорции — цвет полей темы сцены, а не чёрный на любой теме.
         const fill = ffmpegColour(sceneTheme!["--sc-letterbox"]!);
-        const base = (sc ? `scale=${sc.w}:${sc.h},pad=${opts.width}:${opts.height}:${sc.x}:${sc.y}:color=${fill},`
-          : `${fitFilter(s.fit, fw, fh, fill)},`)
+        const base = (cut ? fitFilter(s.fit,fw,fh,fill) : fitMaterial(fill)) + ","
           + `fps=${opts.fps},tpad=stop_mode=clone:stop_duration=3600,trim=duration=${s.duration},setpts=PTS-STARTPTS`;
         const overlay = dev ? dev.overlay : s.overlay;
         const device = dev ? { __device: { html: dev.html, css: DEVICE_CSS } } : {};
@@ -1145,18 +1231,13 @@ async function main() {
           const wide = cut ? Math.round((fw * opts.height) / fh / 2) * 2 : 0;
           const items: LoupeAt[] = loupes.map((loupe) => {
             const plain = byFractions(loupe);
-            if (!cut) return { loupe, rect: plain, floor };
+            if (!cut && !camera) return { loupe, rect: plain, floor };
             const b = loupe.area ?? [loupe.point![0], loupe.point![1], 0, 0];
-            const pose = uiOverview ? overviewWindowPose(windowCues, loupe.at, cursorPath, windowShare, s.duration)
+            const pose = !cut ? perspectivePose(windowCues,loupe.at,cursorPath) : uiOverview ? overviewWindowPose(windowCues, loupe.at, cursorPath, windowShare, s.duration)
               : windowPose(windowCues, loupe.at, cursorPath, windowShare);
-            const scaledWide = Math.round(wide * pose.z / 2) * 2;
-            const scaledHeight = Math.round(opts.height * pose.z / 2) * 2;
-            const x = scaledWide < opts.width ? (scaledWide - opts.width) / 2
-              : Math.max(0, Math.min(scaledWide - opts.width, pose.x * scaledWide - opts.width / 2));
-            const y = scaledHeight < opts.height ? (scaledHeight - opts.height) / 2
-              : Math.max(0, Math.min(scaledHeight - opts.height, pose.y * scaledHeight - opts.height / 2));
-            return { loupe, rect: { left: b[0] * scaledWide - x, top: b[1] * scaledHeight - y,
-              width: b[2] * scaledWide, height: b[3] * scaledHeight }, floor };
+            const scaledWide = cut ? Math.round(wide * pose.z / 2) * 2 : opts.width * pose.z;
+            const scaledHeight = cut ? Math.round(opts.height * pose.z / 2) * 2 : opts.height * pose.z;
+            return {loupe,rect:inWindow(b,pose,scaledWide,scaledHeight),floor};
           });
           const graph = withLoupes(videoFilter, items, opts, sceneTheme);
           notes = geometry(items, opts, cut ? [] : areaPushes(overlay), screenObservations);
@@ -1243,7 +1324,7 @@ async function main() {
   await new Promise<void>((done, fail) => {
     const pump = (): void => {
       if (next >= jobs.length && running === 0) { done(); return; }
-      while (next < jobs.length && running < sceneJobs() && (running === 0 || held + weights[next]! <= budget)) {
+      while (next < jobs.length && running < parallelism && (running === 0 || held + weights[next]! <= budget)) {
         const k = next++, w = weights[k]!;
         held += w; running++;
         jobs[k]!().then(() => { held -= w; running--; pump(); }, fail);
@@ -1542,7 +1623,7 @@ async function main() {
   const stillsDir = `${out.replace(/\.[^./]+$/, "")}.stills`;
   // Предпросмотр одной сцены (`--only`) кадров не снимает и прежних не трогает: его ролик —
   // одна сцена со своим отсчётом времени, а каталог принадлежит полной сборке.
-  if (!only) rmSync(stillsDir, { recursive: true, force: true });
+  // A full public export always renders into an empty staging directory.
   // Keep the sampled frame for checks. The public time is the requested event, rounded for display.
   const stills: Array<{ local: number; entry: { scene: string; moment: string; time: number; note?: string; file: string } }> = [];
   if (!only) taken.forEach((s, i) => {
@@ -1552,7 +1633,7 @@ async function main() {
       // Шаг `every` — кадр каждые столько секунд сцены: между названными моментами тоже что-то
       // происходит, и смена страницы посреди плана видна только в такой выборке.
       const local = st.every !== undefined ? stillSteps(st.every, s.duration!, opts.fps)
-        : [stillTime(st, { starts, ends, duration: s.duration!, ...(s.speed ? { speed: s.speed } : {}) }, opts.fps)];
+        : [stillTime(st, { starts, ends, duration: s.duration!, freezeAt: s.freezeAt, speed: s.speed }, opts.fps)];
       for (const at of local) {
         const time = Number((tl.starts[i]! + at).toFixed(3));
         const moment = st.every !== undefined ? `${at.toFixed(2)}s` : st.at;
@@ -1571,9 +1652,10 @@ async function main() {
   // и остановки сдвигают их в сцене. Автор сверяет по ним фокусы и контрольные кадры.
   const takeMarks = taken.flatMap((s, i) => {
     const m = s.video ? trimMarks(captures.get(s), s.trim)?.marks : undefined;
-    return Object.entries(m ?? {}).map(([name, clip]) => {
-      const scene = s.speed?.length ? filmTimeOf(s.speed, clip) : clip;
-      return { scene: s.id, mark: `@${name}`, clip, local: scene, film: Number((tl.starts[i]! + scene).toFixed(3)) };
+    return Object.entries(m ?? {}).flatMap(([name, clip]) => {
+      const local = visibleMarkSecond(s, clip, sceneFrames(s) / opts.fps);
+      if (local === undefined) return [];
+      return [{ scene: s.id, mark: `@${name}`, clip, local, film: Number((tl.starts[i]! + local).toFixed(3)) }];
     });
   });
 
@@ -1691,7 +1773,7 @@ async function main() {
   // Человеческая строка — в поток ошибок, отчёт — в стандартный вывод:
   // разбирающему нужен чистый JSON, а человеку одна строка вместо того,
   // чтобы искать длительность и путь в двух экранах вывода.
-  process.stderr.write(msg("build.done", {
+  if (!targets) process.stderr.write(msg("build.done", {
     out, secs: dur(out).toFixed(1), w: audit.measured.video?.width ?? opts.width, h: audit.measured.video?.height ?? opts.height, fps: opts.fps,
     scenes: taken.length }) + "\n");
   // Отчёт — ещё и файлом рядом с роликом (`<ролик>.report.json`): поток вывода прочитан
@@ -1796,13 +1878,28 @@ async function main() {
     ...(pitch.reframe ? { reframe: { from: pitch.reframe } } : {}), ...(pitch.lookNote ? { look: pitch.lookNote } : {}),
     // Темп, от которого считались доли: названный автором или найденный в файле.
     ...(tempo ? { tempo } : {}),
-    duration: dur(out), audit, warnings,
+    duration: dur(out), audit, layout, warnings: [...JSON.parse(arg("source-notices","[]")), ...warnings],
     // Где ушло время сборки, секунды: озвучка и расписание сцен (по порядку), кадры и сегменты
     // сцен (одновременно, `jobs` штук), склейка, звук и проход ролика.
     timing: { jobs: Math.min(sceneJobs(), Math.max(1, jobs.length)), plan: Number(((tVoice - t0) / 1000).toFixed(1)), scenes: Number(((tScenes - tVoice) / 1000).toFixed(1)),
       finish: Number(((Date.now() - tScenes) / 1000).toFixed(1)) },
   }, null, 1);
-  writeFileSync(reportFile, report + "\n");
+  if (!targets) writeFileSync(reportFile, report + "\n");
+  if (targets) {
+    const data = JSON.parse(report);
+    const result = await finishFilm(sourcePath,out,data,TMP,JSON.parse(arg("accepted","[]")),focusFailures);
+    const verified = data.beats.filter((b:{observation:{status:string}}) => b.observation.status === "verified").length;
+    if (result.status === "blocked") {
+      process.exitCode = 2;
+      console.log(JSON.stringify({status:"blocked",problems:"problems" in result ? result.problems : [],
+        ...(process.argv.includes("--details") ? {details:data} : {})}));
+      return;
+    }
+    data.verified = verified;
+    await targets.publish(data,result);
+    console.log(process.argv.includes("--details") ? JSON.stringify(data,null,1) : JSON.stringify(result));
+    return;
+  }
   if (process.argv.includes("--summary")) {
     const data = JSON.parse(report);
     console.log(JSON.stringify({contract: data.contract, report: reportFile, storySha256, outputMd5,

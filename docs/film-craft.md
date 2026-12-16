@@ -1,13 +1,13 @@
 # Film craft: directing rules and counterexamples
 
-Consult a rule when it helps you decide or repair something. Keep its condition with the advice. A counterexample explains one failure. Borrow a technique only when its purpose fits the viewer and the available evidence. For exact fields use `agentic-screencast help <topic>`. For alternative ways to develop a story see the [scenario playbook](scenario-playbook.md). Start from [the skill](../skills/agentic-screencast/SKILL.md) for a new assignment.
+Consult a rule when it helps you decide or repair something. Keep its condition with the advice. A counterexample explains one failure. Borrow a technique only when its purpose fits the viewer and the available evidence. For exact fields use the [field atlas](atlas.md). For alternative ways to develop a story see the [scenario playbook](scenario-playbook.md). Start from [the skill](../skills/agentic-screencast/SKILL.md) for a new assignment.
 
 Use the authored scene, current build report and measured observations to apply checks in this guide.
-Opening rendered media for an agent review follows the [media permissions](workflows.md#technical-verification-and-handoff).
+Follow the [local review guidance](workflows.md#technical-verification-and-handoff) when inspecting rendered media.
 
 ## 1. Choose the form for the viewer
 
-Start from what the audience should recognize, decide or feel. A live take can carry an entire task. A story may rely on suspense or sound. A silent page film must make its decisive action legible without speech. [Choose a starting point](scenario-playbook.md#write-for-a-listener) from that purpose.
+Start from what the audience already understands and what should change for them. A live take can carry an entire task. A story may rely on suspense or sound. A silent page film must make its decisive action legible without speech. [Choose a starting point](scenario-playbook.md#write-for-a-listener) from that purpose.
 
 **Counter-example.** A sequence of disconnected showcases and generic before/after cards hides the process and replaces the working product with drawn inserts. Show observable behavior in live footage; use a directed mechanism, code scene or comparison to explain what the footage cannot expose, then reconnect it to the visible result. A poster is one possible opening, not a restriction on other drawn scenes. This guidance applies to films of working products; a pitch, idea explainer or trailer may use drawn material throughout.
 
@@ -21,13 +21,13 @@ Never pass a mockup off as a real run: a prototype, a drawn interface or an unte
 
 ## 3. Parts follow a meaningful order and preserve context
 
-When moving from an example back to the wider question, say what it changes for the viewer. Carry a recognisable detail across the cut. When one scene raises a question, let the next answer it or show why the answer is uncertain. Use an overview if viewers would lose their bearings. For a feature walkthrough see [the playbook](scenario-playbook.md#a-branch-result-or-a-new-feature).
+At a turn, decide what carries forward and what needs a new introduction. Before a conclusion, ask what the audience can already infer. Supply the missing comparison, reason or condition. A repeated image, a new heading or a connective alone cannot explain a jump. Let the next passage address a limitation or consequence of what came before. For alternatives see [the playbook](scenario-playbook.md#build-the-argument-before-the-shots).
 
 **Counter-example.** Alternating capability demos, an admin panel and a diagnostic report by recording convenience obscures their relationship. Order them by the viewer's question and preserve a shared object or landmark.
 
 ## 4. Write connected narration before dividing it into beats
 
-When speech carries the thought, write it as a connected passage. Give each new term a referent. If the next sentence changes the conclusion, say what changed. Split into beats where the meaning or action turns. For existing footage, work from what actually happens. Preserve intentional pauses, dialogue and silence.
+Write the whole explanation before assigning shots. Introduce the subject through a situation the listener can recognise. Drop announcements of what the narrator will discuss and questions that only introduce the next line. Allow a presenter, dialogue or first-person account when the work calls for it. Keep a natural phrase together when a split would interrupt its intonation. Preserve the reasoning when changing the pace. For existing footage, work from what actually happens.
 
 **Counter-example.** Isolated labels such as "Trajectory", "Entry" and "Loop closed" do not form an explanation. Write connected narration before assigning its sentences to shots.
 
@@ -65,7 +65,7 @@ A film that only ever freezes becomes a slideshow of stills. Retiming (`speed`) 
 
 ## 9. Motion develops the explanation; holds give time to understand
 
-A scene develops through visible actions, relations or discoveries. Use the existing slide, object and camera effects actively to make those changes tangible. After a change, keep the result still when the viewer needs to read, locate or compare it. A whole-interface opening is a purposeful hold. A static page beneath unrelated narration is the failure this lesson addresses; continuous ambient motion is not a substitute for explanation. The tool's slides provide an ambient layer (`help slides`), but a scene may also deliberately settle.
+A scene develops through visible actions, relations or discoveries. Use the existing slide, object and camera effects actively to make those changes tangible. After a change, keep the result still when the viewer needs to read, locate or compare it. A whole-interface opening is a purposeful hold. A static page beneath unrelated narration is the failure this lesson addresses; continuous ambient motion is not a substitute for explanation. The tool's slides provide an ambient layer (`references/slides.md`), but a scene may also deliberately settle.
 
 **Counter-example.** An unchanged slide beneath unrelated narration does not demonstrate a mechanism. Develop its relevant state or relation. Frame differences of 56–62 dB PSNR at a 0.4 s interval indicate nearly identical pixels; 16–34 dB with ambient movement indicates pixel change, but neither measurement proves understanding.
 
@@ -91,13 +91,13 @@ When a claim depends on capacity, show the workload, the relevant measurement an
 
 Check motion during the interval that carries the action. Two frames half a second apart can reveal a stalled animation. Judge amplitude at viewing size, keep text upright and avoid obscuring important details. Hold steady for orientation, reading or a deliberate pause. Verify playback before recording.
 
-**Counter-example.** A spring that settles in 0.5 s without visible overshoot can look inert; a slide whose show is never started does not animate. Endless 1.5° rotations read as jitter, a 180° turn makes text upside down, and a weak orbit makes small loops unreadable. Overlapping springs, chart columns crossing a title and intersecting orbit items obscure their subjects. Confirm playback, separation and useful amplitude at the actual viewing size.
+**Counter-example.** A spring that settles in 0.5 s without visible overshoot can look inert; a slide whose show is never started does not animate. Endless 1.5° rotations read as jitter, a 180° turn makes text upside down, and a weak orbit makes small loops unreadable. Overlapping springs, chart columns crossing a title and intersecting orbit items obscure their subjects. Compare motion evidence with the intended separation and amplitude at the delivery size.
 
 ## 14. Verify by measurement, not impression
 
 Use the build report to check the export duration, frame size and audio streams. Check the planned interval and the recorded observations for each claim about motion or readability. A motion probe can compare two frames 0.4–0.5 seconds apart in the intended interval. Check that orientation and reading holds keep a readable state. Match captions and card changes to their authored moments and verify overlap and numerical claims using the relevant evidence.
 
-**Counter-example.** A promised spring that never moves or an unintentionally static slide can pass a scenario review. Check the measured interval and authored target where the action should happen. Use an agent preview only as permitted by the [production route](workflows.md#technical-verification-and-handoff).
+**Counter-example.** A promised spring that never moves or an unintentionally static slide can pass a scenario review. Check the measured interval and authored target where the action should happen. Use [the export timeline](workflows.md#read-the-cut-as-text) to locate movement and still intervals. A change in the frame alone cannot identify the moving subject.
 
 ## 15. Resolve only consequential unknowns
 
@@ -129,7 +129,7 @@ brackets can add emphasis while related objects and labels stay visible; use
 
 ## 19. Screen recording has its own frame budget — measure it
 
-For visibly uneven motion in a capture, compare unique frames during actual movement with the source’s own redraw rate. Use `mpdecimate` with the FFmpeg binary listed by `agentic-screencast paths`. In the canvas measurements below, fewer than roughly 60 distinct frames over five seconds of movement signalled a problem. Exclude intentional holds and discrete state changes from this heuristic.
+For visibly uneven motion in a capture, compare unique frames during actual movement with the source’s own redraw rate. Use `mpdecimate` with the FFmpeg binary bundled by `ffmpeg-static`. In a project with Screencast installed locally, print the executable path with `node -p "require('node:module').createRequire(require.resolve('agentic-screencast/package.json'))('ffmpeg-static')"`. In the canvas measurements below, fewer than roughly 60 distinct frames over five seconds of movement signalled a problem. Exclude intentional holds and discrete state changes from this heuristic.
 
 The recorder is rarely the bottleneck; the page is. Measured on an Apple-silicon laptop with 3000
 moving figures, 5 seconds, 1280×720: a headless take held the ceiling of 125 unique frames (25 per
@@ -240,7 +240,7 @@ without them, or replace them with something the product would really contain.
 
 ## 31. Check captions against the actual moment
 
-When a caption describes an action, compare it with the actual frame at that cue. Use the source, measured beat timing and target observations. If those leave a doubt, inspect the relevant frame within the permitted review scope. If it shows a different state, move the cue or correct the words (rule 16).
+When a caption describes an action, check the state at that cue. Use the source, measured beat timing and target observations. If those leave a doubt, inspect the relevant frame. If it shows a different state, move the cue or correct the words (rule 16).
 
 **Counter-example.** A caption about an image entering from beyond the slide edge is false if that image is absent from the current document. Check the corresponding observation and caption against the current scene.
 
@@ -249,7 +249,7 @@ When a caption describes an action, compare it with the actual frame at that cue
 A theme is a contract: every colour, font, shadow, radius, padding and thickness the tool draws is a
 token of it, each theme stores every token, and a part of a film can wear its own theme. A live take
 bakes its cursor, clicks, key caps and highlight into its pixels, so it is recorded in the theme of
-the scene that will show it (`recordTake({ theme })`), and `lint` names a take recorded in another.
+the scene that will show it (`recordTake({ theme })`), and `build --check` names a take recorded in another.
 
 **Counter-example.** Hardcoded colors and sizes leave rings, progress bars and transitions in the base style inside a brand theme. Use theme tokens throughout, including live takes.
 
@@ -258,7 +258,7 @@ the scene that will show it (`recordTake({ theme })`), and `lint` names a take r
 A loupe that crops its subject, a round spotlight inscribed in the subject's rectangle and a push-in
 that pushes the subject past the frame edge all point at the wrong thing. Choose the subject and the
 scale so the whole subject stays in view; how the tool fits a lens, a circle and a push-in, and how it
-reports what it had to lower, is in `agentic-screencast help text` and `help overlay`.
+reports what it had to lower, is in `references/text.md` and `references/overlay.md`.
 
 **Counter-example.** A loupe that shows "day / 480 / last week" instead of "Orders today 12,480", or cuts the top off the named bar, omits its own evidence. Fit the complete target and use a push-in when the lens cannot hold it.
 
@@ -271,6 +271,8 @@ above it when it fits.
 **Counter-example.** A loupe growing into the subtitle band can hide speech for 4.5 s. Keep its final bounds above that band or choose another placement.
 
 ## 35. Two subtitle lines, measured in every language and format
+
+Keep one recording for a natural phrase. Timed subtitles, karaoke and SRT divide the text within the beat. A static bar holds the entire scene caption at once. For a crowded bar, switch to timed subtitles or shorten the displayed wording and keep the spoken variant. SRT follows the displayed wording, so keep it faithful when it serves as a transcript.
 
 Aim for two subtitle lines at the viewing size. A vertical line holds about a
 quarter of a landscape one, and Cyrillic is wider than Latin: a chunk sized for landscape English can occupy
@@ -291,7 +293,7 @@ say what is wrong.
 The author knows where a card must read, a loupe must sit over its subject, a subtitle must stay off
 a slide. Write those moments into the scene (`stills: b2+0.3 :: the card is readable`); the build
 writes them to files beside the film. The build report names the actual time for each moment.
-Target any permitted preview at that time.
+Preview that moment.
 
 ## 38. A change of look rebuilds what the look is baked into
 
@@ -355,7 +357,7 @@ A push-in crops the take, so record at a resolution high enough that the tightes
 Do not pass a take through extra lossy encodes (webm → mp4 → film): every pass makes the picture
 muddier. For a supported scene over a take recorded with `recordTake`, the build re-runs the take
 script and the browser zooms the live page, keeping text sharp; keep that script runnable from its
-folder. Check the scene conditions in `help capture` and the build's `live-camera` warnings: when
+folder. Check the scene conditions in `references/capture.md` and the build's `live-camera` warnings: when
 live recording is unavailable or fails, the push-in stretches the recorded pixels.
 
 **Counter-example.** Encoding Playwright WebM to MP4 and then encoding it again in the film compounds loss and makes push-ins muddy. Keep the original take and encode the final film once.
@@ -375,14 +377,14 @@ to the story, the genre and the material. Read the source and staged changes aga
 
 ## 49. The quality bar depends on the audience
 
-Watch at the size and in the conditions the audience will experience. Colleagues may need a precise reproducible step. A first-time visitor may need the situation explained without sound. An expert may need a caveat more than another introduction. See [voice and permissions](workflows.md#voice-and-permissions).
+Start with the source and build observations. Read the export timeline with the audience's viewing conditions in mind. Colleagues may need a precise reproducible step. A first-time visitor may need the situation explained without sound. An expert may need a caveat more than another introduction. See [voice and permissions](workflows.md#voice-and-permissions).
 
 **Counter-example.** An internal introductory player may be inadequate for an external audience. Choose the player for the stated audience; obtain the voice choice independently.
 
 ## 50. Camera moves need time — lint estimates it, the build measures it
 
-A camera move needs time to arrive, hold and leave; `help overlay` gives the minimum hold and gap.
-`lint` estimates the timing from the beats. The build measures the actual move. Stills are available for approved visual inspection.
+A camera move needs time to arrive, hold and leave; `references/overlay.md` gives the minimum hold and gap.
+`build --check` estimates the timing from the beats. The build measures the actual move. Compare the measured arrival with the action and available focus observations. Flag any remaining visibility question.
 
 **Counter-example.** Focus moves that collide with an overlay can appear valid at estimated narration times. Inspect their positions using the final measured speech.
 
@@ -393,7 +395,7 @@ default outline uses white letters with a dark edge and no plate. On a busy
 interface choose the dense plate explicitly with `captions: {"look":"plate"}`;
 it separates the line from coloured detail. A drop shadow alone or
 coloured letters without backing fall apart on a light interface. Keep them large — about 8% of
-the frame height per line in a landscape film, and larger in a vertical one (`help text` gives the sizes
+the frame height per line in a landscape film, and larger in a vertical one (`references/text.md` gives the sizes
 the tool draws) — and within two lines. Colour carries at most one word per line: the karaoke word or a
 keyword, in a colour that still reads against its backing. Sources and numbers:
 [the subtitles research](research/subtitles.md).
@@ -401,6 +403,8 @@ keyword, in a colour that still reads against its backing. Sources and numbers:
 **Counter-example.** 41 px subtitles in a 1080p frame occupy under 4% of its height; a two-thirds-transparent plate over a light UI gives white-on-grey text insufficient contrast. Use a readable final size and backing, especially in portrait.
 
 ## 52. Transitions express the relation between scenes
+
+First establish the relationship. Continue an action across the cut, give a new topic a reason to begin or let a deliberate break mark a change of event. If viewers cannot tell why the next passage belongs here, repair the missing link before picking an effect. See [editing](directing.md#edit-across-a-change).
 
 The quiet default is no transition at all: scenes fade through their own fades. Use one or two kinds in
 a simple film as a starting grammar, then expand it when another relation needs a different transition. Pick them for what the cut means — a change of place or topic (`cube`, `whip`, `push`), the same
@@ -431,9 +435,8 @@ Seconds counted by hand from a mark go stale the moment the take is recorded aga
 
 When resolution or layout is uncertain, record three seconds with the intended viewport, scale and
 theme. Check the physical recording dimensions, source layout and font sizes against the export.
-If the numbers leave a question about full-size clarity, use a human check or a preview authorized
-under the [media permissions](workflows.md#technical-verification-and-handoff).
-`help capture` explains how the tool sizes the recording.
+If the numbers leave a question about full-size clarity, inspect the local frame at the intended size.
+`references/capture.md` explains how the tool sizes the recording.
 
 **Counter-example.** A 432×768 CSS viewport recorded with device scale factor 2.5 can produce a small picture in a 1080×1920 output when recording scale is misconfigured. Verify viewport, output scale and font size on a short probe before the whole take.
 
@@ -486,9 +489,7 @@ change of place.
 
 ## 61. A sound accent follows the law of a colour accent
 
-One accent per moment that means something. A default nobody chose — a system voice, a stock bed under
-everything, a hit on every card outside a trailer — tells the viewer that nobody chose. The mix rules are
-in [the sound guide](sound.md); the voice rules are in the skill.
+Give the decisive word or action space. A pause can keep attention on the result. A sound from the next place can prepare a change of scene. Let speech, movement and music support the same emphasis or separate them in time. See [phrasing and pauses](sound.md#shape-a-spoken-passage).
 
 **Counter-example.** Four identical hits where one decisive accent would suffice sound like a parody. Let accents mark meaningful moments and preserve the narration.
 
@@ -511,12 +512,14 @@ confetti on every card. A clean digital frame looks raw in a trailer and honest 
 
 ## 64. Give the opening distinctive evidence
 
-For a briefing, give the audience a reason to care about the first example. Establish the question in words or in the scene itself. A clip that draws in an end user may leave a decision maker wondering why it matters. In a short product demo or release, show the product or its result in the first few seconds. A title can name the product's mechanism. Use `stills` at 0.5, 1.5 and 3 s to mark useful checks for that kind of opening. Ask whether the source and its first visible state identify this product. A tutorial can begin with the problem or a map of the relevant entities. When the material needs the interface to establish the problem, set the
+Give viewers enough to follow the first turn without the brief. A striking image can catch attention while leaving its meaning unclear. Show or tell what gives it consequence. For an open choice, establish the need before naming an option. For a familiar task, the action itself may suffice. A story may delay the explanation while making the stakes felt.
+
+In a short product demo or release, show the product or its result in the first few seconds. A title can name the product's mechanism. Use `stills` at 0.5, 1.5 and 3 s to mark useful checks for that kind of opening. Ask whether the source and its first visible state identify this product. A tutorial can begin with the problem or a map of the relevant entities. When the material needs the interface to establish the problem, set the
 problem over a real frame of the product (`slides.hero` with the screen as its `image`) or after a
 one-second teaser of the result. The playbook records how the sources disagree on the length of the
 opening window.
 
-**Counter-example.** A short product demo that opens with a generic title gives the viewer no distinctive evidence. Show the real product or the result it produces.
+**Counter-example.** A film opens on a solution. In a comparison this can make the choice look settled. In a demo of that very solution it can be exactly what the viewer needs.
 
 ## 65. The film ends on its result
 

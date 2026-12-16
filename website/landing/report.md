@@ -1,5 +1,4 @@
 ---
-contractVersion: 1
 title: Agentic Screencast — your agent makes the product film
 description: One scenario lets your agent film a real product, direct the viewer's attention and check the finished MP4 against documented rules.
 language: en
@@ -77,7 +76,7 @@ The examples on this page play silently; their captions carry the point without 
 
 1. **Cut with purpose.** 17 WebGL transitions are available; a morph carries a visible element into the next scene, while a hard cut or dip serves a trailer.
 2. **Give speech room.** In a voiced film, music ducks under each measured beat, can change by chapter and can stop before a title. The mix targets −14 LUFS, and the finished AAC is checked against a −1 dBTP true-peak ceiling.
-3. **Choose the voice.** SpeechKit, a recorded voice or a local engine can narrate. The free `stub` gives a silent draft its planned timing without a network call.
+3. **Choose the voice.** Use your own recording, a local engine, OpenAI Realtime or Yandex SpeechKit. Run `npx agentic-screencast voices --all` to browse voices by engine offline. The free `stub` estimates timing for a silent draft.
 
 :::
 ::::::
@@ -89,7 +88,7 @@ The same scenario language can make a short trailer: one-to-three-word cards, a 
 ::::::section{title="A look that belongs to the film" id="look" nav="Look"}
 Twelve themes style the slides and everything drawn over them: neutral, frost, midnight, calm-paper, daylight, noir, aurora, ember, blueprint, synthwave, terminal and blockbuster; every one but blockbuster has a light and a dark scheme with the same colours as agentic-report. The default neutral theme keeps the material in front. A logo can supply brand colours, and a trailer can use a different theme without restyling the whole film.
 
-The [visual-design guide](https://github.com/witqq/agentic-screencast/blob/main/docs/visual-design.md) explains the type, colour and composition choices; the scenario linter counts signs of a template film before a build.
+The [visual-design guide](https://github.com/witqq/agentic-screencast/blob/main/docs/visual-design.md) explains the type, colour and composition choices. It helps the agent choose what to keep still while viewers read.
 ::::::
 
 ::::::section{title="Made for a phone" id="vertical" nav="Phone"}
@@ -114,13 +113,13 @@ These checks give evidence. A person's judgment of whether a film communicates w
 
 ::::::section{title="The agent knows the craft" id="craft" nav="Craft"}
 :::lead
-The film is guided by documented decisions as well as rendering code. Before filming, the agent asks for what the request cannot settle, agrees the content, then follows eight steps with evidence on a checklist.
+The opening gives viewers enough context to follow what happens next. The agent chooses a way to tell the story and writes a single scenario. The build aligns words and action. Its text timeline helps the agent review transitions, pauses and emphasis.
 :::
 
 - [65 directing rules](https://github.com/witqq/agentic-screencast/blob/main/docs/film-craft.md) record the failures that taught them, including when to move subtitles away from an interface.
 - The [scenario playbook](https://github.com/witqq/agentic-screencast/blob/main/docs/scenario-playbook.md) draws genre shapes from 79 sources.
 - The [phone guide](https://github.com/witqq/agentic-screencast/blob/main/docs/vertical-video.md) draws on 64 sources and names the space real interfaces need to read.
-- The [film checklist](https://github.com/witqq/agentic-screencast/blob/main/templates/checklist.md) keeps a step open until its result has evidence.
+- The [skill index](https://github.com/witqq/agentic-screencast/blob/main/skills/agentic-screencast/references/topics.md) connects a production question with a technique, guidance and examples.
 
 The result is a film with an argued beginning, a readable middle and one next step, rather than a sequence of attractive screens.
 ::::::
@@ -158,11 +157,15 @@ It records browsers driven by Playwright, not arbitrary desktop applications. It
 :::
 
 :::disclosure{title="Can I record a page that is already open?" open="false"}
-Yes. Prepare the tab first, for example in a [virtual browser with a saved profile](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation). Connect Playwright, select that tab, and use `capturePage`. Pass `size` if the attached page has no Playwright viewport. Finish the take before disconnecting so the WebM and its marks are written. See `agentic-screencast help capture`.
+Yes. Connect Playwright to the browser and select the prepared tab. The [capture guide](https://github.com/witqq/agentic-screencast/blob/main/skills/agentic-screencast/references/capture.md#record-an-already-open-page) explains what to pass to `capturePage` and how to save the WebM and marks before disconnecting.
 :::
 
 :::disclosure{title="Where credentials belong" open="false"}
-Voice and capture credentials come from environment variables or an ignored `.env`, never from scenario voice data that can enter cache identity and build reports.
+On macOS or Linux, run `npx agentic-screencast voices --setup openai` or replace `openai` with `speechkit`. Open the one-time local link and enter your API key. The server saves it in a private, unencrypted file in your home directory and stops without testing API access.
+
+By default, builds check the environment, then a Git-ignored `.env`, then the saved key. On Windows, set `OPENAI_API_KEY` or `CLOUD_KEY` (SpeechKit) in the environment. Use the environment or `.env` for capture credentials too.
+
+Keep secrets out of chat, command arguments and scenarios. Voice settings can appear in the cache and build reports. Online synthesis sends narration text to the provider and may incur charges.
 :::
 
 Agentic Screencast is licensed under GPL-3.0-or-later because its runtime dependency includes GPL ffmpeg. Music and effects are selected separately and credited with their source and licence.

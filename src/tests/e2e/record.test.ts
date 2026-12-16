@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 // Интерфейс записи: то, что можно спросить без браузера.
 //
 // Сквозной проход — человек нажал кнопку, из этого получился ролик —
@@ -462,8 +463,8 @@ test("the recording session keeps a Unicode scene accessible after another selec
 
 test("record serves a picture from the same cinematic preparation", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cinematic-record-"));
-  const source = join(dir, "film.cinematic.json");
-  writeFileSync(source, JSON.stringify({scenes:[{id:"answer",kind:"proof",material:{source:"page.html"},
+  const source = join(dir, "film.md");
+  writeFileSync(source, filmMarkdown({scenes:[{id:"answer",kind:"proof",material:{source:"page.html"},
     beats:[{text:"The order now appears in the queue.",target:"answer"}]}]}));
   writeFileSync(join(dir, "page.html"), "<html data-sc-page><body><main data-cinematic-target=\"answer\">Answer</main></body></html>");
   const server = await serve({ source, voice: { engine: "recorded", dir: join(dir, "recordings") } });

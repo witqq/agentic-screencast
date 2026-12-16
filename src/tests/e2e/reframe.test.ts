@@ -11,7 +11,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -131,7 +131,9 @@ overlay: {"camera":[{"at":0.5,"move":0.8,"hold":3,"area":[0.78,0.3,0.2,0.4]}]}
 
   // Моменты удержания фокуса в готовом ролике: сцены идут подряд, у первой 3 с.
   const segs = (JSON.parse(r.stdout) as { segments: Array<{ seg: string }> }).segments.map((s) => s.seg);
-  const pitch = JSON.parse(readFileSync(join(dir, ".generated-pitch-vertical.json"), "utf8")) as { scenes: RenderScene[] };
+  const plans = readdirSync(dir).filter(name => /^\.generated-pitch-[a-f0-9]{64}\.json$/.test(name));
+  assert.equal(plans.length, 1);
+  const pitch = JSON.parse(readFileSync(join(dir, plans[0]!), "utf8")) as { scenes: RenderScene[] };
   const cw = Math.round((W / H) * 1080);
 
   // Страница: эталон — горизонтальный кадр в полном разрешении окна (плотность 16/9).

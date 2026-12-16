@@ -43,6 +43,13 @@ export const overlapFrames = (t: Transition, fps: number): number => (isJoint(t.
 /** Сколько кадров переход на стыке берёт у каждой сцены: у первой — больше половины при нечётном. */
 const jointSplit = (k: number): { out: number; in: number } => ({ out: k - Math.floor(k / 2), in: Math.floor(k / 2) });
 
+/** Use integer frames on both sides of the join, including when a receipt rounded its start time. */
+export function transitionWindow(transition: Transition, fps: number, sceneStart: number) {
+  const count = transitionFrames(transition, fps);
+  const start = Math.round(sceneStart * fps) - (isJoint(transition.kind) ? jointSplit(count).out : 0);
+  return { at: start / fps, end: (start + count) / fps, duration: count / fps };
+}
+
 export const durationFrames = (duration: number, fps: number): number => Math.ceil(duration * fps - 1e-9);
 
 /**
@@ -139,9 +146,9 @@ export async function assembleVideo(opts: {
         rmSync(work, { recursive: true, force: true });
       } else renderer = complete;
       parts.push(clip);
-      const transitionStart = starts[i]! - (isJoint(s.transition!.kind) ? jointSplit(kIn).out / enc.fps : 0);
-      done.push({ scene: s.id, kind: s.transition!.kind, renderer, at: Number(transitionStart.toFixed(3)),
-        duration: Number((kIn / enc.fps).toFixed(3)) });
+      const interval = transitionWindow(s.transition!, enc.fps, starts[i]!);
+      done.push({ scene: s.id, kind: s.transition!.kind, renderer, at: Number(interval.at.toFixed(3)),
+        duration: Number(interval.duration.toFixed(3)) });
     }
     const from = trimIn, to = s.frames - trimOut;
     if (to - from < 1) throw new Error(msg("assemble.shortScene", { id: s.id, frames: s.frames, in: kIn, out: kOut }));

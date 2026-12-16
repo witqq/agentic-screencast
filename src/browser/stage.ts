@@ -819,8 +819,19 @@ window.__stage = (() => {
     // явно отданной ему меткой `data-sc-page` на корне: у чужой вёрстки те же имена значат своё
     // (у agentic-report `data-type="body"` — роль блока), и без метки слой её не трогает.
     own = document.documentElement.hasAttribute("data-sc-page");
+    function pageBeat(name:string) {
+      const names = s.beatMoments ?? [];
+      const index = names.indexOf(name);
+      if (!name || index < 0 || names.lastIndexOf(name) !== index)
+        throw new Error("Missing or ambiguous authored page moment: " + name);
+      return "b" + (index + 1);
+    }
     for (const node of own ? document.querySelectorAll<HTMLElement>("[data-at]") : []) {
-      node.dataset.at = String(at(node.dataset.at, 0));
+      const token = node.dataset.at!.trim();
+      const ordinal = /^b(\d+)(?:\.end|\s*[+-]|$)/i.exec(token);
+      if (ordinal && (Number(ordinal[1]) < 1 || Number(ordinal[1]) > (s.beats ?? s.starts?.length ?? 0)))
+        throw new Error("Page data-at=" + token + " refers to a missing beat. Use @name with a named moment.");
+      node.dataset.at = String(at(token.startsWith("@") ? pageBeat(token.slice(1)) : token, 0));
     }
     // Шрифты темы из поставляемого набора: правила @font-face с вшитыми файлами приходят со сценой.
     if (s.__fontCss) {
@@ -992,18 +1003,10 @@ window.__stage = (() => {
     // Не затираем её, а вызываем вместе со своей: иначе элементы слайда
     // никогда не появятся — они ждут именно её.
     const pageRenderAt = typeof window.renderAt === "function" ? window.renderAt : null;
-    const pageTimeline: AuthoredPageTimeline | undefined = own && pageRenderAt ? {
-      duration: s.duration,
-      moment(name: string) {
-        const names = s.beatMoments ?? [];
-        const index = names.indexOf(name);
-        if (!name || index < 0 || names.lastIndexOf(name) !== index) {
-          throw new Error(`Missing or ambiguous authored page moment: ${name}`);
-        }
-        const beat = `b${index + 1}`;
+    const pageTimeline: AuthoredPageTimeline | undefined = own && pageRenderAt ? createPageTimeline(s.duration, (name: string) => {
+        const beat = pageBeat(name);
         return { start: at(beat), end: at(`${beat}.end`) };
-      },
-    } : undefined;
+    }) : undefined;
     window.renderAt = (t: number): void => {
       if (pageTimeline) pageRenderAt?.(t, pageTimeline);
       else pageRenderAt?.(t);
@@ -3438,25 +3441,65 @@ window.__stage = (() => {
    * Элемент прозрачный, скрытый или за краем кадра не в счёт. Сборка сверяет с ним цитаты из
    * заметок контрольных кадров.
    */
-  function visibleText(): string {
-    const lz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  function visibleText(clip?: StageClip): string {
+    const model = window !== window.top;
     const shown = (e: Element | null): boolean => {
-      for (let x = e; x && x !== document.documentElement; x = x.parentElement) {
+      for (let x = e; x; x = x.parentElement) {
         const cs = getComputedStyle(x);
+        if (model && (cs.contentVisibility === "hidden" || cs.clipPath !== "none" || cs.maskImage !== "none"
+          || cs.getPropertyValue("-webkit-text-security") !== "none")) return false;
         if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.05) return false;
       }
       return true;
     };
+    const paintedText = (host: Element) => {
+      const style = getComputedStyle(host);
+      const transparent = (paint: string) => paint === "none" || /(?:,\s*|\/\s*)0%?\)$/.test(paint) && !paint.startsWith("rgb(");
+      if (host instanceof SVGElement) {
+        return (!transparent(style.fill) && Number(style.fillOpacity) > 0) ||
+          (!transparent(style.stroke) && Number(style.strokeOpacity) > 0 && parseFloat(style.strokeWidth) > 0);
+      }
+      if (!transparent(style.webkitTextFillColor) || style.textShadow !== "none" ||
+        (parseFloat(style.webkitTextStrokeWidth) > 0 && !transparent(style.webkitTextStrokeColor))) return true;
+      // A gradient clipped to the glyphs paints even when the foreground is transparent.
+      for (let el: Element | null = host; el; el = el.parentElement) {
+        const layer = getComputedStyle(el);
+        if (layer.backgroundClip.includes("text") &&
+          (layer.backgroundImage !== "none" || !transparent(layer.backgroundColor))) return true;
+      }
+      return false;
+    };
     const parts: string[] = [];
-    const walk = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+    const walk = document.createTreeWalker(document.documentElement,
+      model ? NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT : NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      const text = n.textContent?.trim();
+      if (n instanceof Element) {
+        // Preserve the label/value order of simulated calculators. Do not copy free-form fields,
+        // credential inputs, option values, placeholders or choices that are not displayed.
+        if (!(n instanceof HTMLInputElement && n.type === "number") &&
+            !(n instanceof HTMLSelectElement && !n.multiple && n.size <= 1)) continue;
+        if (n.autocomplete || n.isContentEditable || !shown(n) || !paintedText(n)
+          || !intersectsVisibleRect(n.getBoundingClientRect(), n, clip, false, true)) continue;
+        const value = n instanceof HTMLSelectElement ? n.selectedOptions[0]?.label : n.value;
+        if (value) parts.push(value);
+        continue;
+      }
+      // Rich titles can use one adjacent text node per grapheme. Sample the whole run.
+      if (n.previousSibling?.nodeType === Node.TEXT_NODE) continue;
+      const text = (n as Text).wholeText.trim();
       const host = n.parentElement;
       if (!text || !host || host.closest("script,style,head") || !shown(host)) continue;
+      if (model && host.closest("select,textarea,datalist,[contenteditable]")) continue;
+      // The sampled subtitle has a separate channel, including inline image glyphs.
+      if (clip && (host.closest("#__st #__cap, #__st #__sub") || !paintedText(host))) continue;
       const range = document.createRange();
-      range.selectNodeContents(n);
-      if ([...range.getClientRects()].some((r) => r.width > 0 && r.right * lz > 0 && r.left * lz < innerWidth * lz
-        && r.bottom * lz > 0 && r.top * lz < innerHeight * lz)) parts.push(text);
+      let last = n;
+      while (last.nextSibling?.nodeType === Node.TEXT_NODE) last = last.nextSibling;
+      range.setStartBefore(n);
+      range.setEndAfter(last);
+      const boxes = [...range.getClientRects()].filter(r => r.width > 0 && r.height > 0);
+      if (clip ? boxes.length && boxes.every(r => intersectsVisibleRect(r, host, clip, true, true))
+        : boxes.some(r => r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight)) parts.push(text);
     }
     return parts.join(" ");
   }
@@ -3582,7 +3625,12 @@ window.__stage = (() => {
     return y;
   }
 
-  return { mount, renderAt, inspectFocus, observeFocus, targetRect, moving, focusX: () => focusPoint, rectOf, fontPx, cutText, smallText, floor,
+  function moments() {
+    return (scene?.beatMoments ?? []).flatMap((name, i) => name
+      ? [{name, start: at(`b${i + 1}`), end: at(`b${i + 1}.end`)}] : []);
+  }
+
+  return { mount, moments, renderAt, inspectFocus, observeFocus, targetRect, moving, focusX: () => focusPoint, rectOf, fontPx, cutText, smallText, floor,
     materialRects: () => sourceMaterialRects(parseFloat(getComputedStyle(document.documentElement).zoom) || 1),
-    captionLines: () => captionMost, outsideSafe, visibleText, shown, get scene() { return scene; } };
+    captionLines: () => captionMost, outsideSafe, clippedRect, visibleText, shown, get scene() { return scene; } };
 })();

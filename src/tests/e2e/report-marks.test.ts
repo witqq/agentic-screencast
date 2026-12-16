@@ -39,19 +39,27 @@ spotlight: [{"area":[0.1,0.1,0.4,0.4],"at":"@done"}]
 
 The take slows down, then the focus lands on the finished state.
 `);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "out.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "out.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-800));
-  const report = JSON.parse(r.stdout) as { marks?: Array<{ scene: string; mark: string; clip: number; film: number }>;
+  const report = JSON.parse(r.stdout) as { scenes: Array<{id:string; spotlights?: Array<{at:number}>}>; marks?: Array<{ scene: string; mark: string; clip: number; film: number }>;
     beats: Array<{ scene: string; start: number }>; srt?: string; chaptersFile?: string };
   const done = report.marks?.find((m) => m.mark === "@done");
   assert.ok(done, `the report names the mark (${JSON.stringify(report.marks)})`);
   // Начало сцены в ролике — начало её первого такта (у видеосцены речь идёт с нуля сцены).
   const sceneStart = report.beats.find((b) => b.scene === "v")!.start;
   assert.equal(done.clip, 3);
+  const review = (...flags: string[]) => execFileSync(process.execPath, [ENTRY, "review", "--film", "out.mp4", ...flags], { cwd: dir, encoding: "utf8" });
+  const result = JSON.parse(review("--json"));
+  assert.equal(result.entries.find((e: { text: string }) => e.text === "@done")?.at, done.film);
+  assert.doesNotMatch(review("--audience"), /@done/);
+  assert.equal(report.scenes.find(s => s.id === "v")?.spotlights?.[0]?.at, 4,
+    "the spotlight must start with the retimed event, not at recording second three");
   assert.ok(Math.abs(done.film - (sceneStart + filmTimeOf(speed, 3))) < 0.01, `@done is at ${done.film}s of the film (scene from ${sceneStart}s, +${filmTimeOf(speed, 3)}s)`);
   assert.ok(report.srt && existsSync(report.srt), `the report names the .srt (${report.srt})`);
   assert.ok(report.chaptersFile && existsSync(report.chaptersFile), `the report names the chapters file (${report.chaptersFile})`);
   // Тот же отчёт лежит файлом рядом с роликом: поток вывода читают один раз, файл — когда угодно.
   assert.equal(readFileSync(join(dir, "out.report.json"), "utf8").trim(), r.stdout.trim());
+  writeFileSync(report.chaptersFile!, "WEBVTT\n\nchanged".trim());
+  assert.throws(()=>review("--json"),/companion differs/);
 });

@@ -16,6 +16,8 @@ import { aliasedFonts } from "./fonts.js";
 import { resolveTheme, themeFingerprint, type ThemeInput, type ThemeVars } from "./theme.js";
 import { msg } from "./msg.js";
 
+export { observeSubject, type SubjectObservation, type SubjectRequest } from "./observe-subject.js";
+
 const require = createRequire(import.meta.url);
 const FFMPEG = require("ffmpeg-static") as string;
 

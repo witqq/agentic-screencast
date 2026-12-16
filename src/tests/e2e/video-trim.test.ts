@@ -33,7 +33,7 @@ spotlight: [{"area":[0.1,0.1,0.4,0.4],"at":"@c"}]
 stills: @c :: the focus arrives
 `;
   writeFileSync(join(dir, "story.md"), story("midnight"));
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "out.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "out.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-800));
   const report = JSON.parse(r.stdout) as { duration: number; scenes: Array<{ id: string; spotlights?: Array<{ at: number }> }>;
@@ -42,6 +42,10 @@ stills: @c :: the focus arrives
   assert.equal(report.scenes.find((s) => s.id === "v")!.spotlights?.[0]!.at, 0.8, "the spotlight lands at c−a");
   assert.ok(Math.abs(report.stills![0]!.time - 0.8) < 0.11, `the still is taken at c−a (${report.stills![0]!.time})`);
   assert.deepEqual(report.marks?.map((m) => `${m.mark}=${m.film}`), ["@a=0", "@c=0.8", "@b=4"], "marks outside the piece drop out");
+  const review = JSON.parse(execFileSync(process.execPath, [ENTRY, "review", "--film", "out.mp4", "--scene", "v", "--json"],
+    { cwd: dir, encoding: "utf8" }));
+  const marks = review.entries.filter((e: {channel:string}) => e.channel === "take mark");
+  assert.deepEqual(marks.map((e: {text:string;at:number}) => [e.text,e.at]), [["@a",0],["@c",0.8],["@b",4]]);
   // Тема дубля по-прежнему сверяется со сценой.
   writeFileSync(join(dir, "story.md"), story("noir"));
   assert.equal(lint(join(dir, "story.md")).filter((f) => f.id === "take-theme").length, 1);

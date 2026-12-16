@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MissingMaterialError, parseSource, toPitch, toScript } from "../../source.js";
 import { slideOf } from "../../provider/slides/from-scene.js";
+import { timedOverlay } from "../../scene-timing.js";
 
 const dir = mkdtempSync(join(tmpdir(), "slidecast-source-"));
 let n = 0;
@@ -306,6 +307,27 @@ test("missing marked take defers its seconds while checking independent speed va
   const overlap = story.replace('[{"from":"@start","to":"@done","rate":0.5,"ramp":1}]',
     '[{"from":1,"to":3,"rate":0.5},{"from":2,"to":4,"rate":0.5},{"from":"@start","to":"@done","rate":0.5}]');
   assert.throws(() => parse(overlap, { recording: true }), /must not overlap/);
+});
+
+test("a later spotlight and a drawn cue follow a speech-timed pause in the recording", () => {
+  writeFileSync(join(dir, "hold.mp4.marks.json"), JSON.stringify({ trimmed:0, marks:{done:4}, clicks:[] }));
+  const scene = toPitch(parse(`# Pause
+lang: en
+
+## pause · video
+file: hold.mp4
+from: 1
+duration: 8
+spotlight: [{"area":[0.2,0.2,0.3,0.3],"at":0.05,"until":"b1.end","move":0.35,"slow":"stop"},{"area":[0.2,0.2,0.3,0.3],"at":"@done"}]
+overlay: {"marks":[{"kind":"circle","area":[0.2,0.2,0.3,0.3],"at":"@done"}]}
+
+Pause here.
+`)).scenes[0]!;
+  for (const [end, expected] of [[1.45,4.05],[1.95,4.55]] as const) {
+    const result = timedOverlay(scene, {starts:[0], ends:[end], spoken:end});
+    assert.equal(result.compiled?.resolved[1]?.at, expected);
+    assert.equal(result.overlay?.marks?.[0]?.at, expected);
+  }
 });
 
 test("offset take marks keep their authored still names and remain valid before the take exists", () => {

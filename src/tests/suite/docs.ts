@@ -1,7 +1,7 @@
 // Документация: переменные окружения, ссылки, команды README, агентские файлы, обязательные поля.
 // Проверки этого класса выполняются по порядку при импорте модуля; итог печатает suite.ts.
-import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { sourceFiles, SOURCE_ROOT } from "../../self-hash.js";
 import { allKinds } from "../../schema.js";
@@ -53,10 +53,8 @@ await check("нет ссылок наружу", () => {
   return outside.length === 0 ? true : `ведут наружу: ${outside.join(", ")}`;
 });
 
-// 7. При незаданных переменных ни одно умолчание не уводит за корень
-// продукта. Проверка симлинков этого не видит: привязка живёт
-// в вычислении пути, а не в ссылке.
-await check("умолчания не уводят наружу", () => {
+// 7. Личные ключи общие для проектов, остальные ресурсы остаются внутри.
+await check("только личные ключи находятся за пределами проекта", () => {
   const clean = { ...process.env };
   delete clean.AGENTIC_SCREENCAST_HOME;
   // Спрашиваются ОБЕ половины: сам инструмент и движок голоса. Прежде
@@ -73,7 +71,15 @@ await check("умолчания не уводят наружу", () => {
   // Подстрочный признак поймал бы только уже известную ошибку — и ничего,
   // кроме неё, у постороннего пользователя.
   const roots = [HERE, process.cwd()].map((p) => resolve(p) + "/");
-  const paths: Record<string, unknown> = { ...JSON.parse(engine.stdout), ...JSON.parse(node.stdout) };
+  const sources = [JSON.parse(engine.stdout), JSON.parse(node.stdout)];
+  if (process.platform !== "win32") for (const source of sources) {
+    for (const name of ["openai", "speechkit"]) {
+      const field = name + "KeyFile";
+      if (source[field] !== resolve(homedir(), ".config", "agentic-screencast", name + ".key")) return field;
+      delete source[field];
+    }
+  }
+  const paths: Record<string, unknown> = { ...sources[0], ...sources[1] };
   if (Object.keys(paths).length < 3) return `путей названо слишком мало: ${Object.keys(paths).length}`;
   const bad = Object.entries(paths)
     .filter(([, v]) => typeof v === "string")
@@ -82,7 +88,7 @@ await check("умолчания не уводят наружу", () => {
     : bad.map(([k, v]) => `${k} уходит наружу: ${resolve(v as string)}`).join("; ");
 });
 
-// 8. Локальные команды из README исполняются, сетевой голос проверяется через plan.
+// 8. Локальные команды из README исполняются, сетевой голос проверяется через build --check.
 // Сверки имён мало: команда может состоять из существующих флагов и всё равно
 // падать, потому что документация называет вход, которого нет, — так и было.
 // Поэтому берём сам пример из README с его именованными моментами и собираем
@@ -108,16 +114,9 @@ function checkCommands(dir: string): true | string {
   // ничего не показав. Поэтому считаем исполнившиеся и требуем не ноль.
   let ran = 0;
   const skipped = [];
-  // Исключений по подкомандам здесь нет. Прежде `check` и `verify`
-  // пропускались как «их гоняют первые две проверки», но те гоняли свои
-  // команды, а не напечатанные, — и подложенная в README негодная строка
-  // оставалась незамеченной. Теперь первые две проверки берут свои команды
-  // отсюда же, поэтому каждая документированная строка запускается ровно раз:
-  // `verify` — проверкой 1, `check` — проверкой 2, остальные — этой.
-  // Строка с подстановкой вида «/путь/…» — иллюстрация, а не обещание:
-  // такого пути на машине читателя нет и быть не может. Считаем такие
-  // отдельно, чтобы прощение не превратилось в зелень от пустоты.
   const illustrations: string[] = [];
+  const pitch = resolve(dir,"pitch");
+  mkdirSync(pitch);
   for (const line of DOC_CMDS) {
     if (RAN.has(line)) continue;              // уже запущена выше, а не пропущена
     if (line.includes("/путь/") || line.includes("/path/") || line.includes("<")) { illustrations.push(line); continue; }
@@ -128,26 +127,18 @@ function checkCommands(dir: string): true | string {
     // и не слепое: сквозной проход через эту же страницу гоняет
     // отдельная проверка, и она доходит до готового ролика.
     if (sub === "record") { skipped.push(`«${line}» — это сервер, его гоняет проверка сквозного прохода`); continue; }
+    const cwd = sub === "new" || args.includes("value") || args.includes("bakery.mp4") ? pitch : dir;
     if (sub === "build") {
-      // Даже --keys-only синтезирует речь. Сначала разрешаем голос без синтеза,
-      // включая переопределение из строки команды и голос заготовки.
-      const plan = run("node", [ENTRY, "plan", ...args.slice(1)], { cwd: dir });
-      if (plan.status !== 0) return `«${line}» → plan: ${plan.stderr.trim()}`;
+      const plan = runDoc(line,args.includes("--check") ? [] : ["--check"],cwd);
+      if (plan.status !== 0) return `«${line}» → build --check: ${plan.stdout || plan.stderr}`;
       const { voice } = JSON.parse(plan.stdout);
       const override = readVoiceOverride(readBuildFlag(args, "voice-json"));
-      if (override?.engine === "speechkit") {
-        if (voice.engine !== override.engine || voice.execution !== "network"
-          || voice.name !== override.name || voice.speed !== String(override.speed ?? 1)) {
-          return `«${line}» → параметры SpeechKit не совпали с планом`;
-        }
-        continue;
-      }
-      if (voice.engine !== "stub") return `«${line}» → для сборки в проверке требуется stub`;
+      if (override && (voice.engine !== override.engine || voice.name !== override.name ||
+        (override.engine === "speechkit" && voice.speed !== String(override.speed ?? 1)))) return `«${line}» → настройки голоса расходятся`;
+      if (voice.execution === "network" || args.includes("--check")) { ran++; continue; }
+      if (voice.engine !== "stub" || args.includes("--allow-paid")) return `«${line}» → для сборки в проверке требуется stub`;
     }
-    // Полные экспорты с именем используются дальше в delivery, frames, web и handover.
-    // У отдельных сцен и примеров настройки голоса достаточно проверить расчёт ключей.
-    const keysOnly = sub === "build" && (!args.includes("--out") || args.includes("--only"));
-    const r = runDoc(line, keysOnly && !args.includes("--keys-only") ? ["--keys-only"] : [], dir);
+    const r = runDoc(line,[],cwd);
     if (r.status === 0) { ran++; continue; }
     // У читателя может отсутствовать внешний движок или его модель.
     // Ошибки входных файлов и параметров остаются отказом проверки.

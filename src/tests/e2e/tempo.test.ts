@@ -60,7 +60,7 @@ The second scene starts on a beat of the music.
 `;
   const build = (music: string): { tempo: { bpm: number; offset: number; detected: boolean }; transitions: Array<{ at: number; duration: number }> } => {
     writeFileSync(join(dir, "story.md"), film(music));
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
+    const r = spawnSync("node", [ENTRY, "build","--details", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8",
       env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr.slice(-400));
     return JSON.parse(r.stdout) as ReturnType<typeof build>;

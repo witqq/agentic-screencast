@@ -23,7 +23,7 @@ Keep a scenario file as the only authored source for its generated slides and bu
 - Reuse the provider, voice, schema, message, and build primitives before adding a parallel mechanism.
 - Add a check that distinguishes the requested state from a plausible incorrect state.
 - Use the `stub` voice for automated checks. Network speech synthesis costs money and does not belong in CI.
-- Keep credentials in the environment. Never add real accounts, tokens, recordings, captured authenticated pages, personal paths, or diagnostic logs.
+- Keep credentials outside the repository. See [voice setup](docs/workflows.md#voice-and-permissions). Never add real accounts, tokens, recordings, captured authenticated pages, personal paths, or diagnostic logs.
 - The rules of `docs/film-craft.md` are referred to by number across the skill, the knowledge base, the help and the checklist. Adding or moving a rule renumbers them: the test `craft-refs` then lists the numbers it froze; update every reference to a moved rule, then its list.
 - Use imperative commit subjects with a `feat:`, `fix:`, `docs:`, `test:`, `build:`, or `chore:` prefix.
 

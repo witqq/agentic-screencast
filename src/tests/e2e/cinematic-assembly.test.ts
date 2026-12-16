@@ -1,3 +1,4 @@
+import { filmMarkdown } from "../../film-markdown.js";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -7,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { assembleVideo, durationFrames } from "../../assemble.js";
+import { loupeVisible, withLoupes } from "../../loupe.js";
 import { takeOverlay } from "../../frame-composition.js";
 import { cameraTake } from "../../video-material.js";
 import { renderScene } from "../../render.js";
@@ -35,6 +37,18 @@ test("a cropped capture follows retimed clicks and drops automatic cues if a tri
     assert.ok(Math.abs(cue.at - 3.15) < 0.001);
     assert.ok(Math.abs(cue.area![1] + cue.area![3] / 2 - 0.1) < 0.001);
     assert.deepEqual(take!.path!.filter(p => p.t === 1 || p.t === 2.5).map(p => p.x), [0.3, 0.3]);
+    const cropped=cameraTake(clip,{...raw,clicks:[{t:2,x:.15,y:.035}],
+      actions:[{kind:"click",t:2,end:2.1,rect:[.1,.01,.1,.05]}]},
+      {fit:{mode:"cover",x:.5,y:.5}},frame);
+    assert.deepEqual(cropped?.clicks,[]);
+    assert.deepEqual(cropped?.actions,[]);
+    assert.equal(takeOverlay(undefined,cropped,{}),undefined);
+    assert.equal(cropped?.path?.length,2);
+    const device=cameraTake(clip,{...raw,size:{width:1000,height:1000},path:[{t:0,x:.15,y:.25}]},
+      {device:{kind:"frame"}},{width:1920,height:1080});
+    assert.ok(Math.abs(device!.path![0]!.x*1920-695.4)<.01);
+    assert.ok(Math.abs(device!.path![0]!.y*1080-351)<.01);
+    assert.throws(()=>cameraTake(clip,{...raw,size:{width:1000,height:1200}},{device:{kind:"frame"}},frame),/aspect ratios differ/);
     const cut = cameraTake(clip, raw, { trim: { from: 5 } }, frame);
     assert.equal(takeOverlay(undefined, cut, {}), undefined);
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -64,9 +78,9 @@ test("silent exports sample only visible caption text, including cached video la
         beats: [{ text: "Visible words." }],
       })),
     };
-    writeFileSync(join(dir, "story.cinematic.json"), JSON.stringify(demo));
+    writeFileSync(join(dir, "story.md"), filmMarkdown(demo));
     const run = () => {
-      const result = spawnSync(process.execPath, [entry, "build", "story.cinematic.json", "--out", "film.mp4"],
+      const result = spawnSync(process.execPath, [entry, "build","--details", "story.md", "--out", "film.mp4"],
         { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
       assert.equal(result.status, 0, result.stderr);
       return JSON.parse(result.stdout).scenes;
@@ -129,4 +143,73 @@ test("a graded segment keeps its frame budget and a damaged transition receipt i
     assert.ok(Math.abs(pixels[0] - pixels[1]) < 4 && Math.abs(pixels[0] - pixels[2]) < 4, "the opening was graded");
     assert.ok(pixels.at(-3)! > 200 && pixels.at(-2)! < 10, "the final clip kept its own colour");
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("preview with explicit coordinates reads times without projecting unrelated clicks",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"sc-time-only-"));
+ try {
+   execFileSync(ffmpeg,["-nostdin","-v","error","-f","lavfi","-i","testsrc2=s=160x192:r=10:d=3",join(dir,"take.mp4")]);
+   writeFileSync(join(dir,"take.mp4.marks.json"),JSON.stringify({trimmed:0,marks:{stop:1.5},size:{width:1000,height:1000},clicks:[{t:1,x:.4,y:.4}]}));
+   writeFileSync(join(dir,"story.md"),['# Preview','frame: {"width":320,"height":180,"fps":10}',"","## visit · video","file: take.mp4","from: 0.5",
+    'overlay: {"marks":[{"at":0.1,"area":[0.1,0.2,0.1,0.1],"kind":"circle"}]}',"","Visit."].join("\n"));
+   const result=spawnSync(process.execPath,[entry,"frames","--source","story.md","--scene","visit","--at","@stop","--out","still.png"],{cwd:dir,encoding:"utf8"});
+   assert.equal(result.status,0,result.stderr);
+   assert.ok(readdirSync(dir).includes("still.png"));
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test("a named loupe survives a frozen device scene and reaches the lens compositor",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"sc-device-lens-"));
+ try {
+   execFileSync(ffmpeg,["-nostdin","-v","error","-f","lavfi","-i","testsrc2=s=160x160:r=10:d=3",join(dir,"take.mp4")]);
+   writeFileSync(join(dir,"take.mp4.marks.json"),JSON.stringify({trimmed:0,marks:{box:.5},size:{width:160,height:160},rects:{box:[.05,.05,.9,.9]},clicks:[]}));
+   writeFileSync(join(dir,"story.md"),['# Lens','lang: en','frame: {"width":320,"height":180,"fps":10}',"","## visit · video","file: take.mp4","device: frame","freezeAt: 0.5","duration: 3",
+    'overlay: {"loupe":[{"at":0.2,"area":"@box","scale":3,"hold":1}]}',"","The badge."].join("\n"));
+   const result=spawnSync(process.execPath,[entry,"build","--details","story.md","--out","film.mp4","--narration","silent"],{cwd:dir,encoding:"utf8"});
+   assert.equal(result.status,0,result.stderr);
+   const [lens]=JSON.parse(result.stdout).scenes[0].loupes;
+   assert.equal(lens.asked,3);
+   assert.ok(lens.scale<3);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test("a loupe on a playing take samples the projected device subject after zoom",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"sc-device-push-"));
+ try {
+   execFileSync(ffmpeg,["-nostdin","-v","error","-f","lavfi","-i","testsrc2=s=160x160:r=10:d=6",join(dir,"take.mp4")]);
+   writeFileSync(join(dir,"take.mp4.marks.json"),JSON.stringify({trimmed:0,marks:{box:.5},size:{width:160,height:160},rects:{box:[.1,.2,.1,.1],lower:[.1,.8,.05,.05]},clicks:[]}));
+   writeFileSync(join(dir,"story.md"),['# Camera','lang: en','frame: {"width":640,"height":360,"fps":10}',"","## visit · video","file: take.mp4","device: frame","duration: 6",
+    'overlay: {"camera":[{"at":0.1,"area":"@box","scale":3,"hold":3}],"loupe":[{"at":1.5,"area":"@box","scale":3,"hold":1},{"at":2.7,"area":"@lower","scale":3,"hold":1}]}',"","The badge."].join("\n"));
+   const result=spawnSync(process.execPath,[entry,"build","--details","story.md","--out","film.mp4","--narration","silent"],{cwd:dir,encoding:"utf8"});
+   assert.equal(result.status,0,result.stderr);
+   const [lens]=JSON.parse(result.stdout).scenes[0].loupes;
+   assert.equal(lens.asked,3);
+   assert.ok(Math.abs(lens.scale-2.55)<.04);
+   assert.match(JSON.parse(result.stdout).scenes[0].loupes[1].outside,/outside/);
+ } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+test("loupe reporting and compositing distinguish tangency, partial areas and points",()=>{
+ const frame={width:100,height:100};
+ const box={left:0,top:0,width:20,height:20};
+ for(const rect of [{...box,left:-20},{...box,left:100},{...box,top:100},{...box,top:-20}]) {
+   assert.equal(loupeVisible(rect,frame),false);
+   assert.deepEqual(withLoupes([],[{loupe:{at:1,area:[0,0,.2,.2]},rect}],frame),[]);
+ }
+ assert.equal(loupeVisible({...box,top:-19},frame),true);
+ assert.equal(loupeVisible({...box,width:0,height:0},frame),true);
+});
+
+test("automatic captions avoid the actual device screen subject",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"sc-device-caption-"));
+ try {
+   execFileSync(ffmpeg,["-nostdin","-v","error","-f","lavfi","-i","color=c=0xf5f5f3:s=160x160:r=8:d=3",join(dir,"take.mp4")]);
+   writeFileSync(join(dir,"take.mp4.marks.json"),JSON.stringify({trimmed:0,marks:{box:.5},size:{width:160,height:160},rects:{box:[.94,.93,.04,.06]},clicks:[]}));
+   writeFileSync(join(dir,"story.md"),['# Camera','lang: en','frame: {"width":960,"height":540,"fps":8}',
+    'captions: {"style":"subtitle","everywhere":true,"position":"auto"}',"","## visit · video","file: take.mp4","device: browser","duration: 3",
+    'overlay: {"camera":[{"at":0.1,"area":"@box","scale":1,"hold":1}]}',"","The badge."].join("\n"));
+   const result=spawnSync(process.execPath,[entry,"build","--details","story.md","--out","film.mp4","--narration","silent"],{cwd:dir,encoding:"utf8"});
+   assert.equal(result.status,0,result.stderr);
+   assert.deepEqual(JSON.parse(result.stdout).captionPlaces,[{scene:"visit",position:"top"}]);
+ } finally {rmSync(dir,{recursive:true,force:true});}
 });

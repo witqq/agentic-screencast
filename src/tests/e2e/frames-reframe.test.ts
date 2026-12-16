@@ -24,7 +24,7 @@ test("landscape capture preview follows the recorded cursor like the encoded fil
   writeFileSync(join(dir,"clip.mp4.marks.json"),JSON.stringify({trimmed:0,marks:{},clicks:[{t:1,x:.3,y:.5}],path:[{t:0,x:.3,y:.5},{t:1.2,x:.3,y:.5},{t:3,x:.9,y:.5},{t:5,x:.9,y:.5}]}));
   writeFileSync(join(dir,"story.md"),`# F\nvoice: {"engine":"stub","name":"silent"}\nframe: {"width":640,"height":360,"fps":10}\naudio: false\n\n## v · video\nfile: clip.mp4\nduration: 5\nfade: none\nautoZoom: {"scale":3,"hold":4,"follow":"cursor"}\n`);
   const run=(...args:string[])=>{const r=spawnSync(process.execPath,[entry,...args],{cwd:dir,encoding:"utf8",env:{...process.env,AGENTIC_SCREENCAST_HOME:join(dir,"cache")}});assert.equal(r.status,0,r.stderr.slice(-1000));};
-  run("build","story.md","--out","film.mp4");
+  run("build","--details","story.md","--out","film.mp4");
   run("frames","story.md","--scene","v","--at","3.5s","--out","preview.png");
   const preview=bounds(join(dir,"preview.png")),final=bounds(join(dir,"film.mp4"),3.5);
   for(let k=0;k<4;k++)assert.ok(Math.abs(preview[k]!-final[k]!)<=3,`following preview ${preview} versus final ${final}`);
@@ -36,7 +36,7 @@ test("portrait frames and build retain the same landscape layout, overview and f
  writeFileSync(join(dir,"page.html"),`<!doctype html><html><body style="margin:0;width:640px;height:360px;background:#17212b"><div style="position:absolute;left:10px;top:100px;width:100px;height:120px;background:red"></div><div id="detail" style="position:absolute;left:520px;top:100px;width:100px;height:120px;background:blue"></div></body></html>`);
  writeFileSync(join(dir,"story.md"),`# F\nvoice: {"engine":"stub","name":"silent"}\nframe: {"width":640,"height":360,"fps":8}\naudio: false\n\n## s · page\npage: page.html\nduration: 3\nzoom: 1\nspotFrom: 999s\nfade: none\noverlay: {"camera":[{"at":1.2,"target":"#detail","scale":1.5,"move":0.6,"hold":1.2,"keep":true,"ring":false,"dim":0}]}\n`);
  const run=(...args:string[])=>{const r=spawnSync(process.execPath,[entry,...args],{cwd:dir,encoding:"utf8",env:{...process.env,AGENTIC_SCREENCAST_HOME:join(dir,"cache")}});assert.equal(r.status,0,r.stderr.slice(-1000));return JSON.parse(r.stdout);};
- run("build","story.md","--format","vertical","--out","film.mp4");
+ run("build","--details","story.md","--format","vertical","--out","film.mp4");
  for(const at of [.5,2.5]) {
   const png=`preview-${at}.png`;run("frames","story.md","--format","vertical","--scene","s","--at",`${at}s`,"--out",png);
   const preview=bounds(join(dir,png)),final=bounds(join(dir,"film.mp4"),at);
@@ -51,6 +51,7 @@ test("a stopped portrait clip has the same camera window and prepared frame in p
       "-vf", "drawbox=x=520:y=100:w=100:h=120:color=blue:t=fill:enable='between(t,0.4,1.0)',"
         + "drawbox=x=520:y=100:w=100:h=120:color=lime:t=fill:enable='gte(t,1.1)'",
       "-pix_fmt", "yuv420p", join(dir, "clip.mp4")]);
+    writeFileSync(join(dir, "clip.mp4.marks.json"), JSON.stringify({ trimmed: 0, marks: { blue: 0.6, later: 2 }, clicks: [] }));
     writeFileSync(join(dir, "story.md"), `# A stopped clip
 voice: {"engine":"stub","name":"silent"}
 frame: {"width":640,"height":360,"fps":6}
@@ -82,6 +83,15 @@ device: browser example.test
 duration: 1.5
 fade: none
 spotlight: {"area":[0.77,0.22,0.21,0.53],"at":"0.05s","until":"1.4s","move":0.35,"slow":"stop","ring":false,"dim":0}
+
+## marked · video
+file: clip.mp4
+from: 0.1
+speed: [{"from":0,"to":0.2,"rate":0.25}]
+freezeAt: @blue
+device: browser example.test
+duration: 1
+fade: none
 `);
     const run = (...args: string[]) => {
       const result = spawnSync(process.execPath, [entry, ...args], { cwd: dir, encoding: "utf8",
@@ -90,9 +100,12 @@ spotlight: {"area":[0.77,0.22,0.21,0.53],"at":"0.05s","until":"1.4s","move":0.35
       return JSON.parse(result.stdout);
     };
     const film = join(dir, "film.mp4");
-    const report = run("build", "story.md", "--format", "vertical", "--out", film) as {
+    const report = run("build","--details", "story.md", "--format", "vertical", "--out", film) as {
       scenes: Array<{ id: string; start: number }>;
+      marks: Array<{scene:string; mark:string; local:number}>;
     };
+    assert.deepEqual(report.marks.filter(m => m.scene === "marked").map(m => [m.mark, m.local]), [["@blue", 0]],
+      "a frozen scene shows the selected event from its first frame and never reaches later marks");
     const previewAt = (id: string, at: number) => {
       const file = join(dir, `${id}-${at}.png`);
       const { frames: [frame] } = run("frames", "story.md", "--format", "vertical", "--scene", id, "--at", `${at}s`, "--out", file) as {
@@ -115,6 +128,10 @@ spotlight: {"area":[0.77,0.22,0.21,0.53],"at":"0.05s","until":"1.4s","move":0.35
     const spotlit = previewAt("spotlit", 1).frame;
     assert.equal(spotlit.source, 1.2);
     assert.equal(spotlit.sourceTimebase, "retimed-clip");
+    // At playback second 0.5 the blue rectangle has not yet appeared.
+    const marked = previewAt("marked", 0.5).frame;
+    assert.equal(marked.source, 1.1);
+    assert.equal(marked.sourceTimebase, "retimed-clip");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -133,7 +150,7 @@ test("portrait capture previews share automatic cues and overview with the final
  writeFileSync(join(dir,"clip.mp4.marks.json"),JSON.stringify({version:1,trimmed:0,size:{width:640,height:360},marks:{},clicks:[{t:1.5,x:.88,y:.45}],actions:[{kind:"click",t:1.5,end:1.6,rect:[.82,.3,.08,.12]}],path:[{t:0,x:.5,y:.5},{t:1.5,x:.88,y:.45}]}));
  writeFileSync(join(dir,"story.md"),`# F\nvoice: {"engine":"stub","name":"silent"}\nframe: {"width":640,"height":360,"fps":8}\naudio: false\n\n## v · video\nfile: clip.mp4\nduration: 4\nfade: none\nautoZoom: {"scale":1.8}\n`);
  const run=(...args:string[])=>{const r=spawnSync(process.execPath,[entry,...args],{cwd:dir,encoding:"utf8",env:{...process.env,AGENTIC_SCREENCAST_HOME:join(dir,"cache")}});assert.equal(r.status,0,r.stderr.slice(-1000));};
- run("build","story.md","--format","vertical","--out","film.mp4");
+ run("build","--details","story.md","--format","vertical","--out","film.mp4");
  for(const at of [.5,2.5]) {
   const png=`preview-${at}.png`;run("frames","story.md","--format","vertical","--scene","v","--at",`${at}s`,"--out",png);
   const preview=bounds(join(dir,png)),final=bounds(join(dir,"film.mp4"),at);
@@ -149,7 +166,7 @@ test("portrait WebM previews retain material after fractional trim marks and off
   writeFileSync(join(dir,"clip.webm.marks.json"),JSON.stringify({trimmed:0,marks:{start:.002,end:3.9},clicks:[]}));
   writeFileSync(join(dir,"story.md"),`# F\nvoice: {"engine":"stub","name":"silent","cps":15}\nframe: {"width":640,"height":400,"fps":10}\naudio: false\ncaptions: {"style":"subtitle","everywhere":true}\n\n## v · video\nfile: clip.webm\nfrom: @start\nto: @end\nduration: 4\nfade: none\nspotlight: [{"area":[0.8,0.2,0.18,0.4],"at":"b2","ring":false,"dim":0.1,"keep":true}]\n\nWhole interface.\n\nThe right subject.\n`);
   const run=(...args:string[])=>{const r=spawnSync(process.execPath,[entry,...args],{cwd:dir,encoding:"utf8",env:{...process.env,AGENTIC_SCREENCAST_HOME:join(dir,"cache")}});assert.equal(r.status,0,r.stderr.slice(-1000));};
-  run("build","story.md","--format","vertical","--out","film.mp4");
+  run("build","--details","story.md","--format","vertical","--out","film.mp4");
   for(const at of [.53,2.53]) {
    const png=`preview-${at}.png`;run("frames","story.md","--format","vertical","--scene","v","--at",`${at}s`,"--out",png);
    const preview=bounds(join(dir,png)),final=bounds(join(dir,"film.mp4"),at);

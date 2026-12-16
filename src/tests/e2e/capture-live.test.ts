@@ -162,7 +162,7 @@ duration: 3
 file: take.webm
 autoZoom: {"scale":2}
 `);
-  const r = spawnSync("node", [ENTRY, "build", "--source", "story.md", "--out", "f.mp4"],
+  const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr);
   const rep = JSON.parse(r.stdout) as { scenes: Array<{ id: string; camera?: Array<{ at: number; area: number[] }> }> };

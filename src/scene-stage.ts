@@ -9,12 +9,14 @@ import type { Device } from "./device.js";
 import type { Beat, Captions, Pitch } from "./source.js";
 
 type StageBeat = Pick<Beat, "text" | "moment" | "focus" | "speech">;
-export type StageFilm = Pick<Pitch, "frame" | "reframe" | "theme" | "safe" | "progress" | "captions" | "emoji" | "dir" | "tail" | "previewCps"> & {
+export type StageFilm = Pick<Pitch, "frame" | "reframe" | "theme" | "safe" | "progress" | "captions" | "emoji" | "dir" | "tail" | "previewCps" | "providers"> & {
   scenes: Parameters<typeof layerSafe>[0]["scenes"];
 };
 export type StageMaterial = {
   id: string;
   target?: string;
+  mustRead?: string;
+  kind?:string;
   speechAt?: number;
   duration?: number;
   video?: boolean;

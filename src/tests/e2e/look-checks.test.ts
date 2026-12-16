@@ -10,7 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clicheSigns, lint } from "../../lint.js";
 
-const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
+const ENTRY = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "tests/probe.js");
 const HEAD = `# Film\nlang: en\nvoice: {"engine":"stub","name":"silent","cps":15}\n`;
 const story = (body: string, head = HEAD): string => {
   const dir = mkdtempSync(join(tmpdir(), "sc-look-"));

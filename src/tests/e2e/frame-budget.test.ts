@@ -86,7 +86,7 @@ duration: 0.19
 fade: none
 ${cut ? "transition: cut" : ""}
 `);
-      const run = spawnSync("node", [entry, "build", "--source", "story.md", "--out", "film.mp4"],
+      const run = spawnSync("node", [entry, "build","--details", "--source", "story.md", "--out", "film.mp4"],
         { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, "cache") } });
       assert.equal(run.status, 0, run.stderr);
       const report = JSON.parse(run.stdout) as { scenes: Array<{ frames: number }>;

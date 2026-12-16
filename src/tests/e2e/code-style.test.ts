@@ -9,7 +9,7 @@ import { codeStyleFindings } from "../../handover.js";
 
 test("code-fragment and build measure each visible block independently of the beat highlight", async () => {
   const dir = mkdtempSync(join(tmpdir(),"sc-style-"));
-  const cli = fileURLToPath(new URL("../../agentic-screencast.js",import.meta.url));
+  const cli = fileURLToPath(new URL("../../tests/probe.js",import.meta.url));
   const options = {cwd:dir, encoding:"utf8" as const,env:{...process.env, AGENTIC_SCREENCAST_HOME:join(dir,"cache")}};
   const run = (...args:string[])=>execFileSync(process.execPath,[cli,...args],options);
   try {
@@ -21,7 +21,7 @@ test("code-fragment and build measure each visible block independently of the be
     writeFileSync(page,'<article data-scene-target="sample">'+fragment+'</article>');
     assert.equal(JSON.parse(run("check-code-page","--file",page)).passed,true);
     writeFileSync(join(dir,"story.md"),'# Syntax\nlang: en\nvoice: {"engine":"stub","cps":15}\nframe: {"width":320,"height":180,"fps":12,"scale":1}\n\n## source · page\npage: page.html\nfade: none\n\nRead the return value.\n@hold sample :: return demo\n');
-    run("build","--summary","--source","story.md","--out","sample.mp4","--code-style");
+    run("build","--details","--source","story.md","--out","sample.mp4","--code-style");
     const receipt = JSON.parse(readFileSync(join(dir,"sample.report.json"),"utf8"));
     assert.deepEqual(codeStyleFindings(receipt),[]);
     const samples = receipt.scenes[0].frameObservations.flatMap((f: { codeStyles: Array<{ minimumContrast: number }> }) => f.codeStyles);

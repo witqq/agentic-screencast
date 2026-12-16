@@ -9,8 +9,7 @@ and which small silent excerpts of the overview source become moving examples. T
 The first promise is "your agent makes the product film". Four short clips prove distinct visible
 outcomes: an opening on a real app, recorded actions, directed attention and a phone-sized take.
 The second argument explains how the agent decides what to film and checks the result: 65 directing
-rules, genre practice from 79 sources, a phone guide from 64 and a checklist that keeps an
-unevidenced step open. Other sections use text tied to the scenario, product commands or those
+rules, genre practice from 79 sources, a phone guide from 64 and a skill index for individual decisions. Other sections use text tied to the scenario, product commands or those
 guides; they do not require more clips.
 
 ## Section map
@@ -31,10 +30,10 @@ proof is text, source or a documented check. A section need not repeat an entire
 | 8 | A look that belongs to the film | themes, type, brand colours and the visual-design guide | 9 | Named themes and source guide |
 | 9 | Made for a phone | vertical reflow, safe zones, legibility checks | 10 | Silent `c11-phone` excerpt, slot `reel` |
 | 10 | Checked before you watch | lint, frames, stills, the build report | 11 | Three concrete checks in text |
-| 11 | The agent knows the craft | the brief, the skill's path, the knowledge base, the checklist | 13 and `knowledge.md` | Links to the four primary guides/checklist |
+| 11 | The agent knows the craft | the brief, the skill's path, the knowledge base, the topic index | 13 and `knowledge.md` | Links to the four primary guides and index |
 | 12 | Ready to ship | web package, GIF, chapters, subtitles, languages | 12, 1 (translations) | Output contract in text |
 | 13 | Your agent's first film | the request, a skeleton, a free draft | 13 (skeletons) | Install and first-draft commands |
-| 14 | Boundaries | what the tool does not promise, where credentials belong | — | Two disclosures |
+| 14 | Boundaries | what the tool does not promise, local key setup and where credentials belong | 8 | Two disclosures |
 
 ## Copy source for the sections
 
@@ -85,12 +84,14 @@ ru: Караоке-субтитры читаются на любом кадре 
 **6. Cuts, sound and a voice.**
 en: 17 WebGL transitions and a morph that carries one element into the next scene. Music ducks
 under every beat of speech, changes by part and stops before a punchline; the mix targets
-−14 LUFS and the final AAC is checked against a −1 dBTP true-peak ceiling. Narration by SpeechKit,
-your own recorded voice, or a free silent draft.
+−14 LUFS and the final AAC is checked against a −1 dBTP true-peak ceiling.
+Browse voices offline with `voices --all`. Choose a recording, a local engine, OpenAI Realtime
+or Yandex SpeechKit. Use `stub` for a free silent draft.
 ru: 17 переходов WebGL и морф, переносящий элемент в следующую сцену. Музыка приседает под
 каждым тактом речи, меняется по частям и обрывается перед панчлайном; микс нацелен на −14 LUFS,
 а готовый AAC проверяется по потолку истинного пика −1 dBTP.
-Голос — SpeechKit, ваша собственная запись или бесплатный немой черновик.
+Команда `voices --all` покажет голоса без обращения к сети. Выберите свою запись, локальный
+движок, OpenAI Realtime или Yandex SpeechKit. Для бесплатного немого черновика используйте `stub`.
 
 **7. A trailer, too.**
 en: Words that slam in with a flash and a shake, hard cuts, a dip to black before the title, a
@@ -101,12 +102,10 @@ ru: Слова врезаются со вспышкой и тряской, жё�
 **8. A look, not a pile of colours.**
 en: Twelve themes style slides and the overlay together, each with one accent, its own fonts in Latin
 and Cyrillic and its own subtitle face; the default is a quiet `neutral`, not a fashion. A theme from
-your logo, a chapter in another theme, a graded film look — and `lint` counts the signs of a
-template film before you build.
+your logo, a chapter in another theme, a graded film look.
 ru: Двенадцать тем оформляют слайды и слой вместе, у каждой один акцент, свои шрифты на латинице и
 кириллице и свой шрифт субтитров; по умолчанию — тихая `neutral`, а не мода. Тема по вашему
-логотипу, глава в другой теме, цветокоррекция всего ролика — и `lint` до сборки считает признаки
-шаблонного ролика.
+логотипу, глава в другой теме, цветокоррекция всего ролика.
 
 **9. Made for a phone.**
 en: `format: vertical` makes a 1080×1920, 30 fps film that fits Reels, Shorts, TikTok and VK Clips,
@@ -127,13 +126,8 @@ ru: Анализ сценария до сборки ловит два текст
 рядом с роликом, а отчёт сборки называет обрезанную строку, переполненный слайд или мелкий текст.
 
 **11. The agent knows the craft.**
-en: Before the first take the agent asks what you cannot infer. It then agrees the content with
-you before any take, and follows a path of eight steps, 65 directing rules each paid for by a failed film, genre practice with its sources and a
-guide for phones — and a checklist that will not let it hand over a film with an open box.
-ru: До первого дубля агент спрашивает то, чего не может вывести сам. Дальше согласует с вами
-содержание до первого дубля и идёт по пути из восьми шагов, по 65 правилам режиссуры, каждое из которых оплачено неудачным роликом, по практике
-жанров с источниками и по руководству для телефона — и по чеклисту, который не даст отдать ролик с
-незакрытым пунктом.
+en: Choose guidance for the audience and the question. Use one scenario and read the resulting timeline for transitions and pacing.
+ru: Агент выбирает материал под задачу зрителя, пишет один сценарий и сверяет переходы и паузы по хронологии сборки.
 
 **12. Ready to ship.**
 en: AV1, VP9 and H.264 with a poster, chapters and seek thumbnails, a checked `<video>` tag, a GIF
@@ -147,6 +141,18 @@ en: Ask your agent to install the skill from `skills/agentic-screencast` and mak
 product. It starts from a genre skeleton and a free silent draft.
 ru: Попросите агента поставить скилл из `skills/agentic-screencast` и снять ролик о вашем продукте.
 Он начнёт с жанровой заготовки и бесплатного немого черновика.
+
+**14. Boundaries.**
+en: On macOS and Linux, `voices --setup openai` or `voices --setup speechkit` gives you a local
+link to save a key in a private, unencrypted file. The server stops without testing API access.
+The environment and `.env` take priority. On Windows, use an environment variable.
+Keep secrets out of chat, command arguments and scenarios.
+Online synthesis sends text to the provider and may incur charges.
+ru: На macOS и Linux команда `voices --setup openai` или `voices --setup speechkit` выдаёт
+локальную ссылку для сохранения ключа в личном файле без шифрования. Сервер остановится без
+проверки доступа к API. Окружение и `.env` имеют приоритет. В Windows используйте переменную
+окружения. Не указывайте секреты в чате, аргументах команд или сценарии.
+При сетевом синтезе провайдер получает текст и может взимать плату.
 
 ## Media and page design boundary
 
