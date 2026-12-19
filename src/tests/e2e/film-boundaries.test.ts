@@ -44,6 +44,20 @@ test("bad inputs never send speech and a late failure preserves the prior export
  assert.match(missing.stdout,/a.html.*b.html/);
  writeFileSync(file("route.html"),'<html data-sc-page><p data-at="@missing">Hello</p></html>');
  assert.match(build(head+voice+page+"\nOne.").stdout,/missing/i);
+ const directed = (focus:string) => '<html data-sc-page><p data-sc-object="city">Hello</p><script>' +
+   'window.renderAt=(t,clock)=>clock.direct(t,[{id:"start",at:0,state:0},{id:"go",at:2,state:1,focus:"'+focus+'"}])</script></html>';
+ const story=head+voice+page+"zoom: 1\nspotFrom: none\n\nThe second step highlights the city name after two seconds.";
+ writeFileSync(file("route.html"),directed("missing"));
+ assert.match(build(story).stdout,/missing or ambiguous object missing/);
+ const cameraStory=head+voice+page+'zoom: 1\nspotFrom: none\nfade: none\nduration: 4\n'+
+   'spotlight: {"target":"#city","at":0.2,"until":3,"move":0.6,"scale":1.4}\n\nOne.';
+ writeFileSync(file("route.html"),'<html data-sc-page><p id="city" data-sc-object="city" style="position:absolute;left:45%;top:40%">City</p>'+
+   '<script>window.renderAt=(t,clock)=>clock.direct(t,[{id:"city",state:0,at:0,still:["city"]}])</script></html>');
+ assert.match(build(cameraStory).stdout,/unexpected motion city/);
+ assert.match(spawnSync(process.execPath,[cli,"build","story.md","--preflight"],{cwd,encoding:"utf8"}).stdout,/unexpected motion city/);
+ writeFileSync(file("route.html"),readFileSync(file("route.html"),"utf8").replace("still:[","keep:["));
+ const moving=spawnSync(process.execPath,[cli,"build","story.md","--preflight"],{cwd,encoding:"utf8"});
+ assert.equal(moving.status,0,moving.stdout);
  assert.ok(!existsSync(file("requests")));
  writeFileSync(file("route.html"),"<html><p>Hello</p></html>");
  const ok=build(head+"audio: false\n"+page+"duration: 2");
@@ -92,6 +106,16 @@ test("bad inputs never send speech and a late failure preserves the prior export
  assert.equal(count(),2);
  assert.equal(build(spoken.replace("Two.","Three.")).status,2);
  assert.equal(count(),3);
+ writeFileSync(file("route.html"),directed("city"));
+ writeFileSync(file("story.md"),story);
+ const estimate=spawnSync(process.execPath,[cli,"build","story.md","--preflight"],{cwd,encoding:"utf8"});
+ assert.equal(estimate.status,0,estimate.stderr);
+ assert.equal(JSON.parse(estimate.stdout).timing,"estimated");
+ assert.equal(count(),3);
+ // This transport returns one second regardless of the number of words.
+ const short=build(story);
+ assert.match(short.stdout,/measured.*Invalid phase order/);
+ assert.equal(count(),4);
  assert.deepEqual(readFileSync(file("film.mp4")),original);
  assert.deepEqual(readFileSync(file("film.report.json")),report);
 });

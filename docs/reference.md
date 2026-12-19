@@ -684,6 +684,10 @@ For a soft image, compare `viewport`, `dpr`, PNG `capture`, then `audit.measured
 
 ### Source checks
 
+For [shared scene time](directed-scenes.md#shared-scene-time) use `timeline.direct` to coordinate focus, movement and transfers. [Linked listings](directed-scenes.md#linked-listings) select an exact expression in each panel. On trusted sources `build story.md --preflight` generates working files, runs providers and loads pages without recording voice or exporting video. Its `directions` use estimated speech. Check the `pronunciation` hints against the full `speechPlan`. Run this separately from `--check`, `--allow-paid`, `--retry` and `--keys-only`.
+
+Ordinary builds check these phases before synthesis and recalculate them at measured times. In the report compare `measuredDirections` with `frameObservations[].direction` for each scene. The technical timeline marks phase changes with `phase` and gives the source clock in seconds. These browser observations cannot establish that the viewer can read the exported image.
+
 Use `build --check` for a read-only estimate. A full build also checks page bindings and samples the visible frame against provider limits. A required `mustRead` target must exist, fit the frame and meet the provider's text size. For slides, watch for placeholders, clipping, missing graphics and low contrast. The shipped defaults include 220 visible characters, a minimum 28 px body and contrast ratios of 4.5 for body and 3 for large text. Samples of animated content are partial. Inspect the reported scene before changing a deliberate hold or pause.
 
 Use `agentic-screencast/compiler` for sceneSchema, motionSchema, pronunciationSchema, parseSource, speechPlan, visualScript, preparedScenes, codeFragment and verifyDelivery. Use `agentic-screencast/diagnostics` for checkFrames(story), checkOrder(story), checkProvider(command), checkVoice(command, authorized). These checks run in separate processes and return ok, output and diagnostics. Only use trusted programs. Voice tests synthesize a phrase and require explicit authorization.

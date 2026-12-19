@@ -212,7 +212,7 @@ async function readPageObservation(intersects: typeof intersectsVisibleRect, cli
   // This is a layout sample. The final mix can still obscure the browser layer.
   const layout = !obscured && window.__stage?.visibleText(clip ?? { x: 0, y: 0, width: innerWidth, height: innerHeight });
   const readIslands = !obscured && !!window.__stage && !!window.__reportIslands;
-  return { readIslands, moment: document.documentElement.dataset.scMoment, codeStyles, ...focus,
+  return { readIslands, ...(window.__scDirection?.last ? {direction:window.__scDirection.last} : {}), moment: document.documentElement.dataset.scMoment, codeStyles, ...focus,
     ...(layout ? { layoutText: layout.replace(/\s+/gu, " ").trim().slice(0, 600) } : {}),
     ...(captionText ? { captionText } : {}),
     viewport: { width: innerWidth, height: innerHeight }, dpr: devicePixelRatio, images: images.filter(image => image !== null), traces, focusedObjects };

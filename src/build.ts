@@ -65,7 +65,8 @@ const LEGIBLE_SHARE = 48 / 1080, LEGIBLE_SHARE_WIDE = 28 / 1080;
 const SMALL_SHARE = 36 / 1080;
 const require = createRequire(import.meta.url);
 import { measureNarration, narrationMode } from "./narration.js";
-import { focusFailure, inspectMeasuredFocus, preflightScenes, type FocusCheck, type MeasuredFocusCheck } from "./focus-check.js";
+import { directionFailures } from "./direction-check.js";
+import { editEdges, measuredDirection, focusFailure, inspectMeasuredFocus, preflightScenes, type FocusCheck, type MeasuredFocusCheck } from "./focus-check.js";
 import { appliedFocusFailure } from "./frame-observation.js";
 import { beatFrameRange, beatSampleFrames, eventFrame, filmFrameSeek, freezeSecond, naturalClipDuration, tailForTransition, timedOverlay, visibleMarkSecond, type SpeechTiming } from "./scene-timing.js";
 import { stageFrame, stageScene } from "./scene-stage.js";
@@ -353,15 +354,23 @@ async function main() {
   pitch.theme = resolveTheme(pitch.theme);
   const focusBindings = new Map<string, FocusCheck[]>();
   const measuredFocus: MeasuredFocusCheck[] = [];
+  const directed = new Set<string>();
+  const phases:Record<string,Awaited<ReturnType<typeof measuredDirection>>> = Object.create(null);
   const layout: string[] = [];
   const preparedClips = new Map<string,string>();
   const editKey = (scene:BuiltScene) => JSON.stringify([scene.page,scene.trim,scene.speed]);
   const parallelism = sceneJobs();
   if (!process.argv.includes("--keys-only")) {
-    const report = await preflightScenes(taken, pitch, SRC, {
+    const prediction = process.argv.includes("--preflight");
+    // Per-build speech can differ from the reusable plan. Keep its visible words intact.
+    const preview = taken.map(scene => ({...scene, beats:scene.beats.map(beat =>
+      ({...beat, speech:preparedSpeech.get(beat)}))}));
+    const report = await preflightScenes(preview, {...pitch, previewCps:Number(voice.cps)}, SRC, {
+      inspectTiming: prediction,
       codeStyle: process.argv.includes("--code-style"),
     });
     const { failures } = report;
+    for(const id of Object.keys(report.directions))directed.add(id);
     layout.push(...report.layout);
     // Only speech-driven edits need to wait for the measured timeline.
     for (const scene of taken) {
@@ -389,6 +398,15 @@ async function main() {
       if (process.argv.includes("--result") || process.argv.includes("--summary")) console.log(JSON.stringify({ status:"blocked", phase: "preflight", ...report }));
       for (const failure of failures) console.error(failure);
       process.exitCode = 2;
+      return;
+    }
+    if (prediction) {
+      console.log(JSON.stringify({status:"preview", timing:"estimated",layout:report.layout,directions:report.directions,
+        focus:report.focus.map(({scene,beat,status})=>({scene,beat,status})),
+        pronunciation:taken.flatMap(scene=>scene.beats.flatMap((beat,i)=>{
+          const line=preparedSpeech.get(beat)!;
+          return line!==beat.text || /[A-Za-z0-9]/.test(line) ? [{scene:scene.id,beat:i+1,changed:line!==beat.text}] : [];
+        }))}));
       return;
     }
     for (const row of report.focus) {
@@ -848,6 +866,10 @@ async function main() {
     // A resolved selector is structural evidence. Applying the focus can
     // start a CSS effect, so observe it before any fresh scene capture.
     const cues = focusBindings.get(s.id);
+    if(directed.has(s.id)&&!process.argv.includes("--keys-only")){
+      try {phases[s.id]=await measuredDirection(pageMaterial,pageFrame,editEdges(pitch.scenes,s,pitch.selection));}
+      catch(error){throw new Error(s.id+"/measured: "+(error as Error).message.split("\n")[0]);}
+    }
     if (!fromCache && cues) {
       const focus = await inspectMeasuredFocus(pageMaterial, pageFrame, timeline, cues);
       measuredFocus.push(...focus);
@@ -973,6 +995,12 @@ async function main() {
     if (!s.beats.length) {
       for (const frame of beatSampleFrames(0, frames / opts.fps, frames, opts.fps)) observe.push({ beat: -1, frame });
     }
+    const requestedFrames = new Set(observe.map(sample=>sample.frame));
+    for (const phase of phases[s.id]??[]) {
+      const frame=Math.round(phase.time*opts.fps);
+      if(!requestedFrames.has(frame)) observe.push({beat:-1,frame});
+    }
+    observe.sort((a,b)=>a.frame-b.frame);
     const reframePage = async (material: RenderScene): Promise<Record<string, unknown>> => {
       const src = reframe!;
       const sceneDir = `${CACHE}/${key}.scene.frames`, screenDir = `${CACHE}/${key}.screen.frames`;
@@ -1784,6 +1812,11 @@ async function main() {
   const outputHash = createHash('md5');
   for await (const chunk of createReadStream(out)) outputHash.update(chunk);
   const focusFailures: string[] = [];
+  for (const [id,plan] of Object.entries(phases)){
+    const row=log.find(entry=>entry.id===id);
+    const observed=(row?.frameObservations??[]) as FrameObservation[];
+    for(const issue of directionFailures(plan,observed,opts.fps))focusFailures.push(id+": "+issue);
+  }
   const confirmedInExport = (sample: FrameObservation & { filmFrame: number }, probe: PixelProbe, count = 1) => {
     if (probe.on === probe.off) return false;
     const video = audit.measured.video;
@@ -1856,6 +1889,7 @@ async function main() {
     format: pitch.format ?? "landscape", ...(filmLang ? { lang: filmLang } : {}),
     scenes: log.map(row => ({ ...row,
       frameObservations: (row.frameObservations as FrameObservation[] | undefined)?.map(({ focusProbe: _probe, companionProbes: _companions, ...sample }) => sample) })), ...(only ? { only } : {}),
+    ...(Object.keys(phases).length?{measuredDirections:phases}:{}),
     ...(measuredFocus.length ? { measuredFocus } : {}),
     segments: taken.map((s) => ({ id: s.id, seg: s.__seg, md5: md5file(s.__seg!) })),
     // Начала тактов от начала ролика: по ним сверяются субтитры и всё, что

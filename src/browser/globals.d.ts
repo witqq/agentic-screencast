@@ -213,6 +213,7 @@ interface AuthoredPageTimeline {
 declare function createPageTimeline(duration: number, resolve: AuthoredPageTimeline["moment"]): AuthoredPageTimeline;
 
 interface Window {
+  __scDirection?: {position?:()=>void};
   __scOverviewPhase?: (time: number, duration: number, firstFocus?: number) => number;
   __clock?: ClockApi;
   __stage: StageApi;

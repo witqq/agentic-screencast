@@ -59,6 +59,8 @@ export async function inspectScene(r: SubjectRequest | {seek:true; t:number; tar
             throw new Error(`Island ${figure.dataset.islandName} at ${r.t}s: ${result.status}`);
         }));
       }
+      const direction = window.__scDirection;
+      if (direction) direction.last = direction.observe(r.t,{x:left,y:0,width,height:innerHeight});
       return {status:"seek", seen:!r.target || window.__stage.shown(r.target), managed:!!bridge} as const;
     }
     if (!r.target || !Number.isFinite(r.t) || r.t<0) return {status:'invalid'} as const;

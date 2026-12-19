@@ -1,3 +1,6 @@
+import { directScene, type ScenePhase, type SceneInstant } from "./direction.js";
+export type { ListingCue } from "./linked-code.js";
+export type { ScenePhase, SceneInstant, DirectionSample } from "./direction.js";
 /** These functions also run in the standalone browser stage. Keep each self-contained. */
 export interface PageRect { x: number; y: number; width: number; height: number }
 export interface PageMoment { start: number; end: number }
@@ -5,6 +8,7 @@ export interface AuthoredPageTimeline {
   readonly duration: number;
   moment(name: string): PageMoment;
   progress(t: number, from: string | number, to?: string | number): number;
+  direct<T>(time:number, phases:readonly ScenePhase<T>[], paint?: (instant:SceneInstant<T>)=>void): SceneInstant<T>;
   frame: typeof frameSubjects;
   project: typeof projectRect;
 }
@@ -52,6 +56,7 @@ export function createPageTimeline(duration: number, resolve?: (name: string) =>
     return m;
   }
   return {
+    direct(time, phases, paint) { return directScene(time, duration, moment, phases, paint); },
     duration, moment, frame: frameSubjects, project: projectRect,
     progress(t, from, to) {
       const first = typeof from === "number" ? { start: from, end: duration } : moment(from);

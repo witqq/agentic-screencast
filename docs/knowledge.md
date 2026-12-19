@@ -15,6 +15,8 @@ When purposes overlap, let the main one guide the opening and ending. A clip mad
 
 ## During production
 
+To follow a value from one region to another, start with [shared scene time](directed-scenes.md#shared-scene-time). To follow a specific argument into a function and back, use [linked listings](directed-scenes.md#linked-listings). Keep the call visible as the implementation opens.
+
 For a draft or export, [read the cut in time order](workflows.md#read-the-cut-as-text). Compare a first retelling with the assignment before diagnosing a gap. A timeline may miss a gesture that carries the point.
 
 For a custom map, interactive model or animation, use **page** and the [scene clock](directed-scenes.md#javascript-on-the-scene-clock). Keep positions stable while values change. Use **product-demo** when you need evidence of an actual interaction. For atmosphere or a silent poster, try **story**. A held image can earn more time than another effect.

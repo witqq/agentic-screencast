@@ -97,6 +97,9 @@ worked scenes with camera and animation effects.
 
 Build the whole film with agentic-screencast build story.md --out film.mp4. The compact result identifies the detailed report next to the file.
   build story.md --check   preview the frame, scenes and voice without synthesis
+  build story.md --preflight   load trusted pages and providers, generate working
+      files and check estimated timing, focus and layout without speech or export.
+      See docs/directed-scenes.md under Shared scene time and Linked listings.
   build --source story.md --out film.mp4   the whole film; scenes that did
       not change come from the cache (a page scene's key covers the page and
       the files it links by relative path: images, styles, scripts, fonts)

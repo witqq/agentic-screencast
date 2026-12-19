@@ -55,7 +55,7 @@ const VOICES_USAGE = `  agentic-screencast voices [--engine <name> | --voice-jso
   agentic-screencast voices --all
   agentic-screencast voices --setup <openai|speechkit> [--port 3727]`;
 const usage = {
-  build:"build [story.md] [--out film.mp4] [--check] [--only id] [--lang ru] [--format vertical|square|landscape] [--narration spoken|silent] [--voice-json '{...}'] [--allow-paid] [--retry token] [--accept scene/issue] [--code-style] [--details] [--keys-only]",
+  build:"build [story.md] [--out film.mp4] [--check | --preflight] [--only id] [--lang ru] [--format vertical|square|landscape] [--narration spoken|silent] [--voice-json '{...}'] [--allow-paid] [--retry token] [--accept scene/issue] [--code-style] [--details] [--keys-only]",
   review:"review film.mp4 [--source story.md] [--scene id | --around id] [--audience] [--json]",
   record:"record [--source story.md]",
   web:"web film.mp4 [--out directory] [--formats av1,vp9,h264] [--width 1280] [--quality high|balanced|small] [--mute] [--captions file] [--thumbs 2] [--gif 2-8]",
@@ -226,9 +226,11 @@ switch(cmd) {
       const invalid = unsupportedVoiceOption(rest);
       if (invalid) throw new Error(invalid);
       for (const flag of ["only","source","out","voice-json","narration","retry","accept"]) readBuildFlag(rest,flag);
+      if (rest.includes("--preflight") && ["--allow-paid","--retry","--keys-only","--check"].some(flag => rest.includes(flag)))
+        throw new Error("Use --preflight without --check, --allow-paid, --retry or --keys-only.");
       const args = parseArgs({args:rest,allowPositionals:true,strict:true,options:{
         ...Object.fromEntries(["source","out","only","voice-json","narration","retry"].map(name => [name,{type:"string" as const}])),
-        ...Object.fromEntries(["check","allow-paid","code-style","details","keys-only"].map(name => [name,{type:"boolean" as const}])),
+        ...Object.fromEntries(["check","preflight","allow-paid","code-style","details","keys-only"].map(name => [name,{type:"boolean" as const}])),
         accept:{type:"string",multiple:true},
       }});
       if (args.positionals.length > (rest.includes("--source") ? 0 : 1) || rest.some(x=>x.startsWith("--") && x.includes("=")))
@@ -282,6 +284,11 @@ switch(cmd) {
       }
       const missing = findings.filter(f=>f.id === "cinematic-material");
       if (missing.length) throw new Error(missing.map(f=>f.message).join("\n"));
+      if (rest.includes("--preflight")) {
+        const { pitchFile } = generateSlides(prepared, { onlyScene:only });
+        render(["--result","--preflight","--pitch",pitchFile,...flags,"--voice-json",JSON.stringify(voice)],source);
+        break;
+      }
       if (voice.engine && scenes.some(s => s.beats.length) && execution === "network" && !rest.includes("--allow-paid"))
         throw new Error("Network voice " + voice.engine + " requires spending permission. After approval add --allow-paid or choose a local voice.");
       const { pitchFile, sourceFiles } = generateSlides(prepared, { onlyScene:only });

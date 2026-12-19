@@ -72,10 +72,10 @@ export function stageScene(
 }
 
 export function approximateScene(scene: StageMaterial, film: StageFilm, directory: string,
-  options: { codeStyle?: boolean; bindingsOnly?: boolean } = {},
+  options: { codeStyle?: boolean } = {},
 ) {
   const timing = estimatedSpeech(scene.beats, scene.speechAt, film.previewCps);
-  const overlay = options.bindingsOnly ? scene.overlay : timedOverlay(scene, timing).overlay;
+  const overlay = timedOverlay(scene, timing).overlay;
   const duration = scene.cinematic !== undefined && scene.duration !== undefined ? scene.duration
     : Math.max(scene.duration ?? (scene.beats.length ? 0 : 6), timing.spoken + (scene.tail ?? film.tail ?? 0.4),
     overlay ? overlayEnd(overlay) + 0.25 : 0);
@@ -84,5 +84,5 @@ export function approximateScene(scene: StageMaterial, film: StageFilm, director
     ...assetsForCheck({ ...scene, overlay }, directory, film, "inspect"),
     ...(position && position !== "auto" ? { captionPos: position } : {}),
   });
-  return { ...scene, ...stage, overlay, codeStyle: options.codeStyle ? 1 : undefined };
+  return { ...scene, ...stage, ...timing, overlay, codeStyle: options.codeStyle ? 1 : undefined };
 }

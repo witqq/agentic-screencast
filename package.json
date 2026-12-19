@@ -129,6 +129,8 @@
     "example/kinetic-video.md",
     "example/idea-video.md",
     "example/pages/prototype.html",
+    "example/pages/linked.html",
+    "example/pages/call.html",
     "example/live-capture.mjs",
     "skills/agentic-screencast/SKILL.md",
     "skills/agentic-screencast/check-workflow.mjs",

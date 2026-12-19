@@ -6,7 +6,7 @@ type BeatText = { text: string; speech?: string };
 export type SpeechTiming = { starts: number[]; ends: number[]; spoken: number };
 
 export function estimatedSpeech(beats: BeatText[], lead = 0, cps = 15): SpeechTiming {
-  const { starts, ends } = estimateBeats(beats, lead, cps);
+  const { starts, ends } = estimateBeats(beats, lead, Number.isFinite(cps) && cps > 0 ? cps : 15);
   return { starts, ends, spoken: ends.at(-1) ?? 0 };
 }
 
