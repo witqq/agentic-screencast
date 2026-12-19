@@ -131,6 +131,7 @@
     "example/pages/prototype.html",
     "example/pages/linked.html",
     "example/pages/call.html",
+    "example/pages/replay.html",
     "example/live-capture.mjs",
     "skills/agentic-screencast/SKILL.md",
     "skills/agentic-screencast/check-workflow.mjs",

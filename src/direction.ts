@@ -151,10 +151,16 @@ export function directScene<T>(time:number, duration:number, moment:(name:string
       for(const {node,x,y,id} of probes){
         if(!node.contains(document.elementFromPoint(x,y)))throw new Error(phase.id+": obscured "+id);
       }
+      const takes=[...document.querySelectorAll<HTMLVideoElement>("video[data-sc-take]")].map(video=>{
+        const id=video.dataset.scObject;
+        if(!id||lookup(id)!==video||!visible.includes(id)||Math.abs(video.currentTime-Number(video.dataset.scTake))>.001)
+          throw new Error(phase.id+": missing or stale take");
+        return id+"@"+video.currentTime.toFixed(4);
+      });
       const listings=listingCheck?.(frame);
       return {id:phase.id,time:t,source:instant.source,focus:phase.focus,visible,
         ...(read?{reading:{from:start+moving,to:end,seconds:read}}:{}),
-        ...(listings?{listings}:{}),...(link?{link:[link.from,link.to]}:{})};
+        ...(takes.length?{takes}:{}),...(listings?{listings}:{}),...(link?{link:[link.from,link.to]}:{})};
     }finally{
       for(const [el,p,priority] of changed)el.style.setProperty("pointer-events",p,priority);
     }

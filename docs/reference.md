@@ -104,12 +104,14 @@ already painted into the take. Clicks and the cursor path keep one recording tim
 across page navigation, including after empty starting frames are trimmed.
 A scenario addresses a moment or element as `@name`;
 `build --check` accounts for camera motion when looking for an unexplained screen change.
-The marks file also names the script that recorded the take. A camera over the
+For repeatable recordings the marks file can also name the script that recorded the take. A camera over the
 take in a video scene is then performed by the browser: the build re-runs that
 script with the scene's camera anchored to the take's marks and uses the
 re-recording `<take>.<scene>.cam.webm`, so small text stays sharp in a push-in;
 an unchanged camera does not re-record. The conditions and the fallback are in
 `references/capture.md`.
+
+To [compare takes by event](directed-scenes.md#compare-takes-by-event), call `await take.events(entries)` with browser timestamps before finishing the take. A take with imported events or viewport padding uses the recording for camera moves. Use `timeline.take` or the `takePosition` export of `agentic-screencast/page` to map the shared source time to each clip.
 
 ## Environment variables
 

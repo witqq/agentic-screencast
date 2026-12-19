@@ -15,6 +15,8 @@ When purposes overlap, let the main one guide the opening and ending. A clip mad
 
 ## During production
 
+To [compare takes by event](directed-scenes.md#compare-takes-by-event), align the recorded input in each take. Freeze, rewind or slow the common clock so the response delays stay visible.
+
 To follow a value from one region to another, start with [shared scene time](directed-scenes.md#shared-scene-time). To follow a specific argument into a function and back, use [linked listings](directed-scenes.md#linked-listings). Keep the call visible as the implementation opens.
 
 For a draft or export, [read the cut in time order](workflows.md#read-the-cut-as-text). Compare a first retelling with the assignment before diagnosing a gap. A timeline may miss a gesture that carries the point.

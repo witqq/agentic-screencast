@@ -1,4 +1,5 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { placeFiles } from "./place-files.js";
 import { basename, dirname, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { fingerprint, intact } from "./delivery.js";
@@ -52,19 +53,13 @@ export async function stageOutput(requested:string, inputs:string[], only?:strin
       data.artifacts = artifacts;
       data.integrity = sha(JSON.stringify(data));
       writeFileSync(staged(receipt),JSON.stringify(data,null,1)+"\n",{mode:0o600});
-      const saved:string[] = [], placed:string[] = [];
       keep = true;
       try {
-        for (const name of [...names].reverse()) if (before.get(name)) {
-          renameSync(dest(name),staged(".previous-"+name)); saved.push(name);
-        }
-        for (const name of names) if (existsSync(staged(name))) {
-          renameSync(staged(name),dest(name)); placed.push(name);
-        }
-      } catch (error) {
-        for (const name of placed.reverse()) renameSync(dest(name),staged(name));
-        for (const name of saved.reverse()) renameSync(staged(".previous-"+name),dest(name));
-        keep = false;
+        placeFiles(names.map(name=>({target:dest(name),
+          source:existsSync(staged(name)) ? staged(name) : undefined,
+          backup:before.get(name) ? staged(".previous-"+name) : undefined})));
+      } catch(error) {
+        keep = names.some(name=>existsSync(staged(".previous-"+name)));
         throw error;
       }
       keep = false;

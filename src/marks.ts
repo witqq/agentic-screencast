@@ -12,8 +12,9 @@ import type { OverlayCamera } from "./overlay.js";
 import { pushScale } from "./camera.js";
 import { msg } from "./msg.js";
 
-export interface TakeMarks {
-  size?: {width:number;height:number};
+import { takeGeometry, type TakeLog, type TakeRect } from "./take-log.js";
+export interface TakeMarks extends Partial<TakeLog> {
+  padded?:boolean;
   trimmed: number;
   marks: Record<string, number>;
   clicks: Array<{ t: number; x: number; y: number }>;
@@ -23,8 +24,6 @@ export interface TakeMarks {
   actions?: Array<{ kind: string; t: number; end: number; rect?: [number, number, number, number] }>;
   /** движение камеры, уже впечённое в дубль (секунды исходного клипа) */
   cameraMoves?: Array<{ from: number; to: number }>;
-  /** прямоугольники элементов у отметок, названных с локатором */
-  rects?: Record<string, [number, number, number, number]>;
   /** скрипт, записавший дубль: по нему сборка переснимает дубль с наездом браузером */
   script?: { path: string; args: string[]; cwd: string };
   /** отпечаток плана камеры, исполненного браузером в этой пересъёмке */
@@ -37,7 +36,17 @@ export function marksOf(video: string, record?: (path: string, digest: string | 
   if (!existsSync(file)) { record?.(file, null); return undefined; }
   const bytes = readFileSync(file);
   if (record) record(file, createHash("sha256").update(bytes).digest("hex"));
-  return JSON.parse(bytes.toString("utf8")) as TakeMarks;
+  const m=JSON.parse(bytes.toString("utf8")) as TakeMarks;
+  if(!m.recordedSize || !m.size)return m;
+  // Video clients consume fractions of the recorded file before applying fit,
+  // clip or device projection. Do not change legacy sidecars without size data.
+  const {size,x,y}=takeGeometry({...m,size:m.size});
+  const rect=([l,t,w,h]:TakeRect):TakeRect=>[l*x,t*y,w*x,h*y];
+  const point=(p:TakeMarks["clicks"][number])=>({...p,x:p.x*x,y:p.y*y});
+  return {...m,size,nativeScale:1,padded:x<1-1e-6||y<1-1e-6,
+    clicks:m.clicks.map(point),path:m.path?.map(point),
+    rects:m.rects&&Object.fromEntries(Object.entries(m.rects).map(([k,v])=>[k,rect(v)])),
+    actions:m.actions?.map(a=>a.rect?{...a,rect:rect(a.rect)}:a)};
 }
 
 /** Кусок дубля, который показывает сцена: секунды исходного клипа. */

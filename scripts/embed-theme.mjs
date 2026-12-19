@@ -9,14 +9,15 @@ import { resolve } from "node:path";
 const dist = resolve(process.argv[2] ?? "dist");
 const { resolveTheme } = await import(resolve(dist, "theme.js"));
 const { clippedRect, intersectsVisibleRect } = await import(resolve(dist, "dom-visibility.js"));
-const { createPageTimeline, frameSubjects, projectRect } = await import(resolve(dist, "page.js"));
+const { createPageTimeline, frameSubjects, projectRect, takePosition } = await import(resolve(dist, "page.js"));
 const { applyListings } = await import(resolve(dist, "linked-code.js"));
 const { directScene } = await import(resolve(dist, "direction.js"));
+const { takeGeometry } = await import(resolve(dist, "take-log.js"));
 const file = resolve(dist, "browser/stage.js");
 const body = readFileSync(file, "utf8").replace(/^window\.__scThemeDefault = .*\n/u, "");
 // Keep stage.js standalone for both the renderer and the atlas player.
 const start = "window.__stage = (() => {\n";
-const geometry = [clippedRect, intersectsVisibleRect, frameSubjects, projectRect, applyListings, directScene, createPageTimeline]
+const geometry = [clippedRect, intersectsVisibleRect, frameSubjects, projectRect, takeGeometry, takePosition, applyListings, directScene, createPageTimeline]
   .map(fn => `    const ${fn.name} = ${fn};\n`).join("");
 if (!body.includes(start)) throw new Error("Cannot locate the browser stage initializer.");
 const stage = body.includes(start + geometry) ? body : body.replace(start, () => start + geometry);

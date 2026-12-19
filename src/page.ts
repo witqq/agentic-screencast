@@ -1,4 +1,5 @@
 import { directScene, type ScenePhase, type SceneInstant } from "./direction.js";
+import { takeGeometry, type TakeLog } from "./take-log.js";
 export type { ListingCue } from "./linked-code.js";
 export type { ScenePhase, SceneInstant, DirectionSample } from "./direction.js";
 /** These functions also run in the standalone browser stage. Keep each self-contained. */
@@ -9,8 +10,41 @@ export interface AuthoredPageTimeline {
   moment(name: string): PageMoment;
   progress(t: number, from: string | number, to?: string | number): number;
   direct<T>(time:number, phases:readonly ScenePhase<T>[], paint?: (instant:SceneInstant<T>)=>void): SceneInstant<T>;
+  take: typeof takePosition;
   frame: typeof frameSubjects;
   project: typeof projectRect;
+}
+
+export interface TakeTrack {
+  log: TakeLog;
+  anchor:string;
+  /** Where the anchor falls on the common source clock, in seconds. */
+  at:number;
+  duration:number;
+  mark?:string;
+}
+
+/** Pure mapping, including pauses and reverse seeks. Coordinates stay fractional. */
+export function takePosition(source:number,track:TakeTrack,output:PageRect) {
+  const {log,anchor,at,duration,mark=anchor}=track;
+  const start=log.marks[anchor],event=log.marks[mark];
+  const {size,x,y}=takeGeometry(log);
+  if(![source,at,duration].every(Number.isFinite)||source<0||at<0||
+     duration<=0||start===undefined||event===undefined||
+     !Number.isFinite(start)||!Number.isFinite(event)||start<0||start>=duration||event<0||event>=duration)
+    throw new Error("Invalid take or missing event");
+  const time=start+(source-at);
+  if(time<0||time>=duration)throw new Error("Take outside recorded interval");
+  const rect=log.rects?.[mark];
+  if(![output.x,output.y,output.width,output.height].every(Number.isFinite)||output.width<=0||output.height<=0)
+    throw new Error("Invalid take projection");
+  const scale=Math.min(output.width/size.width,output.height/size.height);
+  const width=scale*size.width,height=scale*size.height;
+  const view={x:output.x+(output.width-width)/2,y:output.y+(output.height-height)/2,width,height};
+  const content={x:view.x,y:view.y,width:width*x,height:height*y};
+  const box=rect?projectRect({x:rect[0],y:rect[1],width:rect[2],height:rect[3]},
+    {x:0,y:0,width:1,height:1},content):null;
+  return {time,age:time-event,box,view};
 }
 
 /** A common source crop for all states, optionally centred on a fixed landmark. */
@@ -57,7 +91,7 @@ export function createPageTimeline(duration: number, resolve?: (name: string) =>
   }
   return {
     direct(time, phases, paint) { return directScene(time, duration, moment, phases, paint); },
-    duration, moment, frame: frameSubjects, project: projectRect,
+    duration, moment, take:takePosition, frame: frameSubjects, project: projectRect,
     progress(t, from, to) {
       const first = typeof from === "number" ? { start: from, end: duration } : moment(from);
       const end = to === undefined ? first.end : typeof to === "number" ? to : moment(to).start;

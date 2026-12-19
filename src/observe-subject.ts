@@ -59,6 +59,35 @@ export async function inspectScene(r: SubjectRequest | {seek:true; t:number; tar
             throw new Error(`Island ${figure.dataset.islandName} at ${r.t}s: ${result.status}`);
         }));
       }
+      // Wait for paused local sources before sampling geometry or exporting the frame.
+      const takes=[...document.querySelectorAll<HTMLVideoElement>("video[data-sc-take]")];
+      await Promise.all(takes.map(async video=>{
+        const target=Number(video.dataset.scTake);
+        if(!video.dataset.scTake?.trim()||!Number.isFinite(target)||target<0)
+          throw new Error("Invalid take time");
+        video.pause();
+        const deadline=AbortSignal.timeout(10000);
+        const waitFor=(event:string)=>new Promise<void>((ok,fail)=>{
+          const clear=()=>{
+            video.removeEventListener(event,onReady);
+            video.removeEventListener("error",onFail);
+            deadline.removeEventListener("abort",onFail);
+          };
+          const onReady=()=>{clear();ok();};
+          const onFail=()=>{clear();fail(new Error("Take unavailable at "+target));};
+          video.addEventListener(event,onReady);
+          video.addEventListener("error",onFail);
+          deadline.addEventListener("abort",onFail);
+          if(video.error||deadline.aborted)onFail();
+        });
+        if(video.readyState<1)await waitFor("loadedmetadata");
+        if(!Number.isFinite(video.duration)||target>=video.duration)throw new Error("Take outside recorded interval");
+        if(Math.abs(video.currentTime-target)>.00001)video.currentTime=target;
+        if(video.seeking)await waitFor("seeked");
+        if(video.readyState<2)await waitFor("loadeddata");
+        if(video.seeking||video.readyState<2||Math.abs(video.currentTime-target)>.001||!video.paused)
+          throw new Error("Stale take at "+target);
+      }));
       const direction = window.__scDirection;
       if (direction) direction.last = direction.observe(r.t,{x:left,y:0,width,height:innerHeight});
       return {status:"seek", seen:!r.target || window.__stage.shown(r.target), managed:!!bridge} as const;

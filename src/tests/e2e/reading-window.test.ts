@@ -95,7 +95,7 @@ test("the built-in fade reserves time and does not mask an unrelated obstruction
   t.after(()=>browser.close());
   for(const width of [1280,1920]){
     const frame={...DEFAULTS,width,height:width*9/16,fps:25};
-    const scenes=["linked","call"].map(id=>({
+    const scenes=["linked","call","replay"].map(id=>({
       id,provider:"page",kind:"page",beats:[],zoom:1,duration:8,page:"example/pages/"+id+".html",
       ...(width===1280?{effects:{fade:{in:.35,out:.35}}}:{})
     }));

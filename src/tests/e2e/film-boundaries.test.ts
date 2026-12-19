@@ -58,6 +58,11 @@ test("bad inputs never send speech and a late failure preserves the prior export
  writeFileSync(file("route.html"),readFileSync(file("route.html"),"utf8").replace("still:[","keep:["));
  const moving=spawnSync(process.execPath,[cli,"build","story.md","--preflight"],{cwd,encoding:"utf8"});
  assert.equal(moving.status,0,moving.stdout);
+ const replay=(source:string)=>'<html data-sc-page><script>window.renderAt=(t,clock)=>clock.direct(t,'+
+   '[{id:"take",state:0,at:0}],()=>clock.take('+source+',{anchor:"click",at:0,duration:2,'+
+   'log:{marks:{click:0},size:{width:100,height:100}}},{x:0,y:0,width:100,height:100}))</script></html>';
+ writeFileSync(file("route.html"),replay("t"));
+ assert.match(build(cameraStory.split("spotlight:")[0]+"\nOne.").stdout,/outside recorded interval/);
  assert.ok(!existsSync(file("requests")));
  writeFileSync(file("route.html"),"<html><p>Hello</p></html>");
  const ok=build(head+"audio: false\n"+page+"duration: 2");
@@ -115,6 +120,11 @@ test("bad inputs never send speech and a late failure preserves the prior export
  // This transport returns one second regardless of the number of words.
  const short=build(story);
  assert.match(short.stdout,/measured.*Invalid phase order/);
+ assert.equal(count(),4);
+ // The shorter measured scene advances the source faster than the estimated speech did.
+ writeFileSync(file("route.html"),replay("5/clock.duration"));
+ const changed=build(story);
+ assert.match(changed.stdout,/measured.*outside recorded interval/);
  assert.equal(count(),4);
  assert.deepEqual(readFileSync(file("film.mp4")),original);
  assert.deepEqual(readFileSync(file("film.report.json")),report);

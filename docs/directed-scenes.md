@@ -349,3 +349,39 @@ Give each panel a unique `data-sc-object`. Give each source line its own `data-s
 Each panel can mark a range. Only the leading row takes focus. Keep the same cue in the next phase to retain an argument. Omit expression for the whole line. A repeated expression requires a one-based occurrence. To fold a panel, set `show:["result"]` alongside `line:"result"`. Omission opens all rows allowed by their own visibility and `data-sc-show`. Use stable IDs across phases and reserve the CSS highlight name `sc-linked`.
 
 The timeline records UTF-16 offsets with an exclusive end. The observer checks actual highlight membership, token visibility, sampled geometry and minimum text box height in CSS pixels after transforms (default 16, configurable per cue via `minPixels`). A box cannot establish contrast or adequate reading time. Check those separately. For a single existing target use the usual hold instead.
+
+## Compare takes by event
+
+Use [the eight-second reconstruction](../example/pages/replay.html) to separate the initial action, a paused replay and half-speed explanation. The two inputs occur at seconds 1 and 3 of their own recordings. Align those events, keeping the response delays different. Compare the same input and environment and check whether instrumentation changes the delay. A reconstructed state only illustrates a mechanism. Use real observations for measured claims.
+
+While capturing, register an application event when it occurs. For example, an application can record the following data in its own event handler.
+
+```js
+const {x,y,width,height} = button.getBoundingClientRect()
+events.push({name:"apply", at:performance.timeOrigin+performance.now(),
+  rect:[x/innerWidth,y/innerHeight,width/innerWidth,height/innerHeight]})
+```
+
+Read that browser array into `entries` and call `await take.events(entries)` before `finish()` or before returning from the `recordTake` callback. Keep a stable viewport and unique names. Use browser epoch milliseconds, a normalized visible box or no box, and no private data. Use `trimStart:false` when the initial state matters. Imported events must survive the cut. Names join ordinary marks in the sidecar, in seconds after trimming. The build never automatically re-records a take with imported events. Use a replay overlay. Repeating real input still needs authorization.
+
+For local footage replace each section in the example with a muted preloaded video such as `<video muted preload="auto" data-sc-object="one" src="a.webm"></video>`. Keep each original object ID and `keep` entry. Use a local source supported by Chromium. From each sidecar copy only `marks`, `size`, `recordedSize`, `nativeScale` and `rects` into the corresponding log. Keep private script arguments and paths out of the page. Supply the actual duration. Remove reconstruction labels and label replays accurately. The common source time comes from `direct`. Pass it to `clock.take(source,track,output)` where track.at is the shared source second for track.anchor. Set `video.dataset.scTake=String(position.time)` on every seek. The stage pauses each source and waits for the requested time before sampling. The direction samples in the build report include element times. This cannot prove decoded frame contents.
+
+Use position.age to trigger the overlay relative to track.mark (defaults to anchor). Position.box projects the recorded rectangle through a centred contain fit. Keep the overlay separate with pointer events disabled. A fixed rectangle describes the event instant only. Re-sample moving subjects. The encoder pads right and bottom. `capturePage` reads Chromium's pixel scale. If you supply `nativeScale` explicitly, use the browser's actual recording scale. `recordTake` supplies its launch scale. Older logs without recordedSize assume a file the size of the viewport. Verify those dimensions before using a box. Keep the chosen interval inside every source, including after pauses and slowdown.
+
+Set both tracks' `anchor` to the name you actually imported, for example `"apply"`. Use the same `at` for both tracks and allow enough footage before the anchor. Replace the illustrative delays in the two article labels with verified observations or remove the numbers. For example, a click at second 1 in A and second 3 in B with `at:1` maps source second 2 to seconds 2 and 4 respectively. If the recordings contain different inputs, do not attribute their timing difference to the code alone.
+
+Copy `replay.html` next to `story.md` and use this silent scenario. Run `agentic-screencast build story.md --out replay.mp4`. The pause deliberately holds the click for comparison.
+
+```markdown
+# Compare delays
+audio: false
+voice: {"engine":"stub"}
+
+## replay · page
+page: replay.html
+duration: 8
+zoom: 1
+spotFrom: none
+fade: none
+stills: 0.5 | 2 | 3 | 5.5 | 7.5
+```

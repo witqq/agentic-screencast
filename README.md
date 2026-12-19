@@ -117,7 +117,9 @@ await recordTake({
 
 A take can also push in on an element, place an explanation card beside it while the real action runs, name a moment for the scenario to refer to, and wait for an asynchronous result without a guessed delay. `type` refuses password fields; perform credential entry in `prepare`. [The runnable local example](example/live-capture.mjs) shows the complete flow without a live service, and `references/capture.md` is the API guide. The output WebM is a normal `video` scene input.
 
-Capture writes `<take>.marks.json` beside the WebM. Named moments and element rectangles let the scenario address a recorded action with `@name`; `cameraMoves` records focus and unfocus motion already visible in the take, so `build --check` can distinguish it from an unexplained screen change. The marks file also names the script that recorded the take. When the scene supports live camera recording, the build re-runs that script with the camera performed in the browser, keeping small text sharp. `references/capture.md` lists the supported scenes and the fallback to a push-in over the recorded pixels.
+Capture writes `<take>.marks.json` beside the WebM. Named moments and element rectangles let the scenario address a recorded action with `@name`; `cameraMoves` records focus and unfocus motion already visible in the take, so `build --check` can distinguish it from an unexplained screen change. For repeatable recordings the marks file can also name the recording script. When the scene supports live camera recording, the build re-runs that script with the camera performed in the browser, keeping small text sharp. `references/capture.md` lists the supported scenes and the fallback to a push-in over the recorded pixels.
+
+To [compare takes by event](docs/directed-scenes.md#compare-takes-by-event), import browser timestamps with `await take.events(entries)` before finishing. Align both clips on the input and preserve their different response delays during a pause, replay or slowdown. A take with imported events or viewport padding uses its recorded pixels for camera moves.
 
 ## Record narration
 

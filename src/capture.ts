@@ -3,12 +3,16 @@
  * the UI change and its visible cursor/click annotation in the same video.
  * No authored timeline or frame coordinates are involved.
  */
+import type { TakeLog, TakeRect } from "./take-log.js";
+export type { TakeRect } from "./take-log.js";
+import { importEvents, type CaptureEvent } from "./capture-events.js";
+export type { CaptureEvent } from "./capture-events.js";
 import { chromium, type BrowserContext, type BrowserContextOptions, type Locator,
   type Page } from "playwright";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { acceptTake } from "./take-files.js";
 import { basename, dirname, join, resolve } from "node:path";
-import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { cardHold, parseOverlay, type OverlayCard } from "./overlay.js";
 import { installCaptureOverlay } from "./capture-overlay.js";
@@ -40,13 +44,11 @@ export interface FocusOptions {
  * рядом с роликом (`<ролик>.marks.json`), и сценарий ссылается на отметку как
  * `@имя`, а видеосцена с `autoZoom` берёт отсюда клики.
  */
-export interface TakeMarks {
+export interface TakeMarks extends TakeLog {
   version: 1;
   /** сколько секунд пустого начала срезано; все времена уже без него */
   trimmed: number;
-  marks: Record<string, number>;
   clicks: Array<{ t: number; x: number; y: number }>;
-  size: { width: number; height: number };
   /** тема, которой нарисован слой дубля (курсор, клик, клавиши, карточка) */
   theme?: { id: string; name?: string };
   /** путь курсора: секунды от нуля записи и точка в долях кадра */
@@ -55,8 +57,6 @@ export interface TakeMarks {
   actions?: Array<{ kind: TakeActionKind; t: number; end: number; rect?: TakeRect }>;
   /** интервалы наезда и возврата камеры, уже впечённые в кадры дубля */
   cameraMoves?: Array<{ from: number; to: number }>;
-  /** прямоугольники элементов у отметок, названных с локатором: `take.mark(name, locator)` */
-  rects?: Record<string, TakeRect>;
   /** скрипт, который записал дубль: по нему сборка переснимает дубль с камерой сценария */
   script?: { path: string; args: string[]; cwd: string };
   /** отпечаток плана камеры, которую браузер исполнил при этой записи (пересъёмка сборкой) */
@@ -85,8 +85,13 @@ function livePlan(): LiveCameraPlan | undefined {
   return raw ? JSON.parse(raw) as LiveCameraPlan : undefined;
 }
 
-/** Прямоугольник элемента в долях кадра: [слева, сверху, ширина, высота]. */
-export type TakeRect = [number, number, number, number];
+/** The recording script may see a canonical cwd while the build used a
+ * directory alias. Keep the leaf name distinct, including its sidecar. */
+function selectedTake(plan:LiveCameraPlan,requested:string):boolean {
+  return resolve(plan.source)===requested || (basename(plan.source)===basename(requested)
+    && existsSync(requested) && realpathSync(dirname(plan.source))===realpathSync(dirname(requested)));
+}
+
 export type TakeActionKind = "click" | "type" | "press" | "drag" | "range" | "hover";
 
 export interface CaptureAction {
@@ -125,6 +130,8 @@ export interface CapturePage {
   unfocus(options?: { move?: number }): Promise<void>;
   /** Focus a locator, run real actions under the focus, hold, and return. */
   withFocus(target: Locator, action: () => Promise<void>, options?: FocusOptions): Promise<void>;
+  /** Import a batch of browser timestamps before finish. */
+  events(entries:readonly CaptureEvent[]):Promise<void>;
   /** Name this moment of the take; the scenario can cut, slow or focus at `@name`. With a locator
    * the take also records that element's rectangle, so marks and focuses can aim at `@name`
    * without measuring coordinates. */
@@ -137,6 +144,8 @@ export interface CapturePage {
 
 export interface CaptureOptions {
   output: string;
+  /** Forced browser scale for captured frames. A larger output alone does not upscale content. */
+  nativeScale?:number;
   /** Defaults to the page viewport. Playwright preserves its aspect ratio. */
   size?: { width: number; height: number };
   /** Cut the blank frames the recording starts with (default true). */
@@ -151,7 +160,7 @@ export interface CaptureOptions {
   click?: "ripple" | "spot" | "echo";
 }
 
-export interface TakeOptions extends CaptureOptions {
+export interface TakeOptions extends Omit<CaptureOptions,"nativeScale"> {
   viewport?: { width: number; height: number };
   /** Device pixels per CSS pixel of the recorded video (1–4, default 1). A phone layout needs its
    * small CSS width, and the screencast is sized in CSS pixels: scale 2.5 at a 432×768 viewport
@@ -260,20 +269,37 @@ function collectTakePointer(binding: string): void {
   } };
 }
 
+// Context DPR alone does not enlarge Chromium screencasts. The two viewport
+// measurements expose the browser's actual pixels per CSS pixel.
+async function captureScale(page:Page):Promise<number> {
+  if(page.context().browser()?.browserType().name()!=="chromium")return 1;
+  const session=await page.context().newCDPSession(page);
+  try {
+    const {layoutViewport,cssLayoutViewport}=await session.send("Page.getLayoutMetrics");
+    return layoutViewport.clientWidth/cssLayoutViewport.clientWidth;
+  } finally { await session.detach(); }
+}
+
 /** Attach to an existing page after login/setup. Native Playwright decorations
  * are generated from actual locator actions, including its auto-scroll. */
 export async function capturePage(page: Page, options: CaptureOptions): Promise<CapturePage> {
+  return startTake(page,options);
+}
+
+async function startTake(page: Page, options: CaptureOptions): Promise<CapturePage & {abort():Promise<void>}> {
   const capOptions = options;
   if (page.isClosed()) throw new Error(msg("capture.closed"));
-  // Пересъёмка сборкой: названный дубль пишется в свой файл с камерой сценария, остальные дубли
-  // того же скрипта — во временный, чтобы пересъёмка одного не перезаписала другие.
-  const plan = livePlan();
+  // The caller owns this page. Refuse an unrelated take before returning a
+  // live controller that would repeat input, even into a discarded file.
+  const baking = livePlan();
   const requested = outputPath(options.output);
-  const baking = plan && resolve(plan.source) === requested ? plan : undefined;
-  const output = !plan ? requested : baking ? resolve(baking.output)
-    : join(tmpdir(), `sc-discard-${process.pid}-${Date.now()}-${basename(requested)}`);
+  if(baking && !selectedTake(baking,requested))throw new Error("Cannot re-run a different capturePage take.");
+  const output = baking ? resolve(baking.output) : requested;
   const size = options.size ?? page.viewportSize();
   if (!size) throw new Error(msg("capture.viewport"));
+  const windowSize=page.viewportSize()??await page.evaluate(()=>({width:innerWidth,height:innerHeight}));
+  const nativeScale=options.nativeScale??await captureScale(page);
+  if(!Number.isFinite(nativeScale)||nativeScale<=0)throw new Error("Invalid native capture scale");
   mkdirSync(dirname(output), { recursive: true });
   // Install before capture and again in every navigated document. The visual
   // click is painted on pointerdown, not Playwright's pre-action annotation.
@@ -315,6 +341,9 @@ export async function capturePage(page: Page, options: CaptureOptions): Promise<
     if (failure) throw failure.error;
   };
   let zero: number, pointerZero: number;
+  const attempt=mkdtempSync(output+".attempt-");
+  const recording=join(attempt,"take.webm");
+  const discard=()=>rmSync(attempt,{recursive:true,force:true});
   try {
     traceBinding = await page.exposeBinding(bindingName, (_, event: TakePointerSample) => {
       if (collecting) pointerSamples.push(event);
@@ -332,16 +361,17 @@ export async function capturePage(page: Page, options: CaptureOptions): Promise<
     }
     // A page error is a capture failure, not an intentional pause in the footage.
     page.on("pageerror", onError);
-    await page.screencast.start({ path: output, size });
+    await page.screencast.start({ path: recording, size });
     ownsRecording = true;
     zero = Date.now();
     // Keep the browser's epoch independent of the caller's local/remote wall clock.
     pointerZero = await page.evaluate(() => performance.timeOrigin + performance.now());
   } catch (error) {
-    await cleanup({ error });
+    try { await cleanup({ error }); } finally { discard(); }
     throw error;
   }
   const marks: Record<string, number> = {};
+  const imported=new Set<string>();
   // Что нужно монтажу без ручных замеров: путь курсора, действия с их элементами и прямоугольники
   // элементов у отметок. Время — часы съёмки от нуля записи, как у отметок.
   let moves = 0;
@@ -368,7 +398,7 @@ export async function capturePage(page: Page, options: CaptureOptions): Promise<
       }
       return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
     }).catch(() => null);
-    const viewport = page.viewportSize() ?? size;
+    const viewport = page.viewportSize() ?? windowSize;
     if (!box) return undefined;
     return [box.x / viewport.width, box.y / viewport.height, box.width / viewport.width, box.height / viewport.height];
   };
@@ -385,14 +415,14 @@ export async function capturePage(page: Page, options: CaptureOptions): Promise<
     await target.scrollIntoViewIfNeeded();
     const box = await target.boundingBox();
     if (!box) throw new Error(msg("capture.noBox"));
-    const viewport = page.viewportSize() ?? size;
+    const viewport = page.viewportSize() ?? windowSize;
     const x = Math.max(0, Math.min(viewport.width - 1, box.x + box.width * fraction));
     const y = Math.max(0, Math.min(viewport.height - 1, box.y + box.height / 2));
     await moveToPoint(x, y);
     return { x, y };
   };
   const moveToPoint = async (x: number, y: number): Promise<void> => {
-    const viewport = page.viewportSize() ?? size;
+    const viewport = page.viewportSize() ?? windowSize;
     const previous = await page.evaluate(() => {
       const w = window as unknown as { __agenticScreencastCapture_v1?: {
         position: { x: number; y: number } | null } };
@@ -513,7 +543,7 @@ export async function capturePage(page: Page, options: CaptureOptions): Promise<
       throw new Error(msg("capture.nearFocus"));
     const checked = parseOverlay(JSON.stringify({ cards: [{ at: 0, ...card }] })).cards![0]!;
     const ms = Math.ceil(cardHold(checked) * 1000);
-    const viewport = page.viewportSize() ?? size;
+    const viewport = page.viewportSize() ?? windowSize;
     const overlay = await page.screencast.showOverlay(cardHtml(checked, viewport, fonts.theme, anchor));
     const shownAt = Date.now();
     try {
@@ -531,6 +561,65 @@ export async function capturePage(page: Page, options: CaptureOptions): Promise<
     }
   };
 
+  const log = (trimmed:number):TakeMarks => {
+    const viewport = page.viewportSize() ?? windowSize;
+    const round = (v: number): number => Math.round(v * 1000) / 1000;
+    const recorded = pointerSamples.filter(p => p.at >= pointerZero).sort((a, b) => a.at - b.at);
+    const stamped = recorded.filter(p => p.kind === "move")
+      .map((p) => ({ t: (p.at - pointerZero) / 1000, x: p.x / p.width, y: p.y / p.height }));
+    const beforeCut = stamped.filter((p) => p.t < trimmed).at(-1);
+    const shownPath = [
+      ...(beforeCut ? [{ ...beforeCut, t: trimmed }] : []),
+      ...stamped.filter((p) => p.t >= trimmed),
+    ].map((p) => ({ t: round(p.t - trimmed), x: round(p.x), y: round(p.y) }));
+    // Two DOM events can share one millisecond. Keep its final position for interpolation;
+    // pre-trim points must not pile up at t=0 and pin the camera to an old location.
+    const path: typeof shownPath = [];
+    for (const p of shownPath) {
+      if (path.at(-1)?.t === p.t) path[path.length - 1] = p;
+      else path.push(p);
+    }
+    for(const name of imported)if(marks[name]!<trimmed)
+      throw new Error("Trim removes event "+name+". Use trimStart: false.");
+    const file: TakeMarks = { version: 1, trimmed: round(trimmed),
+      nativeScale,recordedSize:size,...(imported.size?{events:[...imported]}:{}),
+      marks: Object.fromEntries(Object.entries(marks).map(([k, v]) => [k, round(Math.max(0, v - trimmed))])),
+      clicks: recorded.filter((e) => e.kind === "down")
+        .map((e) => ({ t: round(Math.max(0, (e.at - pointerZero) / 1000 - trimmed)),
+          x: round(e.x / e.width), y: round(e.y / e.height) })),
+      size: viewport, theme: themeFingerprint(theme),
+      path,
+      actions: actions.map((a) => ({ ...a, t: round(Math.max(0, a.t - trimmed)), end: round(Math.max(0, a.end - trimmed)),
+        ...(a.rect ? { rect: a.rect.map(round) as TakeRect } : {}) })),
+      cameraMoves: cameraMoves.map((move) => ({ from: round(Math.max(0, move.from - trimmed)),
+        to: round(Math.max(0, move.to - trimmed)) })),
+      ...(Object.keys(rects).length ? { rects: Object.fromEntries(Object.entries(rects).map(([k, v]) =>
+        [k, imported.has(k) ? v : v.map(round) as TakeRect])) } : {}),
+      // Скрипт, который можно запустить снова ради одного дубля. Файл теста под node:test —
+      // не такой скрипт: его повторный запуск прогнал бы весь тест, а не переснял дубль.
+      ...(!imported.size && process.argv[1] && !process.env.NODE_TEST_CONTEXT ? { script: {
+        path: resolve(process.argv[1]), args: process.argv.slice(2), cwd: process.cwd() } } : {}),
+      ...(baking ? { cameraPlan: baking.hash } : {}) };
+    return file;
+  };
+
+  const publish = async () => {
+    for (const t of timers) clearTimeout(t);
+    let failure: { error: unknown } | undefined;
+    try {
+      await Promise.all(pending);
+      await page.waitForTimeout(350);
+    } catch (error) { failure = { error }; }
+    finally { await cleanup(failure); }
+    if (pageErrors.length) throw new Error(msg("capture.pageError", { why: String(pageErrors[0]) }));
+    if (statSync(recording).size === 0) throw new Error(msg("capture.empty", { path: output }));
+    const trimmed = capOptions.trimStart === false ? 0 : trimBlankStart(recording);
+    const file = log(trimmed);
+    writeFileSync(`${recording}.marks.json`, JSON.stringify(file, null, 1));
+    acceptTake(recording,output);
+    return output;
+  };
+  let result:Promise<string>|undefined;
   return {
     page, output,
     async click(target, options) {
@@ -546,7 +635,7 @@ export async function capturePage(page: Page, options: CaptureOptions): Promise<
     },
     async clickAt(x, y, options) {
       active();
-      const viewport = page.viewportSize() ?? size;
+      const viewport = page.viewportSize() ?? windowSize;
       if (!(x >= 0 && y >= 0 && x < viewport.width && y < viewport.height))
         throw new Error(msg("capture.clickOutside", { x, y, width: viewport.width, height: viewport.height }));
       await act("click", options?.target ?? null, async () => {
@@ -616,7 +705,18 @@ export async function capturePage(page: Page, options: CaptureOptions): Promise<
       await page.waitForTimeout(Math.round((options.hold ?? 1.2) * 1000));
       await unfocus({ move: options.move ?? 0.9 });
     },
+    async events(entries) {
+      active();
+      const batch=structuredClone(entries);
+      const now=await page.evaluate(()=>performance.timeOrigin+performance.now());
+      active();
+      if(baking?.cues.some(c=>batch.some(e=>c.anchor==="@"+e.name)))
+        throw new Error("Historical events cannot drive a live camera. Use a replay overlay.");
+      const names=importEvents(batch,pointerZero,now,marks,rects);
+      for(const name of names)imported.add(name);
+    },
     mark(name, target) {
+      if(imported.has(name))throw new Error("Duplicate event name");
       active();
       if (!/^[A-Za-z][\w-]*$/.test(name)) throw new Error(msg("capture.markName", { name }));
       marks[name] = (Date.now() - zero) / 1000;
@@ -629,54 +729,16 @@ export async function capturePage(page: Page, options: CaptureOptions): Promise<
       pending.push(done);
       return done;
     },
-    async finish() {
-      if (finished) return output;
+    finish() {
       finished = true;
-      for (const t of timers) clearTimeout(t);
-      let failure: { error: unknown } | undefined;
-      try {
-        await Promise.all(pending);
-        await page.waitForTimeout(350);
-      } catch (error) { failure = { error }; }
-      finally { await cleanup(failure); }
-      if (statSync(output).size === 0) throw new Error(msg("capture.empty", { path: output }));
-      const trimmed = capOptions.trimStart === false ? 0 : trimBlankStart(output);
-      const viewport = page.viewportSize() ?? size;
-      const round = (v: number): number => Math.round(v * 1000) / 1000;
-      const recorded = pointerSamples.filter(p => p.at >= pointerZero).sort((a, b) => a.at - b.at);
-      const stamped = recorded.filter(p => p.kind === "move")
-        .map((p) => ({ t: (p.at - pointerZero) / 1000, x: p.x / p.width, y: p.y / p.height }));
-      const beforeCut = stamped.filter((p) => p.t < trimmed).at(-1);
-      const shownPath = [
-        ...(beforeCut ? [{ ...beforeCut, t: trimmed }] : []),
-        ...stamped.filter((p) => p.t >= trimmed),
-      ].map((p) => ({ t: round(p.t - trimmed), x: round(p.x), y: round(p.y) }));
-      // Two DOM events can share one millisecond. Keep its final position for interpolation;
-      // pre-trim points must not pile up at t=0 and pin the camera to an old location.
-      const path: typeof shownPath = [];
-      for (const p of shownPath) {
-        if (path.at(-1)?.t === p.t) path[path.length - 1] = p;
-        else path.push(p);
-      }
-      const file: TakeMarks = { version: 1, trimmed: round(trimmed),
-        marks: Object.fromEntries(Object.entries(marks).map(([k, v]) => [k, round(Math.max(0, v - trimmed))])),
-        clicks: recorded.filter((e) => e.kind === "down")
-          .map((e) => ({ t: round(Math.max(0, (e.at - pointerZero) / 1000 - trimmed)),
-            x: round(e.x / e.width), y: round(e.y / e.height) })),
-        size: viewport, theme: themeFingerprint(theme),
-        path,
-        actions: actions.map((a) => ({ ...a, t: round(Math.max(0, a.t - trimmed)), end: round(Math.max(0, a.end - trimmed)),
-          ...(a.rect ? { rect: a.rect.map(round) as TakeRect } : {}) })),
-        cameraMoves: cameraMoves.map((move) => ({ from: round(Math.max(0, move.from - trimmed)),
-          to: round(Math.max(0, move.to - trimmed)) })),
-        ...(Object.keys(rects).length ? { rects: Object.fromEntries(Object.entries(rects).map(([k, v]) => [k, v.map(round) as TakeRect])) } : {}),
-        // Скрипт, который можно запустить снова ради одного дубля. Файл теста под node:test —
-        // не такой скрипт: его повторный запуск прогнал бы весь тест, а не переснял дубль.
-        ...(process.argv[1] && !process.env.NODE_TEST_CONTEXT ? { script: { path: resolve(process.argv[1]), args: process.argv.slice(2), cwd: process.cwd() } } : {}),
-        ...(baking ? { cameraPlan: baking.hash } : {}) };
-      writeFileSync(`${output}.marks.json`, JSON.stringify(file, null, 1));
-      if (pageErrors.length) throw new Error(msg("capture.pageError", { why: String(pageErrors[0]) }));
-      return output;
+      return result ??= publish().finally(discard);
+    },
+    async abort() {
+      if(finished)return;
+      finished=true;
+      for(const t of timers)clearTimeout(t);
+      await Promise.allSettled(pending);
+      try { await cleanup(); } finally { discard(); }
     },
   };
 }
@@ -686,6 +748,13 @@ export async function recordTake(
   options: TakeOptions,
   perform: (capture: CapturePage) => Promise<void>,
 ): Promise<string> {
+  const plan=livePlan();
+  if(plan&&!selectedTake(plan,outputPath(options.output))){
+    // A script can record several takes. Only open the requested browser.
+    const prior=outputPath(options.output);
+    if(!existsSync(prior))throw new Error("Missing sibling take "+prior);
+    return prior;
+  }
   const viewport = options.viewport ?? { width: 1280, height: 720 };
   const scale = options.scale ?? 1;
   if (!(scale >= 1 && scale <= 4)) throw new Error(msg("capture.scale"));
@@ -699,15 +768,18 @@ export async function recordTake(
     try {
       const page = await context.newPage();
       if (options.prepare) await options.prepare(page, context);
-      const capture = await capturePage(page, { output: options.output,
+      const capture = await startTake(page, { output: options.output, nativeScale:scale,
         size: options.size ?? { width: Math.round(viewport.width * scale), height: Math.round(viewport.height * scale) },
         ...(options.trimStart !== undefined ? { trimStart: options.trimStart } : {}),
         ...(options.showKeys !== undefined ? { showKeys: options.showKeys } : {}),
         ...(options.theme !== undefined ? { theme: options.theme } : {}),
         ...(options.click !== undefined ? { click: options.click } : {}) });
       try { await perform(capture); }
-      finally { await capture.finish(); }
-      return capture.output;
+      catch(error) {
+        await capture.abort().catch(()=>{ /* Preserve the original failure. */ });
+        throw error;
+      }
+      return await capture.finish();
     } finally {
       await context.close();
     }
