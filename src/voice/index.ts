@@ -112,7 +112,8 @@ export function voiceKey(speech: string, voice: VoiceData, fp: string): string {
   const sorted = (value:unknown):unknown => Array.isArray(value) ? value.map(sorted)
     : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0)
       .map(([k,v])=>[k,sorted(v)])) : value;
-  const identity = voice.engine === "openai" || voice.engine === "speechkit" ? sorted(voice) : voice;
+  const engine=voice.engine&&isBuiltin(voice.engine)?BUILTIN[voice.engine]:undefined;
+  const identity = engine?.credential ? sorted(engine.cacheIdentity?.(voice)??voice) : voice;
   const parts = fp ? [speech, identity, fp] : [speech, identity];
   return createHash("md5").update(JSON.stringify(parts)).digest("hex");
 }

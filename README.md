@@ -135,6 +135,8 @@ By default, cache, recordings, and output live in `.agentic-screencast/` under t
 
 ## Voice and secret boundary
 
+Use `agentic-screencast new reel --title "First scene"` to apply [personal starter settings](skills/agentic-screencast/references/vertical.md#personal-starter-settings). `--no-defaults` keeps the template settings. New films can use [GPT-Live or a private voice profile](skills/agentic-screencast/references/voice.md#personal-openai-profile). A saved scenario without a voice keeps its local timing stub. Check the effective selection before allowing any charge.
+
 For OpenAI, try `agentic-screencast build --check story.md --voice-json '{"engine":"openai","name":"marin"}'`. Planning is free. Building sends uncached narration to the selected service and can incur charges. Tell listeners when the voice is AI-generated.
 
 On macOS or Linux, run `agentic-screencast voices --setup openai` or `agentic-screencast voices --setup speechkit` on your own machine. Open the printed local link and enter your key there. The form saves a private plain-text file outside the project. The paths are `~/.config/agentic-screencast/openai.key` and `~/.config/agentic-screencast/speechkit.key`. Keep their contents private. The environment and local `.env` take priority. For Windows or automation set `OPENAI_API_KEY` or `CLOUD_KEY` in the environment. See `references/voice.md` and [voice permissions](docs/workflows.md#voice-and-permissions).

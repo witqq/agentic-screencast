@@ -51,11 +51,20 @@ Use a language suffix on a field and [ru] above translated narration. Keep named
 shows an interface needs its own translated file: page.ru: page.ru.html,
 pageVertical.ru: page.vertical.ru.html, file.ru: take.ru.webm.
 
-Helpers that save a full build:
+## Personal starter settings
+
+`new` reads choices from `~/.config/agentic-screencast/defaults.json` into the new film. The optional JSON fields are `lang`, `format`, `zone`, `captions` and `voice`. Use the same values as in a film header, with [voice settings](voice.md) and captions as objects. Keep secrets out of this file. Builds use the saved choices. If a custom OpenAI voice ID is selected here, the film references this file by an opaque profile fingerprint. Keep the matching voice available. See [personal voices](voice.md#personal-openai-profile).
+
+For example, save `{"lang":"en","format":"vertical","zone":"plain","captions":{"style":"subtitle","everywhere":true},"voice":{"engine":"stub"}}` in that file. These values apply to regular, cinematic and title starters. Choose a different language explicitly when adapting the sample text.
+
+Use `--lang`, `--format`, `--zone`, `--captions-json` or `--voice-json` to replace individual fields when creating a film. Use `--no-defaults` or set `AGENTIC_SCREENCAST_NO_DEFAULTS=1` for the original templates. For an ordinary phone outside a feed, use `vertical` and `plain`. To disable visible subtitles and the subtitle file, set `captions` to `{"style":"none","everywhere":false,"srt":false}`. Run `agentic-screencast build story.md --check` before synthesis.
+
+## Helpers that save a full build
+
   agentic-screencast new reel [--format vertical] [--out story.md]
       a genre skeleton (pitch, product-demo, trailer, explainer, release,
-      reel) with its pages, ready to build on the free stub voice; with
-      --format vertical or square the header also gets zone: platform (the
+      reel) with its pages. With no personal settings, the voice is the free
+      stub. With --format vertical or square the template sets zone: platform (the
       brief decides where the film is watched) and the phone pace, cps 13
   agentic-screencast frames --source story.md [--at 0.8|80%|2.4s|b2+0.5|@name|intro|action|result|outro] [--scene id | --except id]
       [--timing-from film.mp4]

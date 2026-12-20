@@ -46,7 +46,11 @@ export function resolveBuildVoice(
   if (narration === "silent" && voice.engine !== "stub") {
     throw new Error(msg("build.silentNeedsStub"));
   }
-  if (isBuiltin(voice.engine)) BUILTIN[voice.engine].settings?.(voice);
+  if (isBuiltin(voice.engine)) {
+    const engine=BUILTIN[voice.engine]!;
+    if(engine.bind)return engine.bind(voice);
+    engine.settings?.(voice);
+  }
   return voice;
 }
 
@@ -103,6 +107,7 @@ export function prepareBuildSpeech(
         throw new Error(msg("build.emptySpeech", { id: scene.id, beat: index + 1 }));
       }
       if (voice.engine === "recorded") requireRecording(speech, voice);
+      if(voice.engine && isBuiltin(voice.engine))BUILTIN[voice.engine]!.validateSpeech?.(speech,voice);
       prepared.set(beat, speech);
     }
   }

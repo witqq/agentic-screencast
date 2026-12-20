@@ -7,6 +7,8 @@ export const resolve: ResolveHook = (specifier, context, next) => specifier === 
   ? { shortCircuit: true, url: import.meta.url } : next(specifier, context);
 
 export default class TestSocket extends EventEmitter {
+  static OPEN = 1;
+  readonly readyState = 1;
   constructor(url: string, options: { headers: Record<string, string> }) {
     super();
     const key = "test-personal-openai";
@@ -22,12 +24,34 @@ export default class TestSocket extends EventEmitter {
     const event = (type: string, fields = {}) => this.emit("message", JSON.stringify({ type, ...fields }));
     const mode = process.env.TEST_TAKE;
     const delta = Buffer.alloc(24000, mode === "echo" ? 0 : 1).toString("base64");
+    switch (JSON.parse(body).type) {
+      case "session.start": {
+        const session=JSON.parse(body).session;
+        if(mode==="wrong-voice")session.audio.output.voice="marin";
+        return event("session.started",{session});
+      }
+      case "session.input_audio.append":
+        event("session.output_audio.delta",{delta:Buffer.alloc(24000).toString("base64")});
+        if(mode!=="missing")event("session.output_transcript.delta",{delta:"Как"});
+        if(mode==="tone"){
+          const pcm=Buffer.alloc(24000);
+          for(let i=0;i<12000;i++)pcm.writeInt16LE(Math.round(6000*Math.sin(2*Math.PI*300*i/24000)),2*i);
+          event("session.output_audio.delta",{delta:pcm.toString("base64")});
+        } else event("session.output_audio.delta",{delta});
+        if (mode === "disconnect") return this.emit("close");
+        if(mode!=="missing")event("session.output_transcript.delta",{delta:mode === "answer" ? " погода?" : " дела?"});
+        return event("session.output_audio.delta",{delta:Buffer.alloc(200000).toString("base64")});
+      case "session.close":
+        if(mode==="extra")event("session.output_transcript.delta",{delta:" Ещё."});
+        return event("session.closed",{usage:{seconds:5}});
+    }
     event("response.output_audio.delta", { delta });
     if (mode === "disconnect") return this.emit("close");
     event("response.output_audio.delta", { delta });
     event("response.output_audio.done");
     if (mode !== "missing") event("response.output_audio_transcript.done", {
-      transcript: mode === "echo" ? JSON.parse(body).response.input[0].content[0].text : mode === "answer" ? "Всё хорошо!" : "Как дела.",
+      transcript: mode === "echo" ? JSON.parse(body).response.input[0].content[0].text :
+        mode === "answer" ? "Всё хорошо!" : mode==="fraction"?".5":"Как дела.",
     });
     event("response.done", { response: {
       status: mode === "partial" ? "incomplete" : "completed",

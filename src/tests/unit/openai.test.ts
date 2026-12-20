@@ -28,6 +28,33 @@ function workspace(t: TestContext) {
   return { dir, run, cache, key, requests: () => readFileSync(join(dir, "requests"), "utf8").trim().split("\n") };
 }
 
+test("GPT-Live sends the selected voice and performance, checks words and saves only the spoken interval",
+  { skip:process.platform === "win32" }, t => {
+    const w = workspace(t);
+    const source = join(w.dir,"story.md");
+    const voice = {engine:"openai",model:"gpt-live-1.1",name:"voice_example",instructions:"Natural conversational Russian."};
+    writeFileSync(source,readFileSync(source,"utf8").replace(/^voice: .*$/m,"voice: " + JSON.stringify(voice)));
+    const result = w.run();
+    assert.equal(result.status,0,result.stderr);
+    const [connection,start,silence,close] = w.requests().map(line=>JSON.parse(line));
+    assert.deepEqual(connection,{url:"wss://api.openai.com/v1/live/sessions",authorized:true,leaked:false});
+    assert.equal(start.session.model,voice.model);
+    assert.deepEqual(start.session.audio.output.voice,{id:voice.name});
+    assert.ok(start.session.instructions.includes(voice.instructions));
+    assert.match(start.session.input[0].content[0].text,/<say>Как дела\?<\/say>/);
+    assert.equal(silence.type,"session.input_audio.append");
+    assert.equal(close.type,"session.close");
+    const wav = readdirSync(w.cache).find(file=>file.endsWith(".wav.json"))!;
+    const saved = JSON.parse(readFileSync(join(w.cache,wav),"utf8"));
+    assert.equal(saved.model,voice.model);
+    assert.equal(saved.usage.seconds,5);
+    assert.equal(saved.duration,0.8);
+    writeFileSync(source,readFileSync(source,"utf8").replace("Natural conversational","Expressive"));
+    const failed = w.run("answer");
+    assert.match(failed.stderr,/Transcript missing or different/);
+    assert.deepEqual(readdirSync(w.cache).filter(file=>file.endsWith(".wav.json")),[wav]);
+  });
+
 test("OpenAI reads the selected beat, measures mono 48 kHz audio and reuses it without credentials",
   { skip: process.platform === "win32" }, t => {
     const w = workspace(t);

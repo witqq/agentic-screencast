@@ -116,7 +116,8 @@ await recordTake({
 |---|---|---|
 | `AGENTIC_SCREENCAST_HOME` | каталог данных: кэш звука и кадров, записи голоса, вывод по умолчанию | `./.agentic-screencast` |
 | `FFMPEG` | путь к ffmpeg, если не устраивает поставляемый зависимостью | из `node_modules` |
-| `OPENAI_API_KEY` | ключ проекта OpenAI с доступом к Realtime API | — |
+| `OPENAI_API_KEY` | ключ проекта OpenAI с доступом к выбранной модели Realtime или Live | — |
+| `AGENTIC_SCREENCAST_NO_DEFAULTS` | значение `1` отключает личные предпочтения в `new` | — |
 | `CLOUD_KEY` | API-ключ сервисного аккаунта Yandex SpeechKit | — |
 | `SPEECHKIT_REQUEST_INTERVAL_MS` | минимальная пауза после получения полного ответа SpeechKit, миллисекунды, целое 0–60000; окружение или `.env` | `0` |
 | `SPEECHKIT_MAX_ATTEMPTS` | общее число попыток при HTTP 429 от SpeechKit, целое 1–5; окружение или `.env` | `3` |
@@ -241,13 +242,15 @@ agentic-screencast build story.md --out video.mp4
 Запустите пример в пустом каталоге. Он работает на локальных страницах с голосом-заглушкой. В пекарне осталось шесть буханок. Сколько нужно продать за полцены, чтобы сохранить обычную выручку? Подробности есть в [руководстве по cinematic](docs/cinematic.md) и в `docs/cinematic.md`.
 
 ```sh
-agentic-screencast new pitch --cinematic
+agentic-screencast new pitch --cinematic --no-defaults
 agentic-screencast build --check story.md --only value
 agentic-screencast frames --source story.md --scene value --at result --out price.png
 agentic-screencast animatic --source story.md --scene value
 ```
 
 Флаг --cinematic выбирает постановочные сцены в story.md. Адаптируйте текст и страницы под задачу.
+
+`new` читает [личные настройки заготовок](skills/agentic-screencast/references/vertical.md#personal-starter-settings) из `~/.config/agentic-screencast/defaults.json`. Выбирайте отдельные значения через `--lang`, `--format`, `--zone`, `--captions-json` и `--voice-json`. Для настроек шаблона добавьте `--no-defaults`. Выбор голоса не разрешает расходы.
 
 Сохраните пример как `price.md` рядом с созданным сценарием. Он использует ту же страницу. Посмотрите второй такт командой `agentic-screencast frames --source price.md --scene value --at @change --out total.png`.
 
@@ -761,7 +764,7 @@ npx agentic-screencast build --allow-paid --voice-json '{"engine":"speechkit","n
 ### Ключи провайдеров
 
 - **OpenAI.** В нужной организации на платформе OpenAI [создайте секретный ключ проекта](https://platform.openai.com/api-keys)
-  с доступом к Realtime. [Бонусные кредиты API по подписке ChatGPT](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions)
+  с доступом к выбранной модели Realtime или GPT-Live. [Бонусные кредиты API по подписке ChatGPT](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions)
   могут покрыть расходы на Realtime. В разделе Billing → Credit grants привязанной организации
   проверьте активацию бонуса, остаток и срок действия. После исчерпания бонуса могут расходоваться купленные кредиты.
 - **Yandex SpeechKit.** Назначьте сервисному аккаунту в нужном каталоге Yandex Cloud
@@ -796,18 +799,19 @@ SpeechKit — `CLOUD_KEY`. Сначала движок проверяет окр
 ### OpenAI Realtime
 
 Укажите `voice: {"engine":"openai","name":"marin"}` в Markdown или задайте тот же объект
-в поле `voice` сценария Markdown. Выберите имя из `voices --engine openai`.
-Дополнительно допустимы только `pitch` и `rules`. Движок использует модель
-[`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
+через `--voice-json`. Выберите голос Realtime из `voices --engine openai`.
+По умолчанию `model` равна [`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Обе модели OpenAI допускают `pitch` и `rules`.
 
 Движок отправляет каждый отсутствующий в кэше такт отдельно. В речевом варианте
 (`~` или `speech`) пишите числа словами, оставляя цифры на экране. Движок сравнивает
-расшифровку ответа с подготовленной репликой без учёта регистра, пробелов, пунктуации
-и различия ё/е. Если слова отличаются, расшифровки нет или запись оборвалась, сборка
+расшифровку ответа с подготовленной репликой без учёта регистра, пробелов, обычной пунктуации
+и различия ё/е. Целое число от 0 до 9999 может совпасть с полной словесной записью на русском. Знаки, дроби и единицы напишите словами. Если слова отличаются, расшифровки нет или запись оборвалась, сборка
 останавливается без сохранения этого такта и автоматического повтора. Провайдер может
 взять плату и за отклонённую запись. Перед повтором проверьте текст, доступ и квоту.
 Совпадение слов не подтверждает произношение и расстановку пауз.
 [Ясно сообщите слушателям, что голос синтезирован искусственным интеллектом](https://developers.openai.com/api/docs/guides/text-to-speech).
+
+Для GPT-Live укажите `voice: {"engine":"openai","model":"gpt-live-1.1","name":"willow"}`. Длина реплики до 3200 знаков. Для [локального профиля владельца](skills/agentic-screencast/references/voice.md#personal-openai-profile) используйте `{"engine":"openai","name":"Анна"}`. Автоматически он применяется только к новым фильмам без явного выбора голоса. Не раскрывайте идентификатор и инструкции профиля. Для собственного голоса проекта OpenAI сохраните созданную ссылку `local` вместе с соответствующими местными настройками. После смены профиля может потребоваться новый синтез.
 
 Если провайдер вернул число токенов, файл `.wav.json` рядом с записью в кэше содержит
 поле `usage` со счётчиками `inputText`, `cachedText`, `outputText` и `outputAudio`.

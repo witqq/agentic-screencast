@@ -13,7 +13,7 @@ Example. A bakery has six loaves left. Selling two at full price brings in 240 r
 Run in an empty directory with Chromium installed. The starter includes local HTML, styles and Russian text. No Report or speech service is needed.
 
 ```sh
-agentic-screencast new pitch --cinematic
+agentic-screencast new pitch --cinematic --no-defaults
 agentic-screencast build --check story.md --only value
 agentic-screencast frames --source story.md --scene value --at result --out price.png
 agentic-screencast animatic --source story.md --scene value

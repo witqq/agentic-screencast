@@ -5,7 +5,8 @@ import { createHash } from "node:crypto";
 import { declaredMaterials, sceneSourceInputs } from "./delivery.js";
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { parseSource, toPitch } from "./source.js";
+import { defaultsFile, starterVoice } from "./voice/live-profile.js";
+import { parseCaptions, parseSource, toPitch } from "./source.js";
 import { generate as generateSlides } from "./generate.js";
 import type { Captions } from "./source.js";
 import { engineFor } from "./voice/index.js";
@@ -19,7 +20,7 @@ import { DIRECTION_PROFILES } from "./cinematic-compiler.js";
 import { cinematicStarter } from "./genre-starters.js";
 import { CINEMATIC_GENRES } from "./genre.js";
 import { filmMarkdown } from "./film-markdown.js";
-import { frameOf, parseFormat } from "./format.js";
+import { frameOf, parseFormat, parseZone } from "./format.js";
 import {
   buildAudioEnabled, describeBuildFrame, describeBuildVoice, readBuildFlag, readVoiceOverride, unsupportedVoiceOption,
   prepareBuildSpeech, resolveBuildVoice, selectBuildScenes,
@@ -61,7 +62,7 @@ const usage = {
   web:"web film.mp4 [--out directory] [--formats av1,vp9,h264] [--width 1280] [--quality high|balanced|small] [--mute] [--captions file] [--thumbs 2] [--gif 2-8]",
   snapshot:"snapshot config.json [directory]",
   voices:VOICES_USAGE.trim().replace("agentic-screencast ",""),
-  new:'new <genre> [--title "Heading"] [--cinematic] [--out story.md] [--lang ru] [--format vertical|square]',
+  new:'new <genre> [--title "Heading"] [--cinematic] [--out story.md] [--lang ru] [--format vertical|square|landscape] [--zone plain|platform] [--captions-json \'{...}\'] [--voice-json \'{...}\'] [--no-defaults]',
   frames:"frames [story.md] [--scene id | --except id] [--at 80%|2.4s|b2|@moment] [--out sheet.png] [--timing-from film.mp4]",
   sheet:"sheet clip [--count 12 | --every 2] [--from s --to s] [--out sheet.png]",
   animatic:"animatic story.md [--scene id] [--narration silent|spoken] [--allow-paid] [--retry token]",
@@ -125,6 +126,37 @@ const run = (file: string, args: string[]): void => {
 };
 
 const HOME = resolve(process.env.AGENTIC_SCREENCAST_HOME ?? resolve(process.cwd(), ".agentic-screencast"));
+
+// Resolve preferences once when authoring. Builds always read the saved film.
+function starterOptions(args: string[]) {
+  const flags = parseArgs({args, options:{
+    title:{type:"string"}, out:{type:"string"}, format:{type:"string"}, cinematic:{type:"boolean"},
+    zone:{type:"string"}, "voice-json":{type:"string"}, "captions-json":{type:"string"}, "no-defaults":{type:"boolean"},
+  }}).values;
+  const file = defaultsFile;
+  let defaults: Record<string, unknown> = {};
+  const personal=!flags["no-defaults"] && process.env.AGENTIC_SCREENCAST_NO_DEFAULTS !== "1";
+  if (personal && existsSync(file)) {
+    try {
+      defaults = JSON.parse(readFileSync(file,"utf8"));
+      if (!defaults || typeof defaults !== "object" || Array.isArray(defaults) ||
+        Object.keys(defaults).some(k => !["lang","format","zone","voice","captions"].includes(k)) ||
+        ["lang","format","zone"].some(k => k in defaults && typeof defaults[k] !== "string")) throw new Error();
+    } catch { throw new Error("Invalid starter settings in " + file); }
+  }
+  const lang = process.env.AGENTIC_SCREENCAST_FILM_LANG ?? defaults.lang as string | undefined;
+  const format = flags.format ?? defaults.format as string | undefined;
+  const zone = flags.zone ?? defaults.zone as string | undefined;
+  const captions = flags["captions-json"] ?? JSON.stringify(defaults.captions);
+  const choice=readVoiceOverride(flags["voice-json"] ?? JSON.stringify(defaults.voice));
+  if(choice)resolveBuildVoice(choice);
+  const voice = flags["voice-json"]===undefined&&personal ? starterVoice(choice) : choice;
+  if (voice && !voice.engine) throw new Error(msg("build.voiceEngine"));
+  if(voice!==choice&&voice)resolveBuildVoice(voice);
+  return { ...flags, lang, format:format === undefined ? undefined : parseFormat(format),
+    zone:zone === undefined ? undefined : parseZone(zone), voice,
+    captions:captions === undefined ? undefined : parseCaptions(captions) };
+}
 
 /** The selected scene owns its presentation. External subtitles are a film-wide export. */
 function plannedCaptions(film?: Captions, scenes?: readonly {captions?:Captions}[]) {
@@ -340,16 +372,14 @@ switch(cmd) {
     }
     let options;
     try {
-      options = parseArgs({args:rest.slice(1),options:{
-        title:{type:"string"},out:{type:"string"},format:{type:"string"},cinematic:{type:"boolean"},
-      }}).values;
+      options = starterOptions(rest.slice(1));
     } catch (error) {
       console.error((error as Error).message); process.exit(2);
     }
     const cinematic = options.cinematic;
     const out = resolve(options.out ?? "story.md");
     if (existsSync(out)) { console.error(msg("cli.exists", { path: out })); process.exit(2); }
-    const lang = process.env.AGENTIC_SCREENCAST_FILM_LANG;
+    const { lang, captions, zone } = options;
     if (lang !== undefined && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u.test(lang)) {
       console.error(msg("cli.langTag", { lang })); process.exit(2);
     }
@@ -360,8 +390,8 @@ switch(cmd) {
         console.error("--title requires a single nonblank line"); process.exit(2);
       }
       const heading = title.trim();
-      const format = parseFormat(options.format ?? "landscape");
-      const voice = {engine:"stub", name:"silent", cps:format === "landscape" ? 15 : 13};
+      const format = options.format ?? "landscape";
+      const voice = options.voice ?? {engine:"stub", name:"silent", cps:format === "landscape" ? 15 : 13};
       mkdirSync(dirname(out), {recursive:true});
       if (cinematic) {
         const source = "title.html";
@@ -373,9 +403,10 @@ switch(cmd) {
         if (existsSync(material)) { console.error(msg("cli.exists", {path:material})); process.exit(2); }
         writeFileSync(material, html, {flag:"wx"});
         const scenes = [{id:"opening", kind:"reveal", material:{source}, beats:[], duration:4}];
-        writeFileSync(out, filmMarkdown({genre, lang:lang ?? "en", frame:frameOf(format, {fps:30}), zone:"plain", voice, scenes}), {flag:"wx"});
+        writeFileSync(out, filmMarkdown({genre, lang:lang ?? "en", frame:frameOf(format, {fps:30}), zone:zone ?? "plain", voice, captions, scenes}), {flag:"wx"});
       } else {
-        const lines = ["# " + heading, "lang: " + (lang ?? "en"), "format: " + format, "zone: plain",
+        const lines = ["# " + heading, "lang: " + (lang ?? "en"), "format: " + format, "zone: " + (zone ?? "plain"),
+          ...(captions ? ["captions: " + JSON.stringify(captions)] : []),
           "voice: " + JSON.stringify(voice), "", "## opening · slides.hero", "title: " + heading, "duration: 4", ""];
         writeFileSync(out, lines.join("\n"), {flag:"wx"});
       }
@@ -386,14 +417,15 @@ switch(cmd) {
       const kind = CINEMATIC_GENRES.find(name => name === genre);
       if (!kind) throw new Error("No cinematic starter for " + genre);
       const scenes = cinematicStarter(kind);
-      const frame = frameOf(parseFormat(options.format ?? "landscape"), {fps:30});
+      const frame = frameOf(options.format ?? "landscape", {fps:30});
       const pages = resolve(dirname(out), "pages");
       mkdirSync(pages, { recursive:true });
       for (const file of new Set(["pages/starter.css", ...scenes.map(scene => scene.material.source)])) {
         const path = resolve(dirname(out), file);
         if (!existsSync(path)) copyFileSync(resolve(dir, file), path);
       }
-      writeFileSync(out, filmMarkdown({genre, lang:lang ?? "ru", frame, voice:{engine:"stub", name:"silent", cps:13}, scenes}));
+      writeFileSync(out, filmMarkdown({genre, lang:lang ?? "ru", frame, zone, captions,
+        voice:options.voice ?? {engine:"stub", name:"silent", cps:13}, scenes}), {flag:"wx"});
       console.log(JSON.stringify({scenario:out, pages, ...(lang && !/^ru(?:-|$)/.test(lang)
         ? {note:"The starter uses Russian sample text. Localize the words and HTML before publishing."} : {}), next: "agentic-screencast build " + JSON.stringify(out)}));
       break;
@@ -407,7 +439,6 @@ switch(cmd) {
     }
     const format = options.format;
     if (format) {
-      try { parseFormat(format); } catch (e) { console.error((e as Error).message); process.exit(2); }
       text = /^format: .*$/m.test(text) ? text.replace(/^format: .*$/m, `format: ${format}`)
         : text.replace(/^(lang: .*)$/m, `$1\nformat: ${format}`);
       // Каше — приём широкого кадра: в высоком от него осталась бы узкая лента.
@@ -420,8 +451,17 @@ switch(cmd) {
         text = text.replace(/^(voice: \{"engine":"stub",[^\n]*"cps":)15\}$/m, "$113}");
       }
     }
+    const body = text.indexOf("\n## ");
+    let header = text.slice(0,body);
+    for (const [key, value] of Object.entries({zone, voice:options.voice, captions})) {
+      if (value === undefined) continue;
+      const line = key + ": " + (typeof value === "string" ? value : JSON.stringify(value));
+      const field = new RegExp("^" + key + ": .*", "m");
+      header = field.test(header) ? header.replace(field, () => line) : header.trimEnd() + "\n" + line + "\n";
+    }
+    text = header + text.slice(body);
     mkdirSync(dirname(out), { recursive: true });
-    writeFileSync(out, text);
+    writeFileSync(out, text, {flag:"wx"});
     const pages = resolve(dirname(out), "pages");
     mkdirSync(pages, { recursive: true });
     for (const f of readdirSync(resolve(dir, "pages"))) {
