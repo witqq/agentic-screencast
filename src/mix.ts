@@ -19,6 +19,7 @@
 import { execFileSync } from "node:child_process";
 import { closeSync, openSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { loudnessStats } from "./encoded-audio.js";
 import { msg } from "./msg.js";
 
 const require = createRequire(import.meta.url);
@@ -282,16 +283,14 @@ export function mixFilm(opts: {
   }
   const raw = `${opts.out}.f32`;
   writePcm(raw, mix);
-  const input = ["-f", "f32le", "-ar", String(RATE), "-ac", "2", "-i", raw];
+  const format = ["-f", "f32le", "-ar", String(RATE), "-ac", "2"];
+  const input = [...format, "-i", raw];
   if (opts.loudness === undefined) {
     execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", ...input, "-c:a", "pcm_s16le", opts.out]);
     return report;
   }
   const target = opts.loudness;
-  // Замер пишется в поток ошибок: он и читается.
-  const stderr = execFileSync("/bin/sh", ["-c", `"${FFMPEG}" -nostdin -hide_banner -f f32le -ar ${RATE} -ac 2 -i "${raw}" `
-    + `-af loudnorm=I=${target}:TP=${PEAK}:LRA=11:print_format=json -f null - 2>&1`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  const json = JSON.parse(stderr.slice(stderr.lastIndexOf("{"), stderr.lastIndexOf("}") + 1)) as Record<string, string>;
+  const json = loudnessStats(raw, target, PEAK, format);
   // Тишина (немой голос `stub`, ролик без речи) нормировке не поддаётся: громкость её — минус
   // бесконечность, и поправка вышла бы бесконечной. Такой звук пишется как есть.
   if (!Number.isFinite(Number(json.input_i)) || Number(json.input_i) < -70) {
@@ -304,9 +303,7 @@ export function mixFilm(opts: {
     "-ar", String(RATE), "-c:a", "pcm_s16le", opts.out]);
   // `measured` — громкость ГОТОВОГО звука: её сверяют с цифрой ebur128 готового ролика. Прежде
   // здесь стоял замер смеси до нормировки, и отчёт расходился с файлом на полтора LU.
-  const after = execFileSync("/bin/sh", ["-c", `"${FFMPEG}" -nostdin -hide_banner -i "${opts.out}" `
-    + `-af loudnorm=I=${target}:TP=${PEAK}:LRA=11:print_format=json -f null - 2>&1`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  const done = JSON.parse(after.slice(after.lastIndexOf("{"), after.lastIndexOf("}") + 1)) as Record<string, string>;
+  const done = loudnessStats(opts.out, target, PEAK);
   report.loudness = { target, measured: Number(done.input_i), input: Number(json.input_i) };
   return report;
 }
