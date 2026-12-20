@@ -121,6 +121,7 @@ To [compare takes by event](directed-scenes.md#compare-takes-by-event), call `aw
 | `FFMPEG` | path to ffmpeg, if the one shipped as a dependency does not suit you | from `node_modules` |
 | `OPENAI_API_KEY` | OpenAI project key with access to the selected Realtime or Live model | — |
 | `AGENTIC_SCREENCAST_NO_DEFAULTS` | Set to `1` to skip personal starter choices in `new` | — |
+| `AGENTIC_SCREENCAST_VOICE_JOBS` | Concurrent OpenAI recordings per build, integer 1–4 in the process environment | 1 |
 | `CLOUD_KEY` | Yandex SpeechKit service account API key | — |
 | `SPEECHKIT_REQUEST_INTERVAL_MS` | minimum pause after a SpeechKit response body completes, milliseconds, integer 0–60000; environment or `.env` | `0` |
 | `SPEECHKIT_MAX_ATTEMPTS` | total attempts for SpeechKit HTTP 429, integer 1–5; environment or `.env` | `3` |
@@ -814,6 +815,10 @@ without caching that take or retrying automatically. A rejected take may still c
 Check the wording, access and quota before retrying. Matching words cannot confirm pronunciation or pauses. [Tell listeners clearly that the voice is AI-generated](https://developers.openai.com/api/docs/guides/text-to-speech).
 
 For GPT-Live use `voice: {"engine":"openai","model":"gpt-live-1.1","name":"willow"}`. Limit a beat to 3200 characters. For the owner's [local profile](../skills/agentic-screencast/references/voice.md#personal-openai-profile) use `{"engine":"openai","name":"Анна"}`. It applies automatically only to new films without a more explicit choice. Keep project IDs and profile instructions private. For custom OpenAI starter voices, keep the generated `local` reference with its matching settings. A changed private profile can require new synthesis.
+
+Set `AGENTIC_SCREENCAST_VOICE_JOBS=2` in the process environment for up to two simultaneous OpenAI recordings. With an explicit limit, `build story.md --check` shows `voiceJobs`. This includes GPT-Live and private voices. SpeechKit and other engines keep their own pacing. An error stops the queue from starting more recordings. Requests already sent can still incur charges.
+
+Use the same working directory and cache for `build` and spoken `animatic`. Each missing take with an uncertain charge has its own token. Verify charges and permission for that take before passing `--retry token` with a space. The retry can send only the matching request. If the command reports `Retry saved`, the corrected take is cached but the build is incomplete. Resolve any other receipts individually, then resume without `--retry` once the remaining new charges are authorized. See [voice recovery](../skills/agentic-screencast/references/voice.md#parallel-openai-recordings).
 
 When the provider supplies token counts, the cached take's `.wav.json` includes `usage`
 with `inputText`, `cachedText`, `outputText` and `outputAudio`. Count each original

@@ -8,7 +8,7 @@ import { renderScene, savePageFrame, projectedMaterial, projectRect, encode, DEF
 import { selfHash } from "./self-hash.js";
 import { stageOutput } from "./output-set.js";
 import { finishFilm } from "./film-result.js";
-import { synthesizeOnce } from "./voice/request.js";
+import { synthesizeOnce, voiceBatch, voiceJobs } from "./voice/request.js";
 import { providerKey } from "./voice/credentials.js";
 import { engineFor, fingerprint, voiceKey } from "./voice/index.js";
 import type { VoiceData } from "./source.js";
@@ -71,7 +71,7 @@ import { appliedFocusFailure } from "./frame-observation.js";
 import { beatFrameRange, beatSampleFrames, eventFrame, filmFrameSeek, freezeSecond, naturalClipDuration, tailForTransition, timedOverlay, visibleMarkSecond, type SpeechTiming } from "./scene-timing.js";
 import { stageFrame, stageScene } from "./scene-stage.js";
 import { needsTakeGeometry, cameraTake, clipDevice, clipMarks, frozenPage, mediaDuration as dur, prepareClip } from "./video-material.js";
-import { buildAudioEnabled, buildLanguage, prepareBuildSpeech, readBuildFlag, readVoiceOverride, resolveBuildVoice, selectBuildScenes, unsupportedVoiceOption } from "./build-options.js";
+import { buildAudioEnabled, buildLanguage, prepareBuildSpeech, readBuildFlag, readVoiceOverride, readVoiceRetry, resolveBuildVoice, selectBuildScenes, unsupportedVoiceOption } from "./build-options.js";
 const FFMPEG = require("ffmpeg-static");
 /**
  * `ffmpeg` без блокировки: сцены собираются по нескольку сразу, и синхронный вызов остановил бы
@@ -360,6 +360,8 @@ async function main() {
   const preparedClips = new Map<string,string>();
   const editKey = (scene:BuiltScene) => JSON.stringify([scene.page,scene.trim,scene.speed]);
   const parallelism = sceneJobs();
+  const retry=readVoiceRetry(process.argv);
+  const voiceWidth=voiceJobs(voice.engine,retry);
   if (!process.argv.includes("--keys-only")) {
     const prediction = process.argv.includes("--preflight");
     // Per-build speech can differ from the reusable plan. Keep its visible words intact.
@@ -459,6 +461,11 @@ async function main() {
   const log: Array<Record<string, unknown>> = [];
   /** места субтитров, выбранные сборкой для сцен с `captions: auto` */
   const autoPlaces: Array<{ scene: string; position: string }> = [];
+  // An ordinary scene selected with --only may have been a neighbour in
+  // a spoken animatic. An explicit project home always owns its own data.
+  const voiceCaches=new Set([CACHE]);
+  if(process.env.AGENTIC_SCREENCAST_HOME===undefined)
+    voiceCaches.add(resolve(SRC,".agentic-screencast","cache"));
 
   /**
    * Звук одного такта: из кэша либо у движка. Возвращает файл и длину.
@@ -468,51 +475,56 @@ async function main() {
    * до вычисления ключа и подмешивается, только если непуст, — правило
    * то же, что и прежде, и оно живёт в `voiceKey`.
    */
-  async function voiceOf(speech: string): Promise<{ wav: string; key: string; spoken: number }> {
+  async function voiceRequest(speech:string) {
     // Сдвиг высоты (`pitch`, полутоны) — обработка готовой записи, а не просьба к движку: запись
     // одна на любую высоту, и её смена не синтезирует такт заново (у сетевого движка — не платит).
     const { pitch, ...base } = voice as VoiceData & { pitch?: number };
     const fp = await fingerprint(speech, base);
     const key = voiceKey(speech, base, fp);
-    const wav = `${CACHE}/${key}.wav`;
+    let wav = `${CACHE}/${key}.wav`;
     // A real recording predating canonical option order remains paid material.
+    // Keep a retry in its original directory, even across filesystem boundaries.
     if (!existsSync(wav) && engineFor(base).credential) {
       const old = md5(JSON.stringify(fp ? [speech,base,fp] : [speech,base]));
-      const recording = `${CACHE}/${old}.wav`;
-      if (old !== key && existsSync(recording) && existsSync(recording+".json") && dur(recording)>0) {
-        const saved = JSON.parse(readFileSync(recording+".json","utf8"));
-        if (saved.engine === base.engine) {
-          writeFileSync(wav+".json",JSON.stringify({...saved,file:wav}));
-          try { linkSync(recording,wav); }
-          catch (e) { if ((e as NodeJS.ErrnoException).code!=="EEXIST") throw e; }
+      let pending:string|undefined;
+      for(const dir of voiceCaches){
+        const current=resolve(dir,key+".wav");
+        const recording=resolve(dir,old+".wav");
+        if (old!==key&&!existsSync(current)&&existsSync(recording)&&existsSync(recording+".json")&&dur(recording)>0) {
+          const saved=JSON.parse(readFileSync(recording+".json","utf8"));
+          if(saved.engine===base.engine){
+            writeFileSync(current+".json",JSON.stringify({...saved,file:current}));
+            try { linkSync(recording,current); }
+            catch (e) { if ((e as NodeJS.ErrnoException).code!=="EEXIST") throw e; }
+          }
         }
+        if(existsSync(current)){wav=current;break;}
+        pending??=[current,recording].find(path=>existsSync(path+".pending"));
       }
+      if(!existsSync(wav)&&pending)wav=pending;
     }
+    return {speech,base,wav,key,pitch};
+  }
+
+  type Recording={wav:string; key:string; spoken:number};
+  async function voiceOf({speech,base,wav,key,pitch}:Awaited<ReturnType<typeof voiceRequest>>):Promise<Recording> {
     if (!existsSync(wav)) {
-      try {
-        // Запись идёт во временный файл и встаёт на место переименованием: сборки вариантов идут
-        // параллельно в одном кэше, и соседняя читала недописанный файл («Invalid data»).
-        const part = `${CACHE}/${key}.${process.pid}-${Date.now()}.part.wav`;
-        const engine = engineFor(base);
-        const commit = async () => {
-          try {
+      // Запись идёт во временный файл и встаёт на место переименованием: сборки вариантов идут
+      // параллельно в одном кэше, и соседняя читала недописанный файл («Invalid data»).
+      const part = `${wav}.${process.pid}-${Date.now()}.part.wav`;
+      const engine = engineFor(base);
+      const commit = async () => {
+        try {
           const said = await engine.synth(speech, base, part);
           writeFileSync(`${wav}.json`, JSON.stringify({ ...said, file: wav }));
           renameSync(part, wav);
-          } finally { rmSync(part, { force: true }); }
-        };
-        if (engine.credential) {
-          const authorized = process.argv.includes("--allow-paid");
-          if (authorized) providerKey(engine,base.key_env == null ? undefined : String(base.key_env));
-          await synthesizeOnce(wav,{authorized,retry:readBuildFlag(process.argv,"retry")},commit);
-        } else await commit();
-      } catch (e) {
-        if ((e as { engineError?: boolean }).engineError) {
-          console.error(String((e as Error).message));
-          process.exit(1);
-        }
-        throw e;
-      }
+        } finally { rmSync(part, { force: true }); }
+      };
+      if (engine.credential) {
+        const authorized = process.argv.includes("--allow-paid");
+        if (authorized) providerKey(engine,base.key_env == null ? undefined : String(base.key_env));
+        await synthesizeOnce(wav,{authorized,retry},commit);
+      } else await commit();
     }
     if (!pitch) return { wav, key, spoken: dur(wav) };
     // Высота меняется вместе со скоростью, а темп возвращается обратно: длина такта прежняя.
@@ -567,8 +579,19 @@ async function main() {
   const liveCameraFailed: Array<{ id: string; why: string }> = [];
   // The key and every drawing/mux consumer see the same capture observation.
   const captures = new Map<BuiltScene, ReturnType<typeof marksOf>>();
+  for(const scene of taken)if(scene.overlay)scene.overlay=parseOverlay(JSON.stringify(scene.overlay));
+  let recordings:Map<string,Recording>|undefined;
+  if(engineFor(voice).credential){
+    const queue=new Map<string,{wav:string;at:string;record:()=>Promise<Recording>}>();
+    for(const scene of taken)for(const [index,beat] of scene.beats.entries()){
+      const speech=preparedSpeech.get(beat)!;
+      if(queue.has(speech))continue;
+      const request=await voiceRequest(speech);
+      queue.set(speech,{wav:request.wav,at:scene.id+"/b"+(index+1),record:()=>voiceOf(request)});
+    }
+    recordings=await voiceBatch(queue,voiceWidth,retry);
+  }
   for (const s of taken) {
-    if (s.overlay) s.overlay = parseOverlay(JSON.stringify(s.overlay));
     // 1. Озвучка. Текст для синтеза ≠ текст на экране, и правила чтения
     //    принадлежат провайдеру: Silero молча пропускает латиницу, поэтому
     //    её переписывают кириллицей, а SpeechKit читает её сам.
@@ -593,7 +616,7 @@ async function main() {
     let spoken = lead;
     for (const b of s.beats) {
       const speech = preparedSpeech.get(b)!;
-      const got = await voiceOf(speech).catch(error => {
+      const got = recordings ? recordings.get(speech)! : await voiceRequest(speech).then(voiceOf).catch(error => {
         throw new Error(s.id + "/b" + (starts.length+1) + ": " + (error as Error).message);
       });
       b.__speech = speech;

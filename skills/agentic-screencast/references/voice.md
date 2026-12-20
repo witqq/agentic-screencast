@@ -65,6 +65,14 @@ For a new film an explicit voice wins, followed by `defaults.json`, then the ins
 
 For a custom Live project ID in [starter settings](vertical.md#personal-starter-settings), use `model`, `name` and `instructions` inside `voice`. Use mode 0600 for the settings file. `new` stores the reference `local` and a fingerprint. Keep the generated fields together. If the account voice changes, restore the matching settings or choose another authorized voice explicitly. Ordinary built-in settings are copied into a new source, including speaking style. Keep those and any explicit command-line choices suitable for the film's audience and repository.
 
+## Parallel OpenAI recordings
+
+Builds request one recording at a time by default. In the process environment set `AGENTIC_SCREENCAST_VOICE_JOBS` to an integer from 1 to 4. For example, run `AGENTIC_SCREENCAST_VOICE_JOBS=2 agentic-screencast build story.md --check` to inspect the choice. Set it again for the authorized build. This setting is independent of browser workers. It applies to Realtime and Live, including private profiles. Identical prepared phrases use the same recording. Separate processes do not share this limit.
+
+Higher limits increase simultaneous exposure to charges. After an error the build stops starting new requests and waits for the ones already sent. Keep the cache and its pending receipts. Use one working directory or set the same absolute `AGENTIC_SCREENCAST_HOME` for previews and production. With the default home, a recording or receipt from an earlier spoken animatic beside the source can also be reused.
+
+For each unresolved request, verify usage and get permission for a possible second charge. Add one `--retry token` to the same authorized command. Only that request may be sent and its limit is one. If other takes are missing, `Retry saved` means the audio was recovered and the export remains incomplete. Reconcile other tokens separately. Resume without the retry flag when any remaining new recordings are authorized. Do not change the text or the cache to escape a pending receipt.
+
 ## Other engines and pacing
 
 SpeechKit transport settings are read from the environment or .env:

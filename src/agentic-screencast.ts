@@ -10,6 +10,7 @@ import { parseCaptions, parseSource, toPitch } from "./source.js";
 import { generate as generateSlides } from "./generate.js";
 import type { Captions } from "./source.js";
 import { engineFor } from "./voice/index.js";
+import { voiceJobs } from "./voice/request.js";
 import { BUILTIN, isBuiltin, voiceCatalog } from "./voice/builtin.js";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +24,7 @@ import { filmMarkdown } from "./film-markdown.js";
 import { frameOf, parseFormat, parseZone } from "./format.js";
 import {
   buildAudioEnabled, describeBuildFrame, describeBuildVoice, readBuildFlag, readVoiceOverride, unsupportedVoiceOption,
-  prepareBuildSpeech, resolveBuildVoice, selectBuildScenes,
+  prepareBuildSpeech, readVoiceRetry, resolveBuildVoice, selectBuildScenes,
 } from "./build-options.js";
 import { narrationMode } from "./narration.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -270,6 +271,7 @@ switch(cmd) {
       source = readBuildFlag(rest,"source") ?? args.positionals[0] ?? "story.md";
       let narration = narrationMode(readBuildFlag(rest, "narration"));
       const override = readVoiceOverride(readBuildFlag(rest, "voice-json"));
+      const retry=readVoiceRetry(rest);
       const only = readBuildFlag(rest, "only");
       const out = readBuildFlag(rest, "out") ?? resolve(HOME,only ? "preview.mp4" : "pitch.mp4");
       if (!/\.mp4$/i.test(out) || resolve(out) === resolve(source)) throw new Error("Use a separate .mp4 output path.");
@@ -282,7 +284,7 @@ switch(cmd) {
         ...(narration ? ["--narration", narration] : []),
         ...(rest.includes("--details") ? ["--details"] : []),
         ...(rest.includes("--allow-paid") ? ["--allow-paid"] : []),
-        ...(arg("retry") ? ["--retry",arg("retry")!] : []),
+        ...(retry ? ["--retry",retry] : []),
         ...(only !== undefined ? ["--only", only] : []),
         ...(keysOnly ? ["--keys-only"] : []),
       ];
@@ -290,6 +292,7 @@ switch(cmd) {
       const storyDigest = readingPlan || !existsSync(source) ? undefined
         : createHash("sha256").update(readFileSync(source)).digest("hex");
       const {prepared,voice} = productionSource(source,narration,override,only,readingPlan);
+      const voiceWidth=voiceJobs(voice.engine,retry);
       const scenes = selectBuildScenes(prepared.scenes, only, narration);
       const execution = describeBuildVoice(voice).execution;
       const spoken = scenes.some(s => s.beats.length > 0) && voice.engine !== "stub" && prepared.audio !== false;
@@ -307,6 +310,7 @@ switch(cmd) {
         console.log(JSON.stringify({
           ...operation, status:"preview", ...(findings.length ? {findings} : {}), requiresPaidFlag:scenes.some(s => s.beats.length) && execution === "network", source: resolve(source), lang: prepared.lang ?? null, ...describeBuildFrame(prepared.frame),
           narration: narration ?? null, audio: buildAudioEnabled(narration, prepared.audio), voice: describeBuildVoice(voice),
+          ...(voice.engine==="openai"&&process.env.AGENTIC_SCREENCAST_VOICE_JOBS!==undefined?{voiceJobs:voiceWidth}:{}),
           captions: plannedCaptions(prepared.captions, directed?.scenes),
           scenes: scenes.map(({id, provider, kind, beats}, i) => ({id, provider,
             kind: film?.scenes.find(s => s.id === id)?.kind ?? kind, beats: beats.length,

@@ -6,6 +6,9 @@ import type { ResolveHook } from "node:module";
 export const resolve: ResolveHook = (specifier, context, next) => specifier === "ws"
   ? { shortCircuit: true, url: import.meta.url } : next(specifier, context);
 
+// Finish one event-loop turn's requests in reverse order, without a clock race.
+const batch:Array<()=>void>=[];
+
 export default class TestSocket extends EventEmitter {
   static OPEN = 1;
   readonly readyState = 1;
@@ -23,6 +26,27 @@ export default class TestSocket extends EventEmitter {
     appendFileSync("requests", body + "\n");
     const event = (type: string, fields = {}) => this.emit("message", JSON.stringify({ type, ...fields }));
     const mode = process.env.TEST_TAKE;
+    if(mode==="batch"||mode==="batch-failure"){
+      const text=JSON.parse(body).response.input[0].content[0].text as string;
+      const finish=()=>{
+        appendFileSync("requests",JSON.stringify({finish:text})+"\n");
+        if(mode==="batch-failure"&&text==="B")return this.emit("close");
+        const samples=Buffer.alloc(12000*(text.charCodeAt(0)-64),text.charCodeAt(0)-64);
+        event("response.output_audio.delta",{delta:samples.toString("base64")});
+        event("response.output_audio.done");
+        event("response.output_audio_transcript.done",{transcript:text});
+        event("response.done",{response:{status:"completed"}});
+      };
+      if(!batch.length)setImmediate(()=>{
+        const reverse=batch.splice(0).reverse();
+        for(const [i,complete] of reverse.entries()) {
+          if(mode==="batch-failure"&&i>0)setImmediate(complete);
+          else complete();
+        }
+      });
+      batch.push(finish);
+      return;
+    }
     const delta = Buffer.alloc(24000, mode === "echo" ? 0 : 1).toString("base64");
     switch (JSON.parse(body).type) {
       case "session.start": {

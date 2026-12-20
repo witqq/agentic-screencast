@@ -135,6 +135,8 @@ By default, cache, recordings, and output live in `.agentic-screencast/` under t
 
 ## Voice and secret boundary
 
+OpenAI requests run one at a time by default. [Parallel recording and recovery](skills/agentic-screencast/references/voice.md#parallel-openai-recordings) covers the optional limit of four, possible charges for work in flight and how to retry only a single uncertain request.
+
 Use `agentic-screencast new reel --title "First scene"` to apply [personal starter settings](skills/agentic-screencast/references/vertical.md#personal-starter-settings). `--no-defaults` keeps the template settings. New films can use [GPT-Live or a private voice profile](skills/agentic-screencast/references/voice.md#personal-openai-profile). A saved scenario without a voice keeps its local timing stub. Check the effective selection before allowing any charge.
 
 For OpenAI, try `agentic-screencast build --check story.md --voice-json '{"engine":"openai","name":"marin"}'`. Planning is free. Building sends uncached narration to the selected service and can incur charges. Tell listeners when the voice is AI-generated.

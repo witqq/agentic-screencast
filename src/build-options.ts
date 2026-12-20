@@ -16,6 +16,14 @@ export function readBuildFlag(args: readonly string[], name: string): string | u
   return value;
 }
 
+/** Never silently drop a restriction on which paid request can be repeated. */
+export function readVoiceRetry(args:readonly string[]) {
+  if(args.some(flag=>flag.startsWith("--retry")&&flag!=="--retry")||
+    args.filter(flag=>flag==="--retry").length>1)
+    throw new Error("Specify one --retry token.");
+  return readBuildFlag(args,"retry");
+}
+
 export function readVoiceOverride(value: string | undefined): VoiceData | undefined {
   if (value === undefined) return undefined;
   let voice: unknown;
