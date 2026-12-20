@@ -35,6 +35,7 @@
     },
     "./diagnostics": {"types":"./dist/diagnostics.d.ts","import":"./dist/diagnostics.js"},
     "./compiler": {"types":"./dist/compiler.d.ts","import":"./dist/compiler.js"},
+    "./footage": {"types":"./dist/footage.d.ts","import":"./dist/footage.js"},
     "./page": {
       "types": "./dist/page.d.ts",
       "import": "./dist/page.js"
