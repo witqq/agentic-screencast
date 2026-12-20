@@ -10,8 +10,7 @@ import { emojiFile, emojiIn } from "./emoji.js";
 import { emojiTexts } from "./stage-assets.js";
 import { slideDestination } from "./generate.js";
 import { toPitch } from "./source.js";
-import { parseOverlay } from "./overlay.js";
-import { materialFileOf, overlayMoment, parseSceneMusic, parseSfx, parseSource, specOf, speechLeadOf, type Source } from "./source.js";
+import { materialFileOf, sourceOverlay, parseSceneMusic, parseSfx, parseSource, specOf, speechLeadOf, type Source } from "./source.js";
 import { parseTransition } from "./transition.js";
 import { hasCompleteFilmAudit, type FilmAudit } from "./film-audit.js";
 
@@ -60,7 +59,7 @@ function materialInputs(source: Source): Set<string> {
     if (spec.fileField) files.add(materialFileOf(source, scene, spec).file);
     if (scene.fields.overlay) {
       // Sticker bytes are embedded by the stage before the browser observes requests.
-      const overlay = parseOverlay(scene.fields.overlay, overlayMoment(scene.beats,scene.fields,source.voice));
+      const overlay = sourceOverlay(source,scene,scene.fields.overlay);
       for (const sticker of overlay.stickers ?? []) if (sticker.image) files.add(sticker.image);
     }
     if (scene.provider === "slides") {

@@ -20,7 +20,7 @@ test("delivery checks the transition recording and the page selected for this fo
   const options = { cwd: dir, encoding: "utf8" as const, env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, "cache") } };
   const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], options);
   try {
-    writeFileSync(join(dir, "story.md"), '# Selection\nlang: en\nvoice: {"engine":"stub"}\nframe: {"width":320,"height":180,"fps":10}\n'
+    writeFileSync(join(dir, "story.md"), '# Selection\ntitle.ru: Выбор\nlang: en\nvoice: {"engine":"stub"}\nframe: {"width":320,"height":180,"fps":10}\n'
       + 'music: {"file":"music.wav"}\nmusic.ru: {"file":"music-ru.wav"}\n\n'
       + '## first · page\npage: wide.html\npageVertical: phone.html\npageVertical.ru: telefon.html\nduration: 1\n\n'
       + '## next · page\npage: wide.html\npageVertical: telefon.html\nduration: 1\ntransition: {"kind":"cut","sound":"hit.wav"}\n');
@@ -34,7 +34,8 @@ test("delivery checks the transition recording and the page selected for this fo
     tone(join(dir, "hit.wav"), 330);
     tone(join(dir, "music.wav"), 330);
     tone(join(dir, "music-ru.wav"), 440);
-    writeFileSync(join(dir, "CREDITS.md"), "music.wav — fixture, Local test material, CC0\nhit.wav — fixture, Local test material, CC0\n");
+    const credits="music.wav — fixture, Local test material, CC0\nhit.wav — fixture, Local test material, CC0\n";
+    writeFileSync(join(dir,"CREDITS.md"),credits+"music-ru.wav — fixture, Local test material, CC0\n");
     writeFileSync(join(dir, "checklist.md"), "- [x] Story\n");
     const build = run("build","--details", "--out", "demo.mp4");
     assert.equal(build.status, 0, build.stderr);
@@ -45,6 +46,9 @@ test("delivery checks the transition recording and the page selected for this fo
     assert.equal(current.status, 0, current.stderr);
     const localized = run("delivery", "--out", "portrait.mp4");
     assert.equal(localized.status, 0, localized.stderr);
+    // Only the editorial check rereads credits. Both modes must still
+    // honor any blocking warnings already present in the build report.
+    writeFileSync(join(dir,"CREDITS.md"),credits);
     const editorial = run("handover", "--film", "portrait.mp4");
     assert.equal(editorial.status, 1, editorial.stdout + editorial.stderr);
     const result = JSON.parse(editorial.stdout);

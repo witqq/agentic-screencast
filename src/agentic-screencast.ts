@@ -210,6 +210,7 @@ function render(args:string[],source:string) {
             const issues = [...(data.failures ?? data.problems ?? [])].map((p:unknown)=>sanitize(
               typeof p === "string" ? p.split(" :: ")[0]! : JSON.stringify(p)));
             const compact = {status:"blocked",source,phase:data.phase ?? "export",problems:issues,
+              ...(args.includes("--preflight")?{timing:"estimated"}:{}),
               next:"Correct the named scene or target and repeat the same build."};
             console.log(JSON.stringify(args.includes("--details") ?
               {...data,...compact,focus:data.focus?.map((row:Record<string,unknown>)=>({...row,expression:undefined})),failures:issues}

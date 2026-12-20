@@ -3,7 +3,6 @@ import { msg } from "./msg.js";
 import { FORMATS } from "./format.js";
 import type { NarrationMode } from "./narration.js";
 import { BUILTIN, executionOf, isBuiltin } from "./voice/builtin.js";
-import { requireRecording } from "./voice/recorded.js";
 import type { VoiceData } from "./voice/types.js";
 import type { Beat } from "./source.js";
 import { rulesOf, speak, type SpeechRules } from "./speech.js";
@@ -114,8 +113,11 @@ export function prepareBuildSpeech(
       if (narration === "spoken" && !hasSpeechText(speech)) {
         throw new Error(msg("build.emptySpeech", { id: scene.id, beat: index + 1 }));
       }
-      if (voice.engine === "recorded") requireRecording(speech, voice);
-      if(voice.engine && isBuiltin(voice.engine))BUILTIN[voice.engine]!.validateSpeech?.(speech,voice);
+      if(voice.engine && isBuiltin(voice.engine)){
+        const engine=BUILTIN[voice.engine]!;
+        engine.recording?.(speech,voice);
+        engine.validateSpeech?.(speech,voice);
+      }
       prepared.set(beat, speech);
     }
   }

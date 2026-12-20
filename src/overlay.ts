@@ -372,15 +372,94 @@ function momentAt(value: unknown, where: string): number {
  * Reject malformed or unreadably fast annotations before rendering. `moment` turns a beat anchor
  * of an `at` into seconds of the scene; without it only seconds are accepted.
  */
-export function parseOverlay(json: string, moment?: (anchor: string) => number): SceneOverlay {
+export function parseOverlay(json: string, moment?: (anchor: string) => number, timeline: OverlayTimeline = "resolved"): SceneOverlay {
   momentOf = moment;
-  try { return parseOverlayBody(json); } finally { momentOf = undefined; }
+  try { return parseOverlayBody(json,timeline); } finally { momentOf = undefined; }
 }
+
+export type PreviewClock={resolve:(anchor:string)=>number;unknown:number[];spoken:number;minimumDuration:number;
+  variableSpeed?:boolean;requiredClipTime?:number};
+/** The recording event is known but its playback time depends on speech. */
+export class PendingMark {
+  constructor(readonly clip:number,readonly playback:number){}
+}
+
+// Each named time is the later of a floor and a fixed time plus
+// a share of a prefix of unknown speech. Percentages use all speech.
+function position(value:unknown,clock:PreviewClock){
+  if(value instanceof PendingMark)return {t:value.playback,fixed:value.clip,prefix:0,share:1,floor:value.clip};
+  const text=String(value).trim();
+  const t=clock.resolve(text);
+  if(text.endsWith("%")){
+    const total=clock.unknown.reduce((a,b)=>a+b,0);
+    const share=total?parseFloat(text)/100:0;
+    return {t,fixed:total?(clock.spoken-total)*share:t,prefix:total,share,floor:clock.minimumDuration*share};
+  }
+  // The clock resolves offsets. Only the preceding speech count is needed here.
+  const beat=/^b(\d+)(\.end)?/i.exec(text);
+  const count=beat?Number(beat[1])-(beat[2]?0:1):0;
+  const prefix=clock.unknown.slice(0,count).reduce((a,b)=>a+b,0);
+  return {t:Math.max(0,t),fixed:t-prefix,prefix,share:prefix?1:0,floor:0};
+}
+
+export const varies=(at:unknown,clock:PreviewClock)=>position(at,clock).share>0;
+
+/** Compare the required gap with its largest possible value. Unknown
+ * speech before both cues moves them together, except at the zero clamp. */
+export function uncertainGap(start:unknown,end:unknown,overlap:number,clock?:PreviewClock){
+  // A pause or slowdown may stretch a gap but cannot reorder the take.
+  if(start instanceof PendingMark&&end instanceof PendingMark)return start.clip<end.clip;
+  // A mark used as an end may move later. As a start it can never move
+  // earlier than its original clip second, even if the pause disappears.
+  if(end instanceof PendingMark)return true;
+  if(!clock)return [start,end].some(a=>typeof a==="string"&&MOMENT.test(a.trim()));
+  const a=position(start,clock),b=position(end,clock);
+  // If speech can move the end faster than the start, the gap is
+  // unbounded. Otherwise it can grow only until the start leaves its floor.
+  if(b.share>0&&(b.prefix>a.prefix||b.share>a.share))return true;
+  if(!a.share)return false;
+  const common=Math.max(0,a.floor-a.fixed)/a.share;
+  const longest=Math.max(b.floor,b.fixed+b.share*common)-Math.max(a.floor,a.fixed);
+  return longest>b.t-a.t+1e-8 && longest+1e-8>=b.t-a.t+overlap;
+}
+
+export type CueOrigin={at:unknown;hold?:{until:unknown;aboveMinimum:number;pastAnchor:number}};
+/** A flexible middle cue still consumes time. Carry the earliest possible
+ * start through one authored track, never through a provisional merge. */
+export function checkTrack<T extends {at:number}>(name:string,cues:T[],clock:PreviewClock,
+  origin:(cue:T,i:number)=>CueOrigin,freeAt:(cue:T)=>number){
+  if(cues.length<3)return;
+  let earliest=0;
+  for(const [i,cue] of cues.entries()){
+    const source=origin(cue,i);
+    const start=position(source.at,clock);
+    if(!start.share&&start.t+1e-6<earliest)
+      throw new Error(name+"["+i+"]: earlier cues need at least "+earliest.toFixed(2)+"s before this start");
+    earliest=Math.max(earliest,start.floor,start.fixed)+freeAt(cue)-cue.at-(source.hold?.aboveMinimum??0);
+  }
+}
+export const cameraFreeAt=(cue:OverlayCamera)=>cameraEnd(cue)+(cue.keep?0:0.35);
+const cardFreeAt=(cue:OverlayCard)=>cue.at+(cue.hold??cardHold(cue))+0.35;
+/** A spotlight ends at the later of its minimum hold and its named end.
+ * Each bound which overlaps the next cue must be able to move. */
+export function uncertainSpacing(prev:CueOrigin,next:unknown,overlap:number,clock?:PreviewClock){
+  const hold=prev.hold;
+  if(!hold)return uncertainGap(prev.at,next,overlap,clock);
+  return (hold.aboveMinimum>=overlap || uncertainGap(prev.at,next,overlap-hold.aboveMinimum,clock)) &&
+    (hold.until===undefined || hold.pastAnchor>=overlap || uncertainGap(hold.until,next,overlap-hold.pastAnchor,clock));
+}
+type OverlayTimeline="resolved"|{
+  clock?:PreviewClock;
+  origins?:Record<string,CueOrigin[]>;
+  source?:Record<string,{at:unknown}[]>;
+  marks?:Record<string,number>;
+  remember?:Map<object,CueOrigin>;
+};
 
 /** Кривые входа примитивов накладки (`overlay.ease`) — те же имена, что у входов слайда. */
 export const OVERLAY_EASES = ["standard", "emphasized", "expressive", "spring", "bouncy"] as const;
 
-function parseOverlayBody(json: string): SceneOverlay {
+function parseOverlayBody(json: string,timeline:OverlayTimeline): SceneOverlay {
   let value: unknown;
   try { value = JSON.parse(json); }
   catch { throw new Error(msg("source.jsonObject", { field: "overlay" })); }
@@ -388,6 +467,36 @@ function parseOverlayBody(json: string): SceneOverlay {
   keys(value, ["pointer", "cards", "camera", "titles", "lower", "callouts", "stickers", "marks", "glints", "bursts", "loupe",
     "boops", "pings", "toasts", "ease", "actions", "torch", "thinking"], "overlay");
   const overlay: SceneOverlay = {};
+  const original=(name:string,i:number):CueOrigin=>{
+    const raw=value[name] as {at:unknown}[];
+    const input=typeof timeline==="object"?timeline.source?.[name]?.[i]?.at:undefined;
+    const clip=typeof timeline==="object"&&typeof input==="string"?timeline.marks?.[input]:undefined;
+    return {at:typeof clip==="number"?new PendingMark(clip,Number(raw[i]!.at)):raw[i]!.at};
+  };
+  const track=<T extends {at:number}>(name:string,cues:T[],freeAt:(cue:T)=>number)=>{
+    if(typeof timeline==="object"&&timeline.clock&&!timeline.origins){
+      checkTrack("overlay."+name,cues,timeline.clock,(_,i)=>original(name,i),freeAt);
+      if(timeline.remember&&(name==="camera"||name==="cards"))
+        cues.forEach((cue,i)=>timeline.remember!.set(cue,original(name,i)));
+    }
+    return cues;
+  };
+  const gap=(name:string,i:number,message:string,overlap:number)=>{
+    if(timeline==="resolved")throw new Error(message);
+    const preview=timeline;
+    const cues=value[name] as {at:unknown}[];
+    const origin=(index:number)=>preview?.origins?.[name]?.[index]??original(name,index);
+    const prev=origin(i-1),next=origin(i);
+    if(uncertainSpacing(prev,next.at,overlap,preview?.clock))return;
+    // Within a track the author owns the order. A sorted merge of
+    // spotlight and overlay must allow either order on the real clock.
+    if(preview?.origins&&Boolean(prev.hold)!==Boolean(next.hold)){
+      const cue=cues[i] as OverlayCamera|OverlayCard;
+      const free=name==="camera"?cameraFreeAt(cue as OverlayCamera):cardFreeAt(cue as OverlayCard);
+      if(uncertainSpacing(next,prev.at,free-Number(cues[i-1]!.at),preview.clock))return;
+    }
+    throw new Error(message);
+  };
   if (value.ease !== undefined) {
     if (!(OVERLAY_EASES as readonly unknown[]).includes(value.ease))
       throw new Error(msg("overlay.ease", { options: OVERLAY_EASES.join(" | ") }));
@@ -407,7 +516,7 @@ function parseOverlayBody(json: string): SceneOverlay {
       if (raw.drag !== undefined && i === (value.pointer as unknown[]).length - 1)
         throw new Error(msg("overlay.dragEnd", { where: `overlay.pointer[${i}].drag` }));
       const at = momentAt(raw.at, `overlay.pointer[${i}]`);
-      if (at <= last) throw new Error(msg("overlay.pointerOrder"));
+      if (at <= last) gap("pointer",i,msg("overlay.pointerOrder"),last-at+1e-6);
       last = at;
       for (const axis of ["x", "y"] as const) {
         if (typeof raw[axis] !== "number" || !Number.isFinite(raw[axis]) || raw[axis] < 0 || raw[axis] > 1)
@@ -459,7 +568,7 @@ function parseOverlayBody(json: string): SceneOverlay {
       const minimum = cardHold({ title, body, reveal, enter, exit });
       const hold = raw.hold === undefined ? minimum : time(raw.hold, `overlay.cards[${i}]`);
       if (hold < minimum) throw new Error(msg("overlay.readHold", { where: `overlay.cards[${i}].hold`, minimum: minimum.toFixed(2) }));
-      if (at < previousEnd + 0.35) throw new Error(msg("overlay.cardGap"));
+      if (at < previousEnd + 0.35) gap("cards",i,msg("overlay.cardGap"),previousEnd+0.35-at);
       previousEnd = at + hold;
       return { at, title, ...(body ? { body } : {}),
         ...(raw.position ? { position: raw.position as OverlayCard["position"] } : {}),
@@ -529,8 +638,9 @@ function parseOverlayBody(json: string): SceneOverlay {
       // возврата: зазор между ними не нужен, нужно только не начать раньше конца удержания.
       const chained = i > 0 && (value.camera as Array<{ keep?: boolean }>)[i - 1]?.keep === true;
       if (chained ? at < previousEnd - 1e-6 : at < previousEnd + 0.35)
-        throw new Error(chained ? msg("overlay.cameraChained", { at: at.toFixed(2), end: previousEnd.toFixed(2) })
-          : msg("overlay.cameraBack", { at: at.toFixed(2), end: previousEnd.toFixed(2), start: (previousEnd + 0.35).toFixed(2) }));
+        gap("camera",i,chained ? msg("overlay.cameraChained", { at: at.toFixed(2), end: previousEnd.toFixed(2) })
+          : msg("overlay.cameraBack", { at: at.toFixed(2), end: previousEnd.toFixed(2), start: (previousEnd + 0.35).toFixed(2) }),
+          previousEnd+(chained?0:0.35)-at);
       previousEnd = cameraEnd(cue);
       return cue;
     });
@@ -587,11 +697,11 @@ function parseOverlayBody(json: string): SceneOverlay {
   };
   const ordered = <T extends { at: number; hold?: number }>(items: T[], name: string): T[] => {
     let previousEnd = -1;
-    for (const item of items) {
-      if (item.at < previousEnd + 0.2) throw new Error(msg("overlay.itemGap", { where: `overlay.${name}` }));
+    for (const [i,item] of items.entries()) {
+      if (item.at < previousEnd + 0.2) gap(name,i,msg("overlay.itemGap", { where: `overlay.${name}` }),previousEnd+0.2-item.at);
       previousEnd = item.at + (item.hold ?? 0);
     }
-    return items;
+    return track(name,items,cue=>cue.at+(cue.hold??0)+0.2);
   };
   const titles = list("titles");
   if (titles) overlay.titles = ordered(titles.map((raw: unknown, i: number): OverlayTitle => {
@@ -798,6 +908,9 @@ function parseOverlayBody(json: string): SceneOverlay {
     && !overlay.boops?.length && !overlay.pings?.length && !overlay.toasts?.length
     && !overlay.actions?.length && !overlay.thinking?.length)
     throw new Error(msg("overlay.empty"));
+  if(overlay.camera)track("camera",overlay.camera,cameraFreeAt);
+  if(overlay.cards)track("cards",overlay.cards,cardFreeAt);
+  if(overlay.pointer)track("pointer",overlay.pointer,cue=>cue.at);
   return overlay;
 }
 

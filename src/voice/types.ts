@@ -55,6 +55,8 @@ export interface VoiceEngine {
   /** Current and equivalent historic options for private cache keys only. */
   cacheIdentities?(voice:VoiceData):[VoiceData,...VoiceData[]];
   validateSpeech?(text:string,voice:VoiceData):void;
+  /** An existing source recording available before any synthesis. */
+  recording?(text:string,voice:VoiceData):string;
 
   /** Проверка без ввода-вывода. В план попадают только открытые параметры. */
   settings?(voice: VoiceData): { name: string } & Record<string, string>;

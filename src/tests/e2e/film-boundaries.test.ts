@@ -55,9 +55,35 @@ test("bad inputs never send speech and a late failure preserves the prior export
    '<script>window.renderAt=(t,clock)=>clock.direct(t,[{id:"city",state:0,at:0,still:["city"]}])</script></html>');
  assert.match(build(cameraStory).stdout,/unexpected motion city/);
  assert.match(spawnSync(process.execPath,[cli,"build","story.md","--preflight"],{cwd,encoding:"utf8"}).stdout,/unexpected motion city/);
+ const pointer='overlay: {"pointer":[{"at":0.8,"x":0.2,"y":0.2},{"at":"b2","x":0.3,"y":0.3}]}';
+ const simultaneous=cameraStory.replace("\n\nOne.","\n"+pointer+"\n\nOne.\n\nTwo.");
+ const movingStill=build(simultaneous);
+ assert.match(movingStill.stdout,/unexpected motion city/);
+ assert.ok(!existsSync(file("requests")));
+ writeFileSync(file("story.md"),cameraStory);
  writeFileSync(file("route.html"),readFileSync(file("route.html"),"utf8").replace("still:[","keep:["));
  const moving=spawnSync(process.execPath,[cli,"build","story.md","--preflight"],{cwd,encoding:"utf8"});
  assert.equal(moving.status,0,moving.stdout);
+ const chain=[0,"b2",2.3].map((at,i)=>({target:"#city",at,hold:0.8,keep:i<2}));
+ for(const flags of [[],["--only","trip"]]){
+   const sequence=cameraStory.split("spotlight:")[0]+"overlay: "+JSON.stringify({camera:chain})+"\n\nOne.\n\nTwo.";
+   const cramped=build(sequence,"short.mp4",flags);
+   assert.notEqual(cramped.status,0,cramped.stdout);
+   assert.ok(!existsSync(file("requests")),cramped.stdout);
+ }
+ for(const [at,until] of [["b2","b1"],["100%","b2"],["b1","0%"]]){
+   const reversed=cameraStory.split("spotlight:")[0]+"spotlight: "+JSON.stringify({target:"#city",at,until})+"\n\nOne.\n\nTwo.";
+   const backwards=build(reversed);
+   assert.notEqual(backwards.status,0,backwards.stdout);
+   assert.ok(!existsSync(file("requests")),backwards.stdout);
+ }
+ const fixedOverlap=cameraStory.split("spotlight:")[0]+'spotlight: {"target":"#city","at":"b1","until":"b2"}\n'+
+   'overlay: {"camera":[{"target":"p","at":0.2,"hold":0.8}]}\n\nOne.\n\nTwo.';
+ for(const story of [fixedOverlap,fixedOverlap.replace('"at":0.2','"at":"b2+0.5"')]){
+   const early=build(story);
+   assert.notEqual(early.status,0,early.stdout);
+   assert.ok(!existsSync(file("requests")),early.stdout);
+ }
  const replay=(source:string)=>'<html data-sc-page><script>window.renderAt=(t,clock)=>clock.direct(t,'+
    '[{id:"take",state:0,at:0}],()=>clock.take('+source+',{anchor:"click",at:0,duration:2,'+
    'log:{marks:{click:0},size:{width:100,height:100}}},{x:0,y:0,width:100,height:100}))</script></html>';
@@ -69,6 +95,16 @@ test("bad inputs never send speech and a late failure preserves the prior export
  assert.equal(ok.status,0,ok.stderr);
  const original=readFileSync(file("film.mp4")),report=readFileSync(file("film.report.json"));
  const video="## clip · video\nfile: film.mp4\n";
+ writeFileSync(file("film.mp4.marks.json"),JSON.stringify({trimmed:0,clicks:[],marks:{late:1.6,early:1.1}}));
+ const inverted=video+'spotlight: {"area":[0.1,0.1,0.3,0.3],"at":0,"slow":"stop"}\n'+
+   'overlay: {"pointer":[{"at":"@late","x":0.2,"y":0.2},{"at":"@early","x":0.3,"y":0.3}]}\n\nWait.';
+ for(const source of [inverted,inverted.replace('"@early"',"1.1")]){
+   for(const selection of [[],["--only","clip"]]){
+     const backwards=build(head+voice+source,"inverted.mp4",selection);
+     assert.notEqual(backwards.status,0,backwards.stdout);
+     assert.ok(!existsSync(file("requests")),backwards.stdout);
+   }
+ }
  const incoming=(kind:string)=>'transition: '+JSON.stringify({kind,element:"#card",duration:0.5})+"\n\nTwo.";
  for(const kind of ["morph","zoom","mask"]) {
    const r=build(head+voice+video+"\nOne.\n\n"+page+incoming(kind),"effects.mp4");
@@ -101,6 +137,29 @@ test("bad inputs never send speech and a late failure preserves the prior export
  mkdirSync(file("other.stills"));writeFileSync(file("other.stills/user"),"own");
  assert.equal(build(head+voice+page+"\nOne.","other.mp4").status,2);
  assert.equal(readFileSync(file("other.stills/user"),"utf8"),"own");
+ for(const cue of [{target:"#city",at:0.2},{area:[0.1,0.1,0.3,0.3],at:0.2,until:0.4}]){
+   for(const flags of [[],["--only","clip"]]){
+     const bad=build(head+voice+video+"spotlight: "+JSON.stringify(cue)+"\n\nWait.","camera.mp4",flags);
+     assert.notEqual(bad.status,0,bad.stdout);
+     assert.ok(!existsSync(file("requests")),bad.stdout);
+   }
+ }
+ // A forecast conflict on the first short phrase must not hide an
+ // impossible handoff or a rectangle extending past the video edge.
+ const first={area:[0.1,0.1,0.3,0.3],at:"b1",until:"b2"};
+ for(const [prefix,at,until] of [["",1.5,3.2],["",1.5,undefined],["from: 4\n",0.1,3.2],["freezeAt: 9\n",0.1,3.2]] as const){
+   const slow={area:first.area,at,until,slow:"stop"};
+   for(const flags of [[],["--only","clip"]]){
+     const bad=build(head+voice+video+prefix+"spotlight: "+JSON.stringify(slow)+"\n\nWait.","slow.mp4",flags);
+     assert.notEqual(bad.status,0,bad.stdout);
+     assert.ok(!existsSync(file("requests")),bad.stdout);
+   }
+ }
+ for(const cue of [[{...first,area:[0.9,0.1,0.3,0.3]}],[first,{area:first.area,at:"b2+0.5"}]]){
+   const bad=build(head+voice+video+"spotlight: "+JSON.stringify(cue)+"\n\nWait.\n\nGo.","camera.mp4");
+   assert.notEqual(bad.status,0,bad.stdout);
+   assert.ok(!existsSync(file("requests")),bad.stdout);
+ }
  // The fake transport supplies an almost silent constant sample. Speech evidence fails after encoding.
  const spoken=head+voice+page+"\nOne.\n\nTwo.";
  const count=()=>readFileSync(file("requests"),"utf8").trim().split("\n").length/2;

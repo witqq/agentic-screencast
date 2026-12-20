@@ -140,8 +140,9 @@ export async function mountScenePage(browser: Browser, scene: RenderScene,
         waitUntil: "load",
       });
     }
-    // Normalize cards for direct API callers so their reading time matches the rendered duration.
-    let staged = scene.overlay
+    // Binding inspection receives the normalized preview. Its provisional
+    // seconds have lost the speech anchors needed for spacing checks.
+    let staged = scene.overlay && options.inspect!=="bindings"
       ? { ...scene, overlay: parseOverlay(JSON.stringify(scene.overlay)) } : scene;
     // Шрифты темы — из набора, вшитыми в страницу; кадр снимается только после того, как они
     // загружены на латинице и кириллице, и слайд перемерен уже ими.

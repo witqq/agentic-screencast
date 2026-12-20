@@ -54,6 +54,8 @@ export async function preflightScenes(scenes: readonly (StageMaterial & {transit
   const browser = await chromium.launch();
   try {
     for (const scene of candidates) {
+      const label=scene.beats.length && scene.beats.every(beat=>beat.knownDuration!==undefined)
+        ? scene.id+"/measured audio" : scene.id;
       const full=film.scenes as Array<{id:string;transition?:Transition}>;
       const order=full.some(s=>s.id===scene.id)?full:scenes;
       const edges=editEdges(order,scene,film.selection);
@@ -71,7 +73,7 @@ export async function preflightScenes(scenes: readonly (StageMaterial & {transit
       } catch (error) {
         const missing = /sc-stage:(?:primitiveTarget|cameraTarget):([^\n]+)/u.exec((error as Error).message);
         if (!missing) {
-          problems.push(scene.id + ": " + (error as Error).message.split("\n")[0]);
+          problems.push(label + ": " + (error as Error).message.split("\n")[0]);
           continue;
         }
         sceneIssues.push({ scene: scene.id, target: missing[1]!, reason: "camera-target-missing" });
@@ -98,7 +100,7 @@ export async function preflightScenes(scenes: readonly (StageMaterial & {transit
             }
             return issues;
           }, { target: scene.target, dynamic: authoredMotion, cinematic: scene.cinematic !== undefined,
-            camera: [...new Set(scene.overlay?.camera?.flatMap(cue => cue.target ? [cue.target] : []) ?? [])] });
+            camera: [...new Set([...(scene.overlay?.camera??[]),...(scene.spotlight??[])].flatMap(cue => cue.target ? [cue.target] : []))] });
           sceneIssues.push(...targets.map(item => ({ ...item, scene: scene.id })));
         }
         const checks = await inspectSceneFocus(page, scene.id, authoredMotion);
@@ -124,7 +126,7 @@ export async function preflightScenes(scenes: readonly (StageMaterial & {transit
           else if (!row.ok) layout.push(scene.id + ": " + row.reasons.join(", "));
         }
       } catch (error) {
-        problems.push(scene.id + ": " + (error as Error).message.split("\n")[0]);
+        problems.push(label + ": " + (error as Error).message.split("\n")[0]);
       } finally {
         await context.close();
       }

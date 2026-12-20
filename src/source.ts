@@ -1122,7 +1122,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
         const overlay = missingMaterial ? s.fields.overlay
           .replace(/("area"\s*:\s*)"@[A-Za-z][\w-]*"/gu, '$1[0.1,0.1,0.2,0.2]')
           .replace(/("at"\s*:\s*)"@[A-Za-z][\w-]*(?:\s*[+-]\s*[\d.]+)?"/gu, '$1 0') : s.fields.overlay;
-        const layer = parseOverlay(overlay, overlayMoment(s.beats, s.fields, out.voice));
+        const layer = sourceOverlay(out,s,overlay);
         if (spec(s).video && s.fields.freezeAt === undefined && layer.loupe?.some(l => l.target))
           throw new Error(msg("build.loupeTarget",{id:s.id}));
       }
@@ -1523,6 +1523,16 @@ export function overlayMoment(beats: Beat[], fields: Record<string, string | und
   return (a) => anchorSeconds(a, starts.length ? starts : [0], duration, ends);
 }
 
+/** Source checks, pitch and input collection share the same provisional
+ * overlay. A take mark can still move when a spotlight retimes the clip. */
+export function sourceOverlay(source:Source,scene:RawScene,json:string):SceneOverlay {
+  const pending=source.takes?.get(scene.id)?.overlayTiming;
+  const timed=pending&&scene.fields.spotlight&&parseSpotlight(scene.fields.spotlight).some(cue=>cue.slow!==undefined);
+  return parseOverlay(json,overlayMoment(scene.beats,scene.fields,source.voice),{
+    source:timed?JSON.parse(pending.json):undefined,marks:pending?.marks
+  });
+}
+
 function previewCps(voice: Source["voice"]): number {
   const cps = Number((voice as { cps?: number } | null)?.cps);
   return Number.isFinite(cps) && cps > 0 ? cps : 15;
@@ -1639,7 +1649,7 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR,
       ...(material?.nativePortrait ? { nativePortrait: true } : {}),
       caption: s.caption,
       effects,
-      ...(f.overlay ? { overlay: parseOverlay(f.overlay, overlayMoment(s.beats, f, src.voice)) } : {}),
+      ...(f.overlay ? { overlay: sourceOverlay(src,s,f.overlay) } : {}),
       ...(overlayRaw ? { overlayRaw } : {}),
       // Глава начинается там, где её назвали полем, а заставка главы
       // называет её сама — своим надзаголовком или заголовком.
