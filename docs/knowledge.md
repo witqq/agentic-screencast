@@ -1,5 +1,7 @@
 # Find the knowledge for the creative question
 
+If a specialist process owns the result, [perform the requested operation there](workflows.md#delegated-production). For a demanding film, [map the scope and work in complete passages](workflows.md#work-in-complete-passages). Depth depends on the questions the film must resolve, even in a short scene.
+
 For a new film, identify [what the viewer brings and what should change](scenario-playbook.md#write-for-a-listener) before selecting a genre, shape or effect. Read the indicated passage. The short names below point to headings in the [topic index](../skills/agentic-screencast/references/topics.md). For revisions jump to the affected question below.
 
 | Viewer needs to | Read before drafting | Apply to this material |
@@ -21,7 +23,7 @@ To [compare takes by event](directed-scenes.md#compare-takes-by-event), align th
 
 To follow a value from one region to another, start with [shared scene time](directed-scenes.md#shared-scene-time). To follow a specific argument into a function and back, use [linked listings](directed-scenes.md#linked-listings). Keep the call visible as the implementation opens.
 
-For a draft or export, [read the cut in time order](workflows.md#read-the-cut-as-text). Compare a first retelling with the assignment before diagnosing a gap. A timeline may miss a gesture that carries the point.
+Before recording new material, [read the whole cut independently in sequence](workflows.md#read-the-cut-as-text). Ask for a prediction on a changed input before revealing the result of a mechanism. Compare the account with the original request. Verify actual timing after export. If an essential gesture cannot be judged from the timeline, obtain an independent visual assessment with permission for that material.
 
 For a custom map, interactive model or animation, use **page** and the [scene clock](directed-scenes.md#javascript-on-the-scene-clock). Keep positions stable while values change. Use **product-demo** when you need evidence of an actual interaction. For atmosphere or a silent poster, try **story**. A held image can earn more time than another effect.
 

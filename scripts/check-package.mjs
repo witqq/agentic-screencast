@@ -51,6 +51,10 @@ const required = [
   "example/technical-views/policy-story.md",
   "example/storytelling/night.html",
   "docs/knowledge.md",
+  "docs/directed-scenes.md",
+  "example/pages/linked.html",
+  "example/pages/call.html",
+  "example/pages/replay.html",
   "docs/workflows.md",
   "docs/technique-selection.md",
   "docs/directing.md",
@@ -112,7 +116,9 @@ try {
   const checkedWorkflow = JSON.parse(execFileSync(process.execPath, [checker, bundledGraph, repositoryGraph], {
     cwd: consumer, encoding: "utf8",
   }));
-  if (!checkedWorkflow.matches) throw new Error("Installed workflow differs from the release source");
+  if (checkedWorkflow.matches !== true || checkedWorkflow.status !== "current") {
+    throw new Error("Installed workflow differs from the release source");
+  }
   const binary = resolve(consumer, "node_modules/.bin/agentic-screencast");
   chmodSync(binary, 0o755);
   const version = execFileSync(binary, ["--version"], { cwd: consumer, encoding: "utf8" }).trim();
@@ -127,7 +133,13 @@ try {
   if (capture !== "function function") throw new Error("installed capture API is unavailable");
   writeFileSync(resolve(consumer, "page.mts"), `import { createPageTimeline, type AuthoredPageTimeline } from "agentic-screencast/page";
 const page: AuthoredPageTimeline = createPageTimeline(8);
-if (page.progress(4, 2, 6) !== 0.5) throw Error("Page timing unavailable");`);
+if (page.progress(4, 2, 6) !== 0.5) throw Error("Page timing unavailable");
+const phase = page.direct(2, [{ id: "hold", at: 0, state: 1, rate: 0 }]);
+const position = page.take(phase.source, {
+  log: { marks: { click: 1 }, size: { width: 800, height: 600 } },
+  at: 0, anchor: "click", duration: 5
+}, { x: 0, y: 0, width: 400, height: 300 });
+if (position.time !== 1) throw Error("Directed replay unavailable");`);
   execFileSync(process.execPath, [resolve(root, "node_modules/typescript/bin/tsc"), "--target", "ES2022", "--module", "NodeNext", "--strict", "page.mts"], { cwd: consumer });
   execFileSync(process.execPath, ["page.mjs"], { cwd: consumer });
   const source = resolve(installed, "example/story.md");
@@ -136,8 +148,9 @@ if (page.progress(4, 2, 6) !== 0.5) throw Error("Page timing unavailable");`);
     {cwd:consumer,encoding:"utf8"}));
   const checked = JSON.parse(execFileSync(binary, ["build",resolve(installed,"example/storytelling/story.md"),"--check"],{cwd:consumer,encoding:"utf8"}));
   if (checked.audio || checked.scenes[0]?.id !== "reply") throw new Error("Installed wordless page example is unavailable");
-  execFileSync(binary, ["new", "pitch", "--cinematic"], { cwd: consumer });
-  execFileSync(binary, ["build","story.md","--check"], { cwd: consumer });
+  execFileSync(binary, ["new", "pitch", "--cinematic", "--no-defaults"], { cwd: consumer });
+  const starter = JSON.parse(execFileSync(binary, ["build","story.md","--check"], { cwd: consumer, encoding: "utf8" }));
+  if (starter.voice.engine !== "stub") throw new Error("Installed starter selected a real voice");
   for (const topic of ["knowledge","workflows","directing","combinations","atlas","directed-scenes"]) {
     if (!readFileSync(resolve(installed,"docs",topic+".md"),"utf8").startsWith("# "))
       throw new Error("Missing knowledge file " + topic);

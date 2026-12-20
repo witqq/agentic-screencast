@@ -175,15 +175,19 @@ export function directScene<T>(time:number, duration:number, moment:(name:string
     overlay.dataset.scConnector="";
     overlay.style.cssText="position:fixed;inset:0;pointer-events:none";
     const line=document.createElement("div"),value=document.createElement("span");
-    line.style.cssText="position:absolute;height:2px;background:var(--sc-card-accent);transform-origin:left center";
+    line.style.cssText="position:absolute;translate:0 -50%;background:var(--sc-card-accent);transform-origin:left center";
     value.style.cssText="position:absolute;transform:translate(-50%,-50%);border-radius:var(--sc-sub-radius);padding:var(--sc-badge-pad-y) var(--sc-badge-pad-x);background:var(--sc-card-bg);color:var(--sc-card-ink);white-space:nowrap";
-    value.style.font="600 max(16px,1.55vw)/1.3 var(--sans,system-ui)";
+    value.style.font="600 max(16px,1.55vw)/1.3 var(--sans)";
     overlay.append(line,value);
     for(const side of ["left","right"]){
       const pin=document.createElement("i");
       pin.style.cssText="display:block;position:absolute;top:50%;width:0;height:0;"+side+":0";
       line.append(pin);
     }
+    // Size the gradient with a CSS border. A standalone page may supply only the palette.
+    const stroke=document.createElement("b");
+    stroke.style.cssText="display:block;border-top-style:solid;border-top-color:transparent;border-top-width:var(--rule-size,thin)";
+    line.append(stroke);
     const layer=fade?.parentElement;
     if(layer)layer.prepend(overlay);
     else {
@@ -211,7 +215,7 @@ export function directScene<T>(time:number, duration:number, moment:(name:string
   runtime.position=()=>{
     const {x,y,dx,dy}=endpoints();
     const bounds=overlay.getBoundingClientRect(), z=bounds.width/overlay.clientWidth;
-    Object.assign(line.style,{left:(x-bounds.x)/z+"px",top:((y-bounds.y)/z-1)+"px",
+    Object.assign(line.style,{left:(x-bounds.x)/z+"px",top:(y-bounds.y)/z+"px",
       width:Math.hypot(dx,dy)/z+"px",transform:"rotate("+Math.atan2(dy,dx)+"rad)"});
     value.textContent=link.value;
     const q=positionAlong(dx,dy);
@@ -220,7 +224,7 @@ export function directScene<T>(time:number, duration:number, moment:(name:string
   validateLink=()=>{
     const {x,y,dx,dy}=endpoints();
     const present=(el:HTMLElement)=>el.isConnected&&el.checkVisibility({opacityProperty:true,visibilityProperty:true});
-    if(!present(line)||!present(value)||value.textContent!==link.value||line.children.length!==2)
+    if(!present(line)||!line.offsetHeight||!present(value)||value.textContent!==link.value||line.children.length!==3)
       throw new Error(phase.id+": missing transfer");
     const start=line.children[0]!.getBoundingClientRect(),end=line.children[1]!.getBoundingClientRect();
     const chip=value.getBoundingClientRect();

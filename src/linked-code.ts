@@ -21,7 +21,7 @@ export function applyListings(phase:string, panels:readonly string[], cues:Recor
       [data-sc-listing]{font-family:var(--mono);background:var(--code-bg);color:var(--code-ink);font-variant-ligatures:none}
       [data-sc-listing] [data-sc-row]{display:block;white-space:pre}
       [data-sc-listing] [data-sc-row]:is([hidden],[data-sc-folded]){display:none}
-      [data-sc-listing] [data-sc-row]::before{content:attr(data-sc-row);display:inline-block;min-width:2ch;text-align:right;padding:0 1.25ch;color:var(--code-gutter)}
+      [data-sc-listing] [data-sc-row]::before{content:attr(data-sc-row) " ";display:inline-block;box-sizing:content-box;width:var(--sc-row-width);text-align:right;padding:0 var(--space-s);color:var(--code-gutter)}
       [data-sc-listing] [data-sc-current]{background:var(--code-bar)}
       [data-sc-listing] [data-sc-current][data-sc-primary]{box-shadow:var(--code-hl-shadow)}
       ::highlight(sc-linked){background-color:var(--code-line);text-decoration:underline}
@@ -33,6 +33,9 @@ export function applyListings(phase:string, panels:readonly string[], cues:Recor
     const panel=lookup(id),cue=cues[id];
     panel.dataset.scListing="";
     const rows=[...panel.querySelectorAll<HTMLElement>("[data-sc-row]")];
+    // Include folded rows so reopening one never shifts the code column.
+    const digits=rows.reduce((max,row)=>Math.max(max,row.dataset.scRow!.length),1);
+    panel.style.setProperty("--sc-row-width",(digits+1)+"ch");
     const visible=new Set(cue?.show);
     for(const name of visible)if(!rows.includes(lookup(name)))fail(id,"unknown visible row");
     for(const row of rows){

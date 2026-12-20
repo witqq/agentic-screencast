@@ -1,16 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium } from "playwright";
-import { readFileSync } from "node:fs";
-import { createPageTimeline, frameSubjects, projectRect } from "../../page.js";
-import { directScene } from "../../direction.js";
+import type { createPageTimeline } from "../../page.js";
 
 test("linked scene rewinds a transfer and detects contradictory or moving objects",async t=>{
   const browser=await chromium.launch();
   t.after(()=>browser.close());
   const page=await browser.newPage();
-  await page.setContent(readFileSync("example/pages/linked.html","utf8"));
-  await page.addScriptTag({content:frameSubjects.toString()+"\n"+projectRect.toString()+"\n"+directScene.toString()+"\n"+createPageTimeline.toString()+"\nwindow.api=createPageTimeline(8);"});
+  // Exercise the standalone module with its actual imports, without opening a listener.
+  await page.route("**", route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==="/linked.html")return route.fulfill({path:"example/pages/linked.html"});
+    if(/^\/[\w-]+\.js$/.test(path))return route.fulfill({path:"dist"+path});
+    return route.abort();
+  });
+  await page.goto("https://example.invalid/linked.html");
+  await page.addStyleTag({content:":root{--sc-card-bg:Canvas;--sc-card-ink:CanvasText;--sc-card-accent:Highlight}"});
+  await page.evaluate("import('/page.js').then(module=>{window.api=module.createPageTimeline(8)})");
   const seek=(at:number)=>page.evaluate((time)=>{
     const host=window as unknown as {api:ReturnType<typeof createPageTimeline>};
     (window as unknown as {renderAt:(at:number,api:typeof host.api)=>void}).renderAt(time,host.api);
@@ -43,6 +49,13 @@ test("linked scene rewinds a transfer and detects contradictory or moving object
   assert.deepEqual(witness[0]!.slice(0,3),witness[3]!.slice(0,3));
   const first=await seek(2.5);
   assert.equal(first.link,"10 kg");
+  const line=page.locator("[data-sc-connector] div");
+  assert.ok(await line.evaluate(el=>el instanceof HTMLElement&&el.offsetHeight>0));
+  await page.evaluate(()=>document.documentElement.style.setProperty("--rule-size","7px"));
+  await seek(2.5);
+  assert.equal(await line.evaluate(el=>el instanceof HTMLElement&&el.offsetHeight),7);
+  await page.evaluate(()=>document.documentElement.style.removeProperty("--rule-size"));
+  await seek(2.5);
   assert.equal(await page.evaluate(()=>{
     const main=document.querySelector("main")!;
     const label=document.querySelector<HTMLElement>("[data-sc-connector] span")!;

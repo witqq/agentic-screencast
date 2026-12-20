@@ -25,6 +25,20 @@ test("the call keeps its second kg when route opens and syntax spans survive a r
         }),time);
       };
       assert.deepEqual((await at(1)).text,["route(kg)"]);
+      const order=page.locator('[data-sc-object="order"]');
+      for(const number of [9,99,999,8]){
+        await order.evaluate((panel,n)=>{
+          panel.querySelectorAll<HTMLElement>("[data-sc-row]").forEach((row,i)=>row.dataset.scRow=String(n+i));
+          panel.style.setProperty("--space-s",n===9?"initial":"");
+        },number);
+        await at(1);
+        const left=await order.evaluate(panel=>[...panel.querySelectorAll("[data-sc-row]")].map(row=>{
+          const range=document.createRange();
+          range.selectNodeContents(row.firstChild!);
+          return range.getBoundingClientRect().left;
+        }));
+        assert.equal(left[0],left[1]);
+      }
       const fn=page.locator("section i").nth(1);
       for(const css of ["display:none","opacity:0","visibility:hidden","font-size:4px"]){
         await fn.evaluate((node,value)=>node.style.cssText=value,css);

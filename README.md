@@ -14,7 +14,7 @@ Start with the [Agentic Screencast skill](skills/agentic-screencast/SKILL.md), t
 
 The skill points to the [production route](docs/workflows.md) for a standalone or delegated film, a revision, or verification. You can ask Claude Code or Codex to install it and make a one-minute film about your export feature.
 
-With Moira connected, the skill [checks the workflow against this repository](docs/workflows.md#use-moira-when-connected) and runs `moira/agentic-screencast-video`. The npm package includes the [definition](skills/agentic-screencast/agentic-screencast-video.json) and its version check. Standalone production is available without Moira.
+For a standalone film, revision or export check, an agent connected to Moira [verifies and runs](docs/workflows.md#use-moira-when-connected) `moira/agentic-screencast-video` unless the caller opts out. The npm package includes its [definition](skills/agentic-screencast/agentic-screencast-video.json) and checker. Local production works without Moira. When another workflow owns the result and needs only a recording, build or inspection, [perform the operation there](docs/workflows.md#delegated-production).
 
 ## Install
 
@@ -39,7 +39,7 @@ agentic-screencast build story.md --out video.mp4
 
 Read the JSON result. `ready` means the technical checks passed. `draft` means a selection, timing voice, or unresolved finding. `blocked` requires a correction before delivery. A file left by an interrupted build or a previous run is never proof of success. Keep the report, original source, material and subtitles together. A build does not establish that the viewer can follow the argument.
 
-- Read `timeline` for the whole sequence. It separates planned moves, sampled text before encoding, and changes measured on the export. Read `audience` alone for independent comprehension. Missing observations describe a limit of the evidence. Neither file is a transcript.
+- Read `timeline` for the whole sequence. It separates planned moves, sampled text before encoding, and changes measured on the export. For independent reading, share viewer-facing excerpts of `audience` in order, withholding later answers. Reuse the draft reading where the meaning is unchanged. Missing observations limit the evidence. Neither file is a transcript.
 - Fix the named location and repeat the same build. Reuse shared data for recurring labels. Warnings are observations. If a listed editorial exception is intentional, pass `--accept <returned-key>` with the exact returned value. Unlisted problems, missing permission and invalid exports cannot be waived.
 - When cost or output settings matter, `build story.md --check` gives a read-only preview. Before sending words to a network provider obtain permission to send and spend. Only then add `--allow-paid`. Treat a request of uncertain outcome as potentially paid. Confirm usage and permission for a possible second charge before adding the returned `--retry` token. Never retry by changing the cache or rewriting a line to defeat this protection. External programs and pages must be trusted.
 - A timing draft uses `voice: {"engine":"stub"}`. Use `--narration silent` with stub for a deliberately silent film. Use `--narration spoken` with a real voice for measured speech. Voice text comes from the script. A matching audio sample cannot confirm pronunciation.
