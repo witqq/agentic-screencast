@@ -111,6 +111,8 @@
 
       // 4. Отложенные колбэки анимации.
       flushRaf(now);
+      // Resolve transfer endpoints after the camera and layout have reached this frame.
+      window.__scDirection?.position?.();
     },
     async settle(render) {
       if (settling) throw new Error("Overlapping model renders");

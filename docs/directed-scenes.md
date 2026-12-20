@@ -293,3 +293,95 @@ Choose `composition kind="layers"` for responsibility boundaries. Give each laye
 Choose `composition kind="swimlane"` for a handoff between owners. Give each participant a named group and place its successive steps down that lane. Several lanes sit side by side where space permits. Use a labeled connection for a persistent relation. To demonstrate one actual transfer, bind a single transfer or trace to the corresponding event. Let the reader inspect the finished state at rest.
 
 The Report example `examples/directed-change-event/technical-views/dispatch.md` shows the same queue and worker both ways. A Screencast report scene can select either composition by its ID.
+
+## Shared scene time
+
+Copy [linked.html](../example/pages/linked.html) next to `story.md`. Save this scenario and run `agentic-screencast build story.md --out film.mp4`. To see the same decision in code, copy [call.html](../example/pages/call.html) and replace the page name.
+
+```md
+# At the limit
+audio: false
+voice: {"engine":"stub"}
+
+## parcel · page
+page: linked.html
+duration: 8
+zoom: 1
+spotFrom: none
+fade: none
+```
+
+For a trusted `<html data-sc-page>` use `timeline.direct(t, phases, paint)` in `window.renderAt(t, timeline)`. Start with [a transfer and its return](../example/pages/linked.html) in an eight-second page with zoom 1, no fade and no automatic spot. Preserve stable object IDs across episodes. Keep the sender in view while expanding a receiver. If an ordinary still explains the relationship, keep it still.
+
+```js
+const phases = [
+  { id: "request", at: 0, focus: "a", state: "sent" },
+  { id: "handoff", at: "deliver", focus: "b", sync: ["result"],
+    link: { from: "a", to: "b", value: "10 kg", duration: 1 },
+    rate: 0, state: "received" }
+]
+window.renderAt = (t, timeline) => timeline.direct(t, phases, ({ state, id }) => {
+  const result = document.querySelector("output")
+  result.dataset.scState = id
+  result.textContent = state
+})
+```
+
+Name visible nodes with `data-sc-object`, here `a`, `b` and `result`. Use a unique letter-led ID with letters, digits, dot, underscore or dash. Style `[data-sc-primary]` for the one leading focus. Declare `keep` for context and `still` for fixed landmarks. If a speech `@focus` or `@hold` is active, use the same leading element. Reserve enough space between endpoints for the moving label. A separate `data-sc-attention="active"` flags an independently active object for conflict detection. An object in `sync` must expose the current phase in `data-sc-state` from its actual state update. To reveal a panel only in particular phases list their IDs in `data-sc-show`. Avoid CSS that overrides hidden. Include an explicit `read` duration in seconds when the focus must stay still. The transfer label travels once between the measured endpoints. The line and label share the stage fade on entry and exit. On a standalone page the transfer sits above the content. Use `--sc-card-accent`, `--sc-card-bg` and `--sc-card-ink` to fit the palette.
+
+Phase starts increase strictly from zero. A string resolves a named speech moment. Each paint receives state, id, presentation time, elapsed seconds, progress, start, end and source seconds. Use `source` to repeat an earlier interval and `rate` for slow motion or a freeze. Otherwise the source clock continues from the preceding interval at normal speed. Compute all changing areas from that input. For a clipped plane with a stationary sibling use `views: { diagram: { x: 16, y: 0, scale: 1.1, move: 0.4 } }`. Put `data-sc-object="diagram"` on the inner plane. Translation uses CSS pixels from the top left. Omitted planes return home. Allow the camera to stop before reading. The declared read interval must fit between the end of local movement and the next phase, outside entrance and exit fades and the frames used by adjacent transitions. For a joint only its share of each side counts. For example, a 6.2 second page with a one second outgoing whip leaves only 0.2 seconds for a reader starting at second five. Extend the page, shorten the transition or move the explanation earlier. Check both the predicted and the measured timeline. Keep the ongoing position explicit in the next phase.
+
+Use `build story.md --preflight` on trusted material to inspect the estimated directions without synthesis or export. This generates working files and runs pages and providers. The `pronunciation` list flags changed lines and lines with Latin letters or digits. Check the actual words with `speechPlan`. A normal build checks the measured page before encoding. The report includes `measuredDirections` and frame observations. The technical timeline lists phase changes and source time. Missing endpoints, detected obstruction, detached transfers and state mismatches block production. Obstruction checks sample five points per required object, including non-interactive opaque backgrounds and media boxes. The stage’s own fade is accounted for in reading time. Other opaque overlays are still checked during the fade. Transparent image regions can trigger a false alarm and small overlays or translucent paints may escape detection. Geometry, declared states and sampled timing cannot establish semantic correctness or guarantee every encoded pixel. Keep labels and diagnostic IDs free of secrets.
+
+## Linked listings
+
+Open [the call example](../example/pages/call.html) as an eight-second page in Screencast. The first shot asks which argument passes into the function. At two seconds, keep the second `kg` in `log(kg, route(kg))` while the parameter appears. Move the value to the new line, hold for the comparison, then fold the implementation down to its return. Change the input or compare two versions side by side using distinct panel and row IDs with the same initial values.
+
+Give each panel a unique `data-sc-object`. Give each source line its own `data-sc-object` and a `data-sc-row` with the original line number. Keep syntax spans inside each row. Use the theme's `--code-kw`, `--code-fn` and related colours. Add this phase to `clock.direct` after the opening phase. Replace 2 with a named speech moment when narration owns the timing.
+
+```js
+{ id:"send", at:2, state:10, focus:"arg",
+  listings:{order:{line:"call",expression:"kg",occurrence:2},
+            router:{line:"arg",expression:"weight"}},
+  link:{from:"call",to:"arg",value:"10",duration:1} }
+```
+
+Each panel can mark a range. Only the leading row takes focus. Keep the same cue in the next phase to retain an argument. Omit expression for the whole line. A repeated expression requires a one-based occurrence. To fold a panel, set `show:["result"]` alongside `line:"result"`. Omission opens all rows allowed by their own visibility and `data-sc-show`. Use stable IDs across phases and reserve the CSS highlight name `sc-linked`.
+
+The timeline records UTF-16 offsets with an exclusive end. The observer checks actual highlight membership, token visibility, sampled geometry and minimum text box height in CSS pixels after transforms (default 16, configurable per cue via `minPixels`). A box cannot establish contrast or adequate reading time. Check those separately. For a single existing target use the usual hold instead.
+
+## Compare takes by event
+
+Use [the eight-second reconstruction](../example/pages/replay.html) to separate the initial action, a paused replay and half-speed explanation. The two inputs occur at seconds 1 and 3 of their own recordings. Align those events, keeping the response delays different. Compare the same input and environment and check whether instrumentation changes the delay. A reconstructed state only illustrates a mechanism. Use real observations for measured claims.
+
+While capturing, register an application event when it occurs. For example, an application can record the following data in its own event handler.
+
+```js
+const {x,y,width,height} = button.getBoundingClientRect()
+events.push({name:"apply", at:performance.timeOrigin+performance.now(),
+  rect:[x/innerWidth,y/innerHeight,width/innerWidth,height/innerHeight]})
+```
+
+Read that browser array into `entries` and call `await take.events(entries)` before `finish()` or before returning from the `recordTake` callback. Keep a stable viewport and unique names. Use browser epoch milliseconds, a normalized visible box or no box, and no private data. Use `trimStart:false` when the initial state matters. Imported events must survive the cut. Names join ordinary marks in the sidecar, in seconds after trimming. The build never automatically re-records a take with imported events. Use a replay overlay. Repeating real input still needs authorization.
+
+For local footage replace each section in the example with a muted preloaded video such as `<video muted preload="auto" data-sc-object="one" src="a.webm"></video>`. Keep each original object ID and `keep` entry. Use a local source supported by Chromium. From each sidecar copy only `marks`, `size`, `recordedSize`, `nativeScale` and `rects` into the corresponding log. Keep private script arguments and paths out of the page. Supply the actual duration. Remove reconstruction labels and label replays accurately. The common source time comes from `direct`. Pass it to `clock.take(source,track,output)` where track.at is the shared source second for track.anchor. Set `video.dataset.scTake=String(position.time)` on every seek. The stage pauses each source and waits for the requested time before sampling. The direction samples in the build report include element times. This cannot prove decoded frame contents.
+
+Use position.age to trigger the overlay relative to track.mark (defaults to anchor). Position.box projects the recorded rectangle through a centred contain fit. Keep the overlay separate with pointer events disabled. A fixed rectangle describes the event instant only. Re-sample moving subjects. The encoder pads right and bottom. `capturePage` reads Chromium's pixel scale. If you supply `nativeScale` explicitly, use the browser's actual recording scale. `recordTake` supplies its launch scale. Older logs without recordedSize assume a file the size of the viewport. Verify those dimensions before using a box. Keep the chosen interval inside every source, including after pauses and slowdown.
+
+Set both tracks' `anchor` to the name you actually imported, for example `"apply"`. Use the same `at` for both tracks and allow enough footage before the anchor. Replace the illustrative delays in the two article labels with verified observations or remove the numbers. For example, a click at second 1 in A and second 3 in B with `at:1` maps source second 2 to seconds 2 and 4 respectively. If the recordings contain different inputs, do not attribute their timing difference to the code alone.
+
+Copy `replay.html` next to `story.md` and use this silent scenario. Run `agentic-screencast build story.md --out replay.mp4`. The pause deliberately holds the click for comparison.
+
+```markdown
+# Compare delays
+audio: false
+voice: {"engine":"stub"}
+
+## replay · page
+page: replay.html
+duration: 8
+zoom: 1
+spotFrom: none
+fade: none
+stills: 0.5 | 2 | 3 | 5.5 | 7.5
+```

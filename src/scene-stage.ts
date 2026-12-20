@@ -8,7 +8,7 @@ import { estimatedSpeech, timedOverlay } from "./scene-timing.js";
 import type { Device } from "./device.js";
 import type { Beat, Captions, Pitch } from "./source.js";
 
-type StageBeat = Pick<Beat, "text" | "moment" | "focus" | "speech">;
+type StageBeat = Pick<Beat, "text" | "moment" | "focus" | "speech"> & {knownDuration?:number};
 export type StageFilm = Pick<Pitch, "frame" | "reframe" | "theme" | "safe" | "progress" | "captions" | "emoji" | "dir" | "tail" | "previewCps" | "providers"> & {
   scenes: Parameters<typeof layerSafe>[0]["scenes"];
 };
@@ -72,10 +72,10 @@ export function stageScene(
 }
 
 export function approximateScene(scene: StageMaterial, film: StageFilm, directory: string,
-  options: { codeStyle?: boolean; bindingsOnly?: boolean } = {},
+  options: { codeStyle?: boolean; inspectTiming?:boolean } = {},
 ) {
   const timing = estimatedSpeech(scene.beats, scene.speechAt, film.previewCps);
-  const overlay = options.bindingsOnly ? scene.overlay : timedOverlay(scene, timing).overlay;
+  const overlay = timedOverlay(scene,timing,0,options.inspectTiming===false?scene.beats:undefined).overlay;
   const duration = scene.cinematic !== undefined && scene.duration !== undefined ? scene.duration
     : Math.max(scene.duration ?? (scene.beats.length ? 0 : 6), timing.spoken + (scene.tail ?? film.tail ?? 0.4),
     overlay ? overlayEnd(overlay) + 0.25 : 0);
@@ -84,5 +84,5 @@ export function approximateScene(scene: StageMaterial, film: StageFilm, director
     ...assetsForCheck({ ...scene, overlay }, directory, film, "inspect"),
     ...(position && position !== "auto" ? { captionPos: position } : {}),
   });
-  return { ...scene, ...stage, overlay, codeStyle: options.codeStyle ? 1 : undefined };
+  return { ...scene, ...stage, ...timing, overlay, codeStyle: options.codeStyle ? 1 : undefined };
 }

@@ -63,7 +63,7 @@ element's rectangle, so a mark or a focus on the video can aim at it by
 name. The marks file keeps what the edit needs without measuring: the
 clicks, the cursor's path ("path"), every action with its kind, start, end
 and element rectangle ("actions": click, type, press, drag, range, hover)
-and the marks' rectangles ("rects"), all in frame fractions and seconds
+and the marks' rectangles ("rects"), all in viewport fractions and seconds
 from the recording's zero. Clicks and the cursor path survive page navigation
 on that same timeline; trimming empty starting frames shifts them with the marks.
 "cameraMoves" records the start and end of
@@ -83,10 +83,9 @@ focused action — it stands while the cursor stays in its middle and glides
 after it when it leaves.
 "follow":"cursor" on a hand-authored overlay.camera move over a take
 starts following after that move, even when the pointer is outside its named
-area. A camera over a take is performed by the browser, not by stretching the
-video: when every move of a video scene's overlay.camera, spotlight or
+area. The browser can perform a camera move when every move of a video scene's overlay.camera, spotlight or
 autoZoom names an area and none follows the cursor (no speed, freezeAt,
-device, cover fit or vertical reframe on the scene), the build re-runs the
+device, cover fit or vertical reframe on the scene). For eligible takes the build re-runs the
 script that recorded the take (the marks file keeps its path, arguments and
 folder) with the scene's camera, anchored to the take's marks, and uses
 <take>.<scene>.cam.webm. Small text stays sharp at any push-in; an
@@ -112,6 +111,13 @@ then build the scenario to MP4. A runnable local example is packaged at
 example/live-capture.mjs. capturePage(page, { output }) also attaches to an
 existing Playwright page without owning its browser.
 
+When re-recording a single take, recordTake skips other takes' prepare and
+action callbacks and reuses their existing files. A script that attaches
+capturePage to a different take during this run will stop the re-recording.
+Use one script per attached take when you want a live camera. The whole
+script runs again, so keep code outside the callbacks safe to repeat.
+With viewport:null pass the output size and keep the actual window stable.
+
 A take is recorded at the page's viewport size in CSS pixels. A phone
 layout needs its small CSS width, so give recordTake a scale — device pixels
 per CSS pixel: recordTake({ viewport: { width: 432, height: 768 }, scale: 2.5 })
@@ -128,3 +134,14 @@ cursor, clicks, key caps and focus in that theme — use the theme of the scene
 that will show the take, since they are baked into its pixels; the marks file
 records it and the source check names a take shown under another theme. withFocus and
 focus take scale 1.2–3.
+
+To compare response times, record each browser event at its source and call
+await take.events(entries) before finish. Each entry has a unique letter-led name
+(letters, digits, underscore or dash), at in browser epoch milliseconds
+(performance.timeOrigin + performance.now()) and optionally rect as normalized
+[x,y,width,height] in a stable viewport. The batch must fit the capture interval.
+Avoid names already used by marks. Use trimStart:false to preserve early events.
+The journal records event names, time marks, viewport size, recordedSize,
+nativeScale and rectangles. Automatic camera re-recording is disabled when
+events were imported or the encoder padded the viewport. See Compare takes by
+event in docs/directed-scenes.md for the replay recipe.

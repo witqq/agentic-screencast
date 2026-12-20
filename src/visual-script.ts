@@ -36,7 +36,7 @@ export async function visualScript(path: string, input: Source, options: {
   const pitch = toPitch(source);
   const speech = speechPlan(source, options.voice);
   const estimated = speech.scenes.map(({ beats }, index) => estimatedSpeech(beats, pitch.scenes[index]!.speechAt,
-    Number(voice?.cps ?? pitch.previewCps ?? 15)));
+    Number(voice?.cps)));
   const timeline = pitch.cinematicFilm && planCinematicFilm(pitch.cinematicFilm, receipt
     ? cinematicMeasuredTiming(receipt.beats)
     : Object.fromEntries(selected.map((s, i) => [s.id, estimated[i]!.ends.map((end, k) =>

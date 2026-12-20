@@ -98,6 +98,7 @@ function whyFfmpeg(e: unknown): string {
 
 export const recorded: VoiceEngine = {
   name: "recorded",
+  recording: requireRecording,
 
   /**
    * Голосов этот движок не перечисляет, и договор такой ответ допускает

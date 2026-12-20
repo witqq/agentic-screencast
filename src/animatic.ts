@@ -8,7 +8,8 @@ import { generate } from "./generate.js";
 import { cinematicEvent, cinematicMeasuredTiming, planCinematicFilm, selectCinematicScenes, type CinematicFilm } from "./cinematic.js";
 import { marksOf } from "./marks.js";
 import { parseSource } from "./source.js";
-import { buildAudioEnabled, readBuildFlag, resolveBuildVoice } from "./build-options.js";
+import { buildAudioEnabled, readBuildFlag, readVoiceRetry, resolveBuildVoice } from "./build-options.js";
+import { engineFor } from "./voice/index.js";
 import { narrationMode } from "./narration.js";
 import { durationFrames } from "./assemble.js";
 import { mediaDuration } from "./video-material.js";
@@ -81,6 +82,7 @@ interface BuildReport {
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  const retry=readVoiceRetry(args);
   const source = readBuildFlag(args, "source") ?? args.find(value => value.endsWith(".md"));
   if (!source) throw new Error("animatic --source <film.md> [--scene id] [--narration silent|spoken]");
   const path = resolve(source);
@@ -103,10 +105,12 @@ async function main(): Promise<void> {
   const build = spawnSync(process.execPath, [resolve(dirname(fileURLToPath(import.meta.url)), "build.js"),
     "--pitch", prepared.pitchFile, "--out", full, "--voice-json", JSON.stringify(voice),
     ...(args.includes("--allow-paid") ? ["--allow-paid"] : []),
-    ...(readBuildFlag(args,"retry") ? ["--retry",readBuildFlag(args,"retry")!] : []),
+    ...(retry ? ["--retry",retry] : []),
     ...(narration ? ["--narration", narration] : [])], {
     encoding: "utf8", maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, AGENTIC_SCREENCAST_HOME: home, AGENTIC_SCREENCAST_NO_LIVE_CAMERA: "1" },
+    // Keep local previews in place. Paid requests share build's cache and receipts.
+    env: { ...process.env, ...(engineFor(voice).credential?{}:{AGENTIC_SCREENCAST_HOME:home}),
+      AGENTIC_SCREENCAST_NO_LIVE_CAMERA: "1" },
   });
   if (build.error) throw build.error;
   if (build.status !== 0) {

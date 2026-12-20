@@ -56,7 +56,7 @@ The skill selects the [production route](workflows.md) and points to the knowled
 so simply ask the agent, for example: *"Install the Agentic Screencast skill from
 skills/agentic-screencast in this repository and make a one-minute film about our export with it."*
 
-With Moira connected, the agent [verifies the workflow](workflows.md#use-moira-when-connected) and uses `moira/agentic-screencast-video`. The npm package includes the [definition](../skills/agentic-screencast/agentic-screencast-video.json) and its checker. Standalone production is available without Moira.
+For a standalone film, revision or export check, an agent connected to Moira [verifies and runs](workflows.md#use-moira-when-connected) `moira/agentic-screencast-video` unless the caller opts out. The npm package includes its [definition](../skills/agentic-screencast/agentic-screencast-video.json) and checker. Local production works without Moira. When another workflow owns the result and needs only a recording, build or inspection, [perform the operation there](workflows.md#delegated-production).
 
 The universal core lives in `src/`. The scenarios, snapshots, recordings and commands of a
 particular film belong to the external consumer project; this repository does not store them.
@@ -104,12 +104,14 @@ already painted into the take. Clicks and the cursor path keep one recording tim
 across page navigation, including after empty starting frames are trimmed.
 A scenario addresses a moment or element as `@name`;
 `build --check` accounts for camera motion when looking for an unexplained screen change.
-The marks file also names the script that recorded the take. A camera over the
+For repeatable recordings the marks file can also name the script that recorded the take. A camera over the
 take in a video scene is then performed by the browser: the build re-runs that
 script with the scene's camera anchored to the take's marks and uses the
 re-recording `<take>.<scene>.cam.webm`, so small text stays sharp in a push-in;
 an unchanged camera does not re-record. The conditions and the fallback are in
 `references/capture.md`.
+
+To [compare takes by event](directed-scenes.md#compare-takes-by-event), call `await take.events(entries)` with browser timestamps before finishing the take. A take with imported events or viewport padding uses the recording for camera moves. Use `timeline.take` or the `takePosition` export of `agentic-screencast/page` to map the shared source time to each clip.
 
 ## Composing local footage in Node.js
 
@@ -143,7 +145,9 @@ The promise resolves with frame `count`, scheduled effect times in `accents`, op
 |---|---|---|
 | `AGENTIC_SCREENCAST_HOME` | data directory: sound and frame cache, voice recordings, default output | `./.agentic-screencast` |
 | `FFMPEG` | path to ffmpeg, if the one shipped as a dependency does not suit you | from `node_modules` |
-| `OPENAI_API_KEY` | OpenAI project key with Realtime API access | — |
+| `OPENAI_API_KEY` | OpenAI project key with access to the selected Realtime or Live model | — |
+| `AGENTIC_SCREENCAST_NO_DEFAULTS` | Set to `1` to skip personal starter choices in `new` | — |
+| `AGENTIC_SCREENCAST_VOICE_JOBS` | Concurrent OpenAI recordings per build, integer 1–4 in the process environment | 1 |
 | `CLOUD_KEY` | Yandex SpeechKit service account API key | — |
 | `SPEECHKIT_REQUEST_INTERVAL_MS` | minimum pause after a SpeechKit response body completes, milliseconds, integer 0–60000; environment or `.env` | `0` |
 | `SPEECHKIT_MAX_ATTEMPTS` | total attempts for SpeechKit HTTP 429, integer 1–5; environment or `.env` | `3` |
@@ -219,7 +223,7 @@ agentic-screencast build story.md --out video.mp4
 
 Read the JSON result. `ready` means the technical checks passed. `draft` means a selection, timing voice, or unresolved finding. `blocked` requires a correction before delivery. A file left by an interrupted build or a previous run is never proof of success. Keep the report, original source, material and subtitles together. A build does not establish that the viewer can follow the argument.
 
-- Read `timeline` for the whole sequence. It separates planned moves, sampled text before encoding, and changes measured on the export. Read `audience` alone for independent comprehension. Missing observations describe a limit of the evidence. Neither file is a transcript.
+- Read `timeline` for the whole sequence. It separates planned moves, sampled text before encoding, and changes measured on the export. For independent reading, share viewer-facing excerpts of `audience` in order, withholding later answers. Reuse the draft reading where the meaning is unchanged. Missing observations limit the evidence. Neither file is a transcript.
 - Fix the named location and repeat the same build. Reuse shared data for recurring labels. Warnings are observations. If a listed editorial exception is intentional, pass `--accept <returned-key>` with the exact returned value. Unlisted problems, missing permission and invalid exports cannot be waived.
 - When cost or output settings matter, `build story.md --check` gives a read-only preview. Before sending words to a network provider obtain permission to send and spend. Only then add `--allow-paid`. Treat a request of uncertain outcome as potentially paid. Confirm usage and permission for a possible second charge before adding the returned `--retry` token. Never retry by changing the cache or rewriting a line to defeat this protection. External programs and pages must be trusted.
 - A timing draft uses `voice: {"engine":"stub"}`. Use `--narration silent` with stub for a deliberately silent film. Use `--narration spoken` with a real voice for measured speech. Voice text comes from the script. A matching audio sample cannot confirm pronunciation.
@@ -270,13 +274,15 @@ Choose a heading for a single scene. You can also use `new pitch --title "Your t
 For a working example, run the following in a fresh directory. It tells a bakery's story with local pages and a timing stub. The film asks how much bread has to sell at half price to match the evening's usual revenue. See [Cinematic scenes](cinematic.md) or `docs/cinematic.md` for the whole field guide.
 
 ```sh
-agentic-screencast new pitch --cinematic
+agentic-screencast new pitch --cinematic --no-defaults
 agentic-screencast build --check story.md --only value
 agentic-screencast frames --source story.md --scene value --at result --out price.png
 agentic-screencast animatic --source story.md --scene value
 ```
 
 The starter writes story.md. Choose --cinematic for motion scenes. Edit the words and the supplied HTML.
+
+`new` reads [starter preferences](../skills/agentic-screencast/references/vertical.md#personal-starter-settings) from `~/.config/agentic-screencast/defaults.json`. Override fields with `--lang`, `--format`, `--zone`, `--captions-json` and `--voice-json`. Use `--no-defaults` for template choices. A voice preference does not grant spending permission.
 
 Save this example as `price.md` beside the generated film. It uses the same page. Inspect the second beat with `agentic-screencast frames --source price.md --scene value --at @change --out total.png`.
 
@@ -452,11 +458,15 @@ A named `freezeAt: @saved+0.25` follows the frame a quarter second after the rec
 retiming from `speed` or `spotlight.slow`. The camera uses the same scene layout in both
 commands. A speech anchor in `spotlight.slow` can move a stop and change which frame the
 preview selects when estimated speech differs from the build. Use `frames --timing-from film.mp4`
-to retrieve the exported frame. Inside a device, the camera and `spotlight` take clip fractions. Ordinary marks with numeric `area` and stickers with `point` take frame fractions. For `"area":"@box"` the compiler places the recorded element on the device screen using the take size in the marks file. Outside a device the compiler applies `fit`. Preparation fails when a named rectangle has no recorded size or lies entirely outside the take or crop. Keep the viewport and recorded file at the same aspect ratio. A mismatch leaves the location of the content uncertain and the recording is rejected for these targets. Automatic zoom ignores clicks outside the picture. Change the crop or choose another target. Loupes sample the camera position at their start. Keep the shot steady while a lens is active. When its target is entirely outside at that instant the build omits the lens and reports the missing area. With capture marks, `autoZoom: true` also works with `speed`. The camera follows the retimed recording. Inspect the result near each slowed action or hold.
+to retrieve the exported frame. Inside a device, the camera and `spotlight` take clip fractions. Ordinary marks with numeric `area` and stickers with `point` take frame fractions. For `"area":"@box"` the compiler places the recorded element on the device screen using the take size in the marks file. Outside a device the compiler applies `fit`. Preparation fails when a named rectangle lacks viewport dimensions in the marks file or lies entirely outside the take or crop.
+
+With both `size` (viewport) and `recordedSize` (encoded frame) in the marks file, Screencast accounts for the capture scale and padding on the right or bottom. The video must match the aspect ratio of `recordedSize`, even when the viewport has different proportions. When only `size` is present, the video must have the viewport’s aspect ratio. A mismatch blocks preparation of the named area. Keep the marks file with its original take.
+
+Automatic zoom ignores clicks outside the picture. Change the crop or choose another target. Loupes sample the camera position at their start. Keep the shot steady while a lens is active. When its target is entirely outside at that instant the build omits the lens and reports the missing area. With capture marks, `autoZoom: true` also works with `speed`. The camera follows the retimed recording. Inspect the result near each slowed action or hold.
 When the preview reports `sourceTimebase: "retimed-clip"`, its `source` is the second
 in the prepared clip.
 
-Named spotlight and overlay cues follow the event through `speed` and earlier `spotlight.slow` edits. End a stopped spotlight with a speech or playback time so the recording can resume. Numeric times stay in playback seconds. The export report keeps events within the scene, including the closing boundary of a moving clip. A preview at that boundary uses the last available frame. A held scene shows the selected mark at local zero and skips other take marks. For a visible take mark, the build report keeps `clip` in the trimmed recording, `local` in the retimed scene and `film` in the finished video, all in seconds. Use `frames --at @saved --timing-from film.mp4` to see the first frame at or after the event.
+Named spotlight and overlay cues follow the event through `speed` and earlier `spotlight.slow` edits. When `until` names a recorded event, the spotlight’s own slowdown also shifts that end. Edits preserve the order of events in the take. End a stopped spotlight with a speech or playback time so the recording can resume. Numeric times stay in playback seconds. The export report keeps events within the scene, including the closing boundary of a moving clip. A preview at that boundary uses the last available frame. A held scene shows the selected mark at local zero and skips other take marks. For a visible take mark, the build report keeps `clip` in the trimmed recording, `local` in the retimed scene and `film` in the finished video, all in seconds. Use `frames --at @saved --timing-from film.mp4` to see the first frame at or after the event.
 
 The scene field `stills: @saved :: check the result` requests a control frame
 at a named take mark. A beat (`b2+0.3`), scene share (`80%`) or step
@@ -549,7 +559,7 @@ Read adjacent passages together before synthesis. Import `parseSource`, `speechP
 
 Preview prepared speech with `const plan = speechPlan(parseSource("story.md"))` without invoking an engine. `pronunciationSchema()` from `agentic-screencast/compiler` describes the dictionary fields. Explicit beat speech bypasses rules; otherwise `voice.rules` replaces film `pronounce`. See [pronunciation](pronunciation.md) for examples, preserved identifiers and captions, measured anchors and karaoke limitations.
 
-A changed effective synthesis string changes that beat's audio cache key; adding unused header dictionary entries does not. Changes to voice data also change cache identity. `--keys-only` may synthesize missing audio and is not a free preview.
+Changing the prepared words or the effective model or voice changes the recording key. Unused entries in the film's pronunciation dictionary leave it unchanged. `--keys-only` may synthesize missing audio and incur charges.
 
 ### Frame, quality and styling are film data
 
@@ -710,6 +720,12 @@ For a soft image, compare `viewport`, `dpr`, PNG `capture`, then `audit.measured
 
 ### Source checks
 
+For [shared scene time](directed-scenes.md#shared-scene-time) use `timeline.direct` to coordinate focus, movement and transfers. [Linked listings](directed-scenes.md#linked-listings) select an exact expression in each panel. On trusted sources `build story.md --preflight` generates working files, runs providers and loads pages without recording voice or exporting video. Its `directions` use estimated speech. Check the `pronunciation` hints against the full `speechPlan`. Run this separately from `--check`, `--allow-paid`, `--retry` and `--keys-only`.
+
+A timing conflict in `--preflight` can depend on estimated speech. For example, a move from `b1` to `b2` needing 0.8 seconds may fail a 0.6-second estimate and fit a two-second recording. Check fixed conflicts and missing targets before spending money. When you already have the audio, use an ordinary build to check the actual interval. It uses available local recordings and checks known constraints before synthesis. A forecast cannot guarantee that every combination of tracks will fit. A conflict can still surface after paid speech has been recorded. Confirm the [voice permissions](workflows.md#voice-and-permissions) first.
+
+Ordinary builds check these phases before synthesis and recalculate them at measured times. In the report compare `measuredDirections` with `frameObservations[].direction` for each scene. The technical timeline marks phase changes with `phase` and gives the source clock in seconds. These browser observations cannot establish that the viewer can read the exported image.
+
 Use `build --check` for a read-only estimate. A full build also checks page bindings and samples the visible frame against provider limits. A required `mustRead` target must exist, fit the frame and meet the provider's text size. For slides, watch for placeholders, clipping, missing graphics and low contrast. The shipped defaults include 220 visible characters, a minimum 28 px body and contrast ratios of 4.5 for body and 3 for large text. Samples of animated content are partial. Inspect the reported scene before changing a deliberate hold or pause.
 
 Use `agentic-screencast/compiler` for sceneSchema, motionSchema, pronunciationSchema, parseSource, speechPlan, visualScript, preparedScenes, codeFragment and verifyDelivery. Use `agentic-screencast/diagnostics` for checkFrames(story), checkOrder(story), checkProvider(command), checkVoice(command, authorized). These checks run in separate processes and return ok, output and diagnostics. Only use trusted programs. Voice tests synthesize a phrase and require explicit authorization.
@@ -786,7 +802,7 @@ npx agentic-screencast build --allow-paid --voice-json '{"engine":"speechkit","n
 ### Provider keys
 
 - **OpenAI.** In the intended API organization, [create a secret project key](https://platform.openai.com/api-keys)
-  with Realtime access. [API credits from an eligible ChatGPT subscription](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions)
+  with access to the selected Realtime or GPT-Live model. [API credits from an eligible ChatGPT subscription](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions)
   can cover Realtime. Check activation, balance and expiration under Billing → Credit grants
   in the linked API organization. Further usage may draw on purchased credits.
 - **Yandex SpeechKit.** Give a service account in your Yandex Cloud folder the
@@ -820,15 +836,23 @@ command arguments, scenarios, logs, Git and deployments.
 ### OpenAI Realtime
 
 Set `voice: {"engine":"openai","name":"marin"}` in Markdown or use the same object
-as `voice` in Markdown. Pick a name from `voices --engine openai`. Only `pitch` and
-`rules` are optional. The model is [`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
+as `--voice-json`. Choose a Realtime name from `voices --engine openai`.
+The default `model` is [`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Both OpenAI models accept `pitch` and `rules`.
+
+Explicit and implicit selection of this default share cached audio and pending receipts. When reopening an older Realtime film, keep the original cache and the exact order of entries inside inline `voice.rules` until the first successful reuse. Reordering an embedded dictionary can hide an early recording and lead to another charge. If the build cannot verify a previous take, restore the matching WAV and its metadata before resuming.
 
 The engine sends each uncached beat separately. Spell out numbers in the spoken variant
 (`~` or `speech`) while keeping digits on screen. The engine compares the returned transcript
-with the prepared words, ignoring case, spacing, punctuation and Russian ё/е differences.
+with the prepared words, ignoring case, spacing, ordinary punctuation and Russian ё/е differences. It can match a standalone integer from 0 to 9999 with its Russian words. Spell out signs, fractions and units.
 Missing or changed words, a missing transcript or an incomplete stream stop the build
 without caching that take or retrying automatically. A rejected take may still cost money.
 Check the wording, access and quota before retrying. Matching words cannot confirm pronunciation or pauses. [Tell listeners clearly that the voice is AI-generated](https://developers.openai.com/api/docs/guides/text-to-speech).
+
+For GPT-Live use `voice: {"engine":"openai","model":"gpt-live-1.1","name":"willow"}`. Limit a beat to 3200 characters. For the owner's [local profile](../skills/agentic-screencast/references/voice.md#personal-openai-profile) use `{"engine":"openai","name":"Анна"}`. It applies automatically only to new films without a more explicit choice. Keep project IDs and profile instructions private. For custom OpenAI starter voices, keep the generated `local` reference with its matching settings. A changed private profile can require new synthesis.
+
+Set `AGENTIC_SCREENCAST_VOICE_JOBS=2` in the process environment for up to two simultaneous OpenAI recordings. With an explicit limit, `build story.md --check` shows `voiceJobs`. This includes GPT-Live and private voices. SpeechKit and other engines keep their own pacing. An error stops the queue from starting more recordings. Requests already sent can still incur charges.
+
+Use the same working directory and cache for `build` and spoken `animatic`. Each missing take with an uncertain charge has its own token. Verify charges and permission for that take before passing `--retry token` with a space. The retry can send only the matching request. If the command reports `Retry saved`, the corrected take is cached but the build is incomplete. Resolve any other receipts individually, then resume without `--retry` once the remaining new charges are authorized. See [voice recovery](../skills/agentic-screencast/references/voice.md#parallel-openai-recordings).
 
 When the provider supplies token counts, the cached take's `.wav.json` includes `usage`
 with `inputText`, `cachedText`, `outputText` and `outputAudio`. Count each original

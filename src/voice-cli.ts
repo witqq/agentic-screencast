@@ -37,6 +37,8 @@ const engineOf = (voice: VoiceData): (typeof BUILTIN)[string] => {
 
 /** Голос назван и известен движку — иначе отказ, а не молчаливый синтез. */
 const requireKnownVoice = async (engine: (typeof BUILTIN)[string], voice: VoiceData): Promise<void> => {
+  // A model-specific resolver knows private voices unavailable in the public list.
+  if(engine.bind){engine.bind(voice);return;}
   const known = await engine.voices();
   const name = engine.settings?.(voice).name ?? String(voice.name ?? "");
   if (known.length && !known.includes(name)) {

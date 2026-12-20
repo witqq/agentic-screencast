@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-sc-page>
+<meta charset="utf-8">
+<title>A parcel crosses the limit</title>
+<style>
+body{margin:0;background:#f4f3ef;color:#193347;font:500 clamp(20px,2.4vw,48px)/1.4 system-ui}
+main{width:86%;margin:0 auto;padding-top:15vh}
+h1{font-size:1.55em;margin:0}
+section{display:flex;justify-content:space-between;align-items:center;margin:13vh 0}
+article{width:30%;padding:2vw;background:white;border-radius:20px}
+[data-sc-primary]{outline:4px solid #08786d}
+small{display:block;color:#365663}output{display:inline-block;padding:.35em .7em;border-radius:.45em;color:#006258}
+</style>
+<main><h1 data-sc-object="question">Can this parcel use the standard line?</h1>
+<section><article data-sc-object="order"><small>Order</small>10 kg</article>
+<article data-sc-object="router"><small>Router</small><span data-sc-object="limit">Limit includes 10 kg</span></article></section>
+<output data-sc-object="answer"></output></main>
+<script>
+const phases=[
+  {id:"weigh",at:0,focus:"order",still:["question"],state:"The order sends the weight."},
+  {id:"compare",at:2,focus:"router",keep:["order"],sync:["answer"],source:2,rate:0,
+   link:{from:"order",to:"router",value:"10 kg",duration:1.2},state:"At the limit, equality matters."},
+  {id:"return",at:5,focus:"answer",source:2,rate:.5,read:1,
+   link:{from:"router",to:"order",value:"standard",duration:1.1},state:"The standard line accepts this parcel."}
+];
+window.renderAt=(t,clock)=>clock.direct(t,phases,({id,state})=>{
+  const answer=document.querySelector("output");
+  answer.dataset.scState=id;
+  answer.textContent=state;
+});
+</script></html>

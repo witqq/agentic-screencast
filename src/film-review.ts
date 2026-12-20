@@ -215,7 +215,7 @@ export function filmReading(report:Report, {source,receipt}:Verified, signals:Si
       add(change.at - 0.25, "picture", "largest sampled change " + percent(change.fraction)
         + " · centre x " + percent(change.x) + ", y " + percent(change.y), change.at);
     }
-    let previous = "", lastCaption = "", lastObject = "", lastIsland = "", islandGap = false;
+    let previous = "", lastCaption = "", lastPhase = "", lastObject = "", lastIsland = "", islandGap = false;
     for (const sample of scene.frameObservations ?? []) {
       if (!Number.isInteger(sample.frame) || sample.frame < 0 || sample.frame >= scene.frames) continue;
       const at = (Math.round(start * fps) + sample.frame) / fps;
@@ -227,6 +227,14 @@ export function filmReading(report:Report, {source,receipt}:Verified, signals:Si
         lastCaption = caption;
       }
       if (!audience) {
+        const phase=sample.direction;
+        if(phase && phase.id!==lastPhase){
+          add(at,"phase",phase.id+" · source "+phase.source.toFixed(3)+"s"+
+            (phase.focus?" · focus "+phase.focus:"")+(phase.link?" · "+phase.link.join(" → "):"")+
+            (phase.takes?" · takes "+phase.takes.join(", "):"")+
+            (phase.listings?.length?" · code "+phase.listings.join(", "):""));
+          lastPhase=phase.id;
+        }
         const objects = (sample.focusedObjects ?? []).map(o =>
           (o.focused ? "focus " : "") + (o.id || o.text) + " at " + Math.round(o.x) + "," + Math.round(o.y)).join(" / ");
         if (objects && objects !== lastObject) add(at, "layout objects", objects);

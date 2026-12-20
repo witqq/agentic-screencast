@@ -45,7 +45,7 @@ Check the published asset names and digests against the manifest. Then run `npm 
 
 ## Keep the video workflow in sync
 
-Follow the [workflow maintenance contract](../AGENTS.md#moira) for changes that affect video production. Before release, compare the accepted workflow to the current server download and the merged source. Run the [same check](workflows.md#use-moira-when-connected) from the installed tarball after publication. The offline package gate compares to the checkout only. It cannot certify the connected server.
+Follow the [workflow maintenance contract](../AGENTS.md#moira) for changes that affect video production. Before release, compare the accepted workflow to the current server download and the merged source. Run the [same check](workflows.md#use-moira-when-connected) from the installed tarball after publication. The offline package gate compares to the checkout only. It cannot certify the connected server. Require `matches: true` and `status: "current"` for release. An exit code of 0 also allows production when the repository lags behind the server and installed package. That result cannot certify a release.
 
 ## Prepare a release
 

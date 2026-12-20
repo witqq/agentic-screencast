@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-sc-page>
+<meta charset="utf-8">
+<title>Which value crosses the boundary?</title>
+<style>
+body{margin:0;font:500 2vw/1.65 system-ui;background:var(--code-bg);color:var(--code-ink)}
+main{display:grid;grid-template-columns:39vw 39vw;gap:14vw;margin:14vh 4vw 8vh;min-height:31vh}
+h1,output{display:block;margin:0 4vw;font-size:1.55em}
+h1{padding-top:12vh}
+output{font-size:1.27em}
+section{font-size:1.55vw}
+b{color:var(--code-kw)}i{color:var(--code-fn);font-style:normal}
+</style>
+<h1>What happens at exactly 10 kg?</h1>
+<main>
+<section data-sc-object="order">
+<span data-sc-row="8" data-sc-object="input"><b>const</b> kg = 10</span>
+<span data-sc-row="9" data-sc-object="call"><i>log</i>(kg, <i>route</i>(kg))</span>
+</section>
+<section data-sc-object="router" data-sc-show="send test back">
+<span data-sc-row="12" data-sc-object="arg"><b>function</b> <i>route</i>(weight) {</span>
+<span data-sc-row="13" data-sc-object="test">  <b>if</b> (weight &lt;= 10)</span>
+<span data-sc-row="14" data-sc-object="result">    <b>return</b> 'standard'</span>
+<span data-sc-row="15" data-sc-object="other">  <b>return</b> 'heavy'</span>
+<span data-sc-row="16" data-sc-object="end">}</span>
+</section></main>
+<output></output>
+<script>
+const call={line:"call",expression:"kg",occurrence:2};
+const phases=[
+  {id:"ask",at:0,focus:"call",listings:{order:{line:"call",expression:"route(kg)"}},state:"Which argument does route receive?"},
+  {id:"send",at:2,focus:"arg",listings:{order:call,router:{line:"arg",expression:"weight"}},
+   link:{from:"call",to:"arg",value:"10",duration:1},state:"weight is 10 kg."},
+  {id:"test",at:4,focus:"test",read:1,listings:{order:call,router:{line:"test",expression:"weight <= 10"}},
+   views:{router:{x:0,y:0,scale:1.04,move:.4}},state:"Equality passes the test."},
+  {id:"back",at:6,focus:"call",listings:{order:{line:"call",expression:"route(kg)"},
+   router:{line:"result",show:["result"]}},link:{from:"result",to:"call",value:"standard",duration:1},
+   state:"log gets 10 and ‘standard’."}
+];
+window.renderAt=(t,clock)=>clock.direct(t,phases,({state})=>{document.querySelector("output").textContent=state});
+</script></html>

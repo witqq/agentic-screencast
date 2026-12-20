@@ -1,12 +1,12 @@
-import { parseOverlay, type SceneOverlay } from "./overlay.js";
+import { parseOverlay, type CueOrigin, type PreviewClock, type SceneOverlay } from "./overlay.js";
 import { anchorSeconds, estimateBeats, spotlightOverlay, type Spotlight } from "./spotlight.js";
 import { filmTimeOf, type SpeedStep } from "./speed.js";
 
-type BeatText = { text: string; speech?: string };
+type BeatText = { text: string; speech?: string; knownDuration?:number };
 export type SpeechTiming = { starts: number[]; ends: number[]; spoken: number };
 
 export function estimatedSpeech(beats: BeatText[], lead = 0, cps = 15): SpeechTiming {
-  const { starts, ends } = estimateBeats(beats, lead, cps);
+  const { starts, ends } = estimateBeats(beats, lead, Number.isFinite(cps) && cps > 0 ? cps : 15);
   return { starts, ends, spoken: ends.at(-1) ?? 0 };
 }
 
@@ -32,22 +32,30 @@ export function visibleMarkSecond(scene: {freezeAt?: number; speed?: SpeedStep[]
 export function timedOverlay(scene: {
   freezeAt?: number; freezeMark?: string;
   duration?: number; video?: unknown; overlayRaw?: import("./source.js").PitchScene["overlayRaw"]; overlay?: SceneOverlay; spotlight?: Spotlight[]; speed?: SpeedStep[];
-}, timing: SpeechTiming, materialDuration = 0) {
+}, timing: SpeechTiming, materialDuration = 0, previewBeats?:BeatText[]) {
   const { starts, ends, spoken } = timing;
-  const duration = Math.max(spoken, scene.duration ?? 0, materialDuration);
+  const minimumDuration=Math.max(scene.duration??0,materialDuration);
+  const duration = Math.max(spoken,minimumDuration);
+  const resolve=(anchor:string)=>anchorSeconds(anchor,starts,duration,ends);
+  const clock:PreviewClock|undefined=previewBeats?{resolve,spoken,minimumDuration,
+    unknown:previewBeats.map((beat,i)=>beat.knownDuration===undefined?ends[i]!-starts[i]!:0)}:undefined;
+  const preview=clock?{clock,origins:new Map<object,CueOrigin>()}:undefined;
   const overlayAt = (speed: SpeedStep[]) => {
     const raw = scene.overlayRaw;
     if (!raw) return scene.overlay;
     const json = typeof raw === "string" ? raw : JSON.stringify(JSON.parse(raw.json, (key, value) =>
       key === "at" && typeof value === "string" && Object.hasOwn(raw.marks, value)
         ? filmTimeOf(speed, raw.marks[value]!) : value));
-    return parseOverlay(json, anchor => anchorSeconds(anchor, starts, duration, ends));
+    const source=preview?.clock.variableSpeed&&typeof raw!=="string"?JSON.parse(raw.json):undefined;
+    return parseOverlay(json,resolve,preview?{clock:preview.clock,source,marks:typeof raw==="string"?undefined:raw.marks,
+      remember:preview.origins}:"resolved");
   };
   const resolved = scene.spotlight?.length
-    ? spotlightOverlay(scene.spotlight, overlayAt, { starts, ends, duration, video: Boolean(scene.video) })
+    ? spotlightOverlay(scene.spotlight, overlayAt, { starts, ends, duration, video: Boolean(scene.video), preview })
     : { overlay: overlayAt([]), compiled: undefined };
   const speed = resolved.compiled?.speed.length ? resolved.compiled.speed : scene.speed;
-  return { ...resolved, speed, freezeAt: freezeSecond(scene, speed) };
+  return { ...resolved, speed, freezeAt: freezeSecond(scene, speed),
+    variableSpeed:clock?.variableSpeed,requiredClipTime:clock?.requiredClipTime };
 }
 
 /** An unvoiced, unfrozen take supplies its own duration unless the author gives one. */

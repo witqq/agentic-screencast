@@ -8,9 +8,9 @@ import { renderScene, savePageFrame, projectedMaterial, projectRect, encode, DEF
 import { selfHash } from "./self-hash.js";
 import { stageOutput } from "./output-set.js";
 import { finishFilm } from "./film-result.js";
-import { synthesizeOnce } from "./voice/request.js";
+import { synthesizeOnce, voiceBatch, voiceJobs } from "./voice/request.js";
 import { providerKey } from "./voice/credentials.js";
-import { engineFor, fingerprint, voiceKey } from "./voice/index.js";
+import { engineFor, fingerprint, voiceCacheKeys } from "./voice/index.js";
 import type { VoiceData } from "./source.js";
 import type { FrameObservation, PixelProbe, RenderOpts, RenderScene } from "./render.js";
 import { createHash, randomUUID } from "node:crypto";
@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { msg, useLang } from "./msg.js";
 import { overlayEnd, parseOverlay, type SceneOverlay } from "./overlay.js";
-import { filmTimeOf, type SpeedStep } from "./speed.js";
+import { filmTimeOf, requireClipTime, type SpeedStep } from "./speed.js";
 import { cameraPerspective, perspectivePose, fitScale, overviewWindowExpressions, overviewWindowPose, windowFilter, windowNeedsZoom, windowPose, windowYFilter, windowZoomFilter } from "./camera.js";
 import { detectTempo } from "./tempo.js";
 import { loupeLayout, loupeVisible, withLoupes, type LoupeAt } from "./loupe.js";
@@ -65,12 +65,13 @@ const LEGIBLE_SHARE = 48 / 1080, LEGIBLE_SHARE_WIDE = 28 / 1080;
 const SMALL_SHARE = 36 / 1080;
 const require = createRequire(import.meta.url);
 import { measureNarration, narrationMode } from "./narration.js";
-import { focusFailure, inspectMeasuredFocus, preflightScenes, type FocusCheck, type MeasuredFocusCheck } from "./focus-check.js";
+import { directionFailures } from "./direction-check.js";
+import { editEdges, measuredDirection, focusFailure, inspectMeasuredFocus, preflightScenes, type FocusCheck, type MeasuredFocusCheck } from "./focus-check.js";
 import { appliedFocusFailure } from "./frame-observation.js";
-import { beatFrameRange, beatSampleFrames, eventFrame, filmFrameSeek, freezeSecond, naturalClipDuration, tailForTransition, timedOverlay, visibleMarkSecond, type SpeechTiming } from "./scene-timing.js";
+import { beatFrameRange, beatSampleFrames, estimatedSpeech, eventFrame, filmFrameSeek, naturalClipDuration, tailForTransition, timedOverlay, visibleMarkSecond, type SpeechTiming } from "./scene-timing.js";
 import { stageFrame, stageScene } from "./scene-stage.js";
 import { needsTakeGeometry, cameraTake, clipDevice, clipMarks, frozenPage, mediaDuration as dur, prepareClip } from "./video-material.js";
-import { buildAudioEnabled, buildLanguage, prepareBuildSpeech, readBuildFlag, readVoiceOverride, resolveBuildVoice, selectBuildScenes, unsupportedVoiceOption } from "./build-options.js";
+import { buildAudioEnabled, buildLanguage, prepareBuildSpeech, readBuildFlag, readVoiceOverride, readVoiceRetry, resolveBuildVoice, selectBuildScenes, unsupportedVoiceOption } from "./build-options.js";
 const FFMPEG = require("ffmpeg-static");
 /**
  * `ffmpeg` без блокировки: сцены собираются по нескольку сразу, и синхронный вызов остановил бы
@@ -155,6 +156,8 @@ interface BuiltScene {
   trim?: Trim;
   speed?: SpeedStep[];
   overlay?: SceneOverlay;
+  video?: boolean;
+  overlayRaw?: import("./source.js").PitchScene["overlayRaw"];
   chapter?: string;
   transition?: Transition;
   sfx?: SfxCue[];
@@ -353,32 +356,72 @@ async function main() {
   pitch.theme = resolveTheme(pitch.theme);
   const focusBindings = new Map<string, FocusCheck[]>();
   const measuredFocus: MeasuredFocusCheck[] = [];
+  const directed = new Set<string>();
+  const phases:Record<string,Awaited<ReturnType<typeof measuredDirection>>> = Object.create(null);
   const layout: string[] = [];
   const preparedClips = new Map<string,string>();
   const editKey = (scene:BuiltScene) => JSON.stringify([scene.page,scene.trim,scene.speed]);
   const parallelism = sceneJobs();
+  const retry=readVoiceRetry(process.argv);
+  const voiceWidth=voiceJobs(voice.engine,retry);
+  // Include earlier animatics beside the source unless the caller chose a separate home.
+  const voiceCaches=new Set([CACHE]);
+  if(process.env.AGENTIC_SCREENCAST_HOME===undefined)
+    voiceCaches.add(resolve(SRC,".agentic-screencast","cache"));
   if (!process.argv.includes("--keys-only")) {
-    const report = await preflightScenes(taken, pitch, SRC, {
+    const prediction = process.argv.includes("--preflight");
+    const known=new Map<string,number>();
+    const engine=engineFor(voice);
+    // Never call an external probe or synthesize to prepare the estimate. An
+    // ordinary build can already know the length of a recording or a paid take.
+    if(!prediction&&(engine.recording||engine.credential||!engine.probe)){
+      for(const scene of taken){
+        if(!scene.spotlight?.length&&!scene.overlayRaw&&scene.provider!=="page")continue;
+        for(const beat of scene.beats){
+          const speech=preparedSpeech.get(beat)!;
+          if(known.has(speech))continue;
+          const request=await voiceRequest(speech,true);
+          const shifted=request.pitch?pitchFile(request.key,request.pitch):undefined;
+          const path=shifted&&existsSync(shifted)?shifted:existsSync(request.wav)?request.wav:engine.recording?.(speech,voice);
+          if(path)known.set(speech,dur(path));
+        }
+      }
+    }
+    // Per-build speech can differ from the reusable plan. Keep its visible words intact.
+    const preview = taken.map(scene => ({...scene, beats:scene.beats.map(beat =>{
+      const speech=preparedSpeech.get(beat)!;
+      return {...beat,speech,knownDuration:known.get(speech)};
+    })}));
+    const report = await preflightScenes(preview, {...pitch, previewCps:Number(voice.cps)}, SRC, {
+      inspectTiming: prediction,
       codeStyle: process.argv.includes("--code-style"),
     });
     const { failures } = report;
+    for(const id of Object.keys(report.directions))directed.add(id);
     layout.push(...report.layout);
     // Only speech-driven edits need to wait for the measured timeline.
-    for (const scene of taken) {
+    for (const scene of preview) {
       if (!scene.video) continue;
       const path = resolve(SRC,scene.page);
       try {
         if (!existsSync(path)) throw new Error(msg("build.noPage",{path}));
-        if (scene.spotlight?.some(cue => cue.slow !== undefined) || (scene.cinematic !== undefined && scene.freezeAt === undefined)) {
-          dur(path);
-          continue;
-        }
-        const clip = prepareClip(path,scene,CACHE,pitch.frame?.fps ?? DEFAULTS.fps);
-        const stop = freezeSecond(scene,scene.speed);
+        const timing=timedOverlay(scene,estimatedSpeech(scene.beats,scene.speechAt,Number(voice.cps)),
+          naturalClipDuration(scene,()=>dur(path)),prediction?undefined:scene.beats);
+        // Validate the trim even when playback still depends on speech.
+        const pending=timing.variableSpeed||(scene.cinematic!==undefined&&scene.freezeAt===undefined);
+        const edit={...scene,speed:pending?undefined:timing.speed};
+        const clip = prepareClip(path,edit,CACHE,pitch.frame?.fps ?? DEFAULTS.fps);
+        const stop = timing.freezeAt;
         const duration = dur(clip);
         if (!(duration > 0)) throw new Error("Missing video duration");
+        if(pending){
+          if(timing.requiredClipTime!==undefined)requireClipTime(timing.requiredClipTime,duration);
+          if(scene.freezeMark&&scene.freezeAt!==undefined&&scene.freezeAt>=duration)
+            throw new Error(msg("build.freezePast",{id:scene.id}));
+          continue;
+        }
         if (stop !== undefined && stop >= duration) throw new Error(msg("build.freezePast",{id:scene.id}));
-        preparedClips.set(editKey(scene),clip);
+        preparedClips.set(editKey(edit),clip);
       } catch (error) {
         const reason = (error as Error).message.split("\n")[0]!;
         const prefix = msg("build.sceneError",{id:scene.id,why:""});
@@ -389,6 +432,15 @@ async function main() {
       if (process.argv.includes("--result") || process.argv.includes("--summary")) console.log(JSON.stringify({ status:"blocked", phase: "preflight", ...report }));
       for (const failure of failures) console.error(failure);
       process.exitCode = 2;
+      return;
+    }
+    if (prediction) {
+      console.log(JSON.stringify({status:"preview", timing:"estimated",layout:report.layout,directions:report.directions,
+        focus:report.focus.map(({scene,beat,status})=>({scene,beat,status})),
+        pronunciation:taken.flatMap(scene=>scene.beats.flatMap((beat,i)=>{
+          const line=preparedSpeech.get(beat)!;
+          return line!==beat.text || /[A-Za-z0-9]/.test(line) ? [{scene:scene.id,beat:i+1,changed:line!==beat.text}] : [];
+        }))}));
       return;
     }
     for (const row of report.focus) {
@@ -448,58 +500,68 @@ async function main() {
    * Ключ считается на ТАКТ, а не на сцену: перезапись одного такта обязана
    * пересобирать только его, а не всю речь сцены. Отпечаток спрашивается
    * до вычисления ключа и подмешивается, только если непуст, — правило
-   * то же, что и прежде, и оно живёт в `voiceKey`.
+   * то же, что и прежде, и оно живёт в `voiceCacheKeys`.
    */
-  async function voiceOf(speech: string): Promise<{ wav: string; key: string; spoken: number }> {
+  async function voiceRequest(speech:string,readOnly=false) {
     // Сдвиг высоты (`pitch`, полутоны) — обработка готовой записи, а не просьба к движку: запись
     // одна на любую высоту, и её смена не синтезирует такт заново (у сетевого движка — не платит).
     const { pitch, ...base } = voice as VoiceData & { pitch?: number };
     const fp = await fingerprint(speech, base);
-    const key = voiceKey(speech, base, fp);
-    const wav = `${CACHE}/${key}.wav`;
+    const {key,previous} = voiceCacheKeys(speech, base, fp);
+    let wav = `${CACHE}/${key}.wav`;
     // A real recording predating canonical option order remains paid material.
+    // Keep a retry in its original directory, even across filesystem boundaries.
     if (!existsSync(wav) && engineFor(base).credential) {
-      const old = md5(JSON.stringify(fp ? [speech,base,fp] : [speech,base]));
-      const recording = `${CACHE}/${old}.wav`;
-      if (old !== key && existsSync(recording) && existsSync(recording+".json") && dur(recording)>0) {
-        const saved = JSON.parse(readFileSync(recording+".json","utf8"));
-        if (saved.engine === base.engine) {
-          writeFileSync(wav+".json",JSON.stringify({...saved,file:wav}));
-          try { linkSync(recording,wav); }
+      let pending:string|undefined;
+      for(const dir of voiceCaches){
+        const current=resolve(dir,key+".wav");
+        if(existsSync(current)){wav=current;break;}
+        pending??=existsSync(current+".pending")?current:undefined;
+        for(const old of previous){
+          const recording=resolve(dir,old+".wav");
+          pending??=existsSync(recording+".pending")?recording:undefined;
+          if(!existsSync(recording))continue;
+          if(voicedBy(recording)!==base.engine||!(dur(recording)>0))
+            throw new Error("Cannot verify an earlier voice recording. Check the cached audio and metadata before resuming.");
+          if(readOnly)return {speech,base,wav:recording,key,pitch};
+          const saved=JSON.parse(readFileSync(recording+".json","utf8"));
+          writeFileSync(current+".json",JSON.stringify({...saved,file:current}));
+          try { linkSync(recording,current); }
           catch (e) { if ((e as NodeJS.ErrnoException).code!=="EEXIST") throw e; }
+          break;
         }
+        if(existsSync(current)){wav=current;break;}
       }
+      if(!existsSync(wav)&&pending)wav=pending;
     }
+    return {speech,base,wav,key,pitch};
+  }
+
+  type Recording={wav:string; key:string; spoken:number};
+  function pitchFile(key:string,pitch:number){return `${CACHE}/${key}.pitch${pitch}.wav`;}
+  async function voiceOf({speech,base,wav,key,pitch}:Awaited<ReturnType<typeof voiceRequest>>):Promise<Recording> {
     if (!existsSync(wav)) {
-      try {
-        // Запись идёт во временный файл и встаёт на место переименованием: сборки вариантов идут
-        // параллельно в одном кэше, и соседняя читала недописанный файл («Invalid data»).
-        const part = `${CACHE}/${key}.${process.pid}-${Date.now()}.part.wav`;
-        const engine = engineFor(base);
-        const commit = async () => {
-          try {
+      // Запись идёт во временный файл и встаёт на место переименованием: сборки вариантов идут
+      // параллельно в одном кэше, и соседняя читала недописанный файл («Invalid data»).
+      const part = `${wav}.${process.pid}-${Date.now()}.part.wav`;
+      const engine = engineFor(base);
+      const commit = async () => {
+        try {
           const said = await engine.synth(speech, base, part);
           writeFileSync(`${wav}.json`, JSON.stringify({ ...said, file: wav }));
           renameSync(part, wav);
-          } finally { rmSync(part, { force: true }); }
-        };
-        if (engine.credential) {
-          const authorized = process.argv.includes("--allow-paid");
-          if (authorized) providerKey(engine,base.key_env == null ? undefined : String(base.key_env));
-          await synthesizeOnce(wav,{authorized,retry:readBuildFlag(process.argv,"retry")},commit);
-        } else await commit();
-      } catch (e) {
-        if ((e as { engineError?: boolean }).engineError) {
-          console.error(String((e as Error).message));
-          process.exit(1);
-        }
-        throw e;
-      }
+        } finally { rmSync(part, { force: true }); }
+      };
+      if (engine.credential) {
+        const authorized = process.argv.includes("--allow-paid");
+        if (authorized) providerKey(engine,base.key_env == null ? undefined : String(base.key_env));
+        await synthesizeOnce(wav,{authorized,retry},commit);
+      } else await commit();
     }
     if (!pitch) return { wav, key, spoken: dur(wav) };
     // Высота меняется вместе со скоростью, а темп возвращается обратно: длина такта прежняя.
     const f = 2 ** (pitch / 12);
-    const shifted = `${CACHE}/${key}.pitch${pitch}.wav`;
+    const shifted = pitchFile(key,pitch);
     if (!existsSync(shifted)) {
       const part = `${CACHE}/${key}.pitch${pitch}.${process.pid}-${Date.now()}.part.wav`;
       try {
@@ -549,8 +611,19 @@ async function main() {
   const liveCameraFailed: Array<{ id: string; why: string }> = [];
   // The key and every drawing/mux consumer see the same capture observation.
   const captures = new Map<BuiltScene, ReturnType<typeof marksOf>>();
+  for(const scene of taken)if(scene.overlay&&!scene.overlayRaw)scene.overlay=parseOverlay(JSON.stringify(scene.overlay));
+  let recordings:Map<string,Recording>|undefined;
+  if(engineFor(voice).credential){
+    const queue=new Map<string,{wav:string;at:string;record:()=>Promise<Recording>}>();
+    for(const scene of taken)for(const [index,beat] of scene.beats.entries()){
+      const speech=preparedSpeech.get(beat)!;
+      if(queue.has(speech))continue;
+      const request=await voiceRequest(speech);
+      queue.set(speech,{wav:request.wav,at:scene.id+"/b"+(index+1),record:()=>voiceOf(request)});
+    }
+    recordings=await voiceBatch(queue,voiceWidth,retry);
+  }
   for (const s of taken) {
-    if (s.overlay) s.overlay = parseOverlay(JSON.stringify(s.overlay));
     // 1. Озвучка. Текст для синтеза ≠ текст на экране, и правила чтения
     //    принадлежат провайдеру: Silero молча пропускает латиницу, поэтому
     //    её переписывают кириллицей, а SpeechKit читает её сам.
@@ -575,7 +648,7 @@ async function main() {
     let spoken = lead;
     for (const b of s.beats) {
       const speech = preparedSpeech.get(b)!;
-      const got = await voiceOf(speech).catch(error => {
+      const got = recordings ? recordings.get(speech)! : await voiceRequest(speech).then(voiceOf).catch(error => {
         throw new Error(s.id + "/b" + (starts.length+1) + ": " + (error as Error).message);
       });
       b.__speech = speech;
@@ -848,6 +921,10 @@ async function main() {
     // A resolved selector is structural evidence. Applying the focus can
     // start a CSS effect, so observe it before any fresh scene capture.
     const cues = focusBindings.get(s.id);
+    if(directed.has(s.id)&&!process.argv.includes("--keys-only")){
+      try {phases[s.id]=await measuredDirection(pageMaterial,pageFrame,editEdges(pitch.scenes,s,pitch.selection));}
+      catch(error){throw new Error(s.id+"/measured: "+(error as Error).message.split("\n")[0]);}
+    }
     if (!fromCache && cues) {
       const focus = await inspectMeasuredFocus(pageMaterial, pageFrame, timeline, cues);
       measuredFocus.push(...focus);
@@ -973,6 +1050,12 @@ async function main() {
     if (!s.beats.length) {
       for (const frame of beatSampleFrames(0, frames / opts.fps, frames, opts.fps)) observe.push({ beat: -1, frame });
     }
+    const requestedFrames = new Set(observe.map(sample=>sample.frame));
+    for (const phase of phases[s.id]??[]) {
+      const frame=Math.round(phase.time*opts.fps);
+      if(!requestedFrames.has(frame)) observe.push({beat:-1,frame});
+    }
+    observe.sort((a,b)=>a.frame-b.frame);
     const reframePage = async (material: RenderScene): Promise<Record<string, unknown>> => {
       const src = reframe!;
       const sceneDir = `${CACHE}/${key}.scene.frames`, screenDir = `${CACHE}/${key}.screen.frames`;
@@ -1784,6 +1867,11 @@ async function main() {
   const outputHash = createHash('md5');
   for await (const chunk of createReadStream(out)) outputHash.update(chunk);
   const focusFailures: string[] = [];
+  for (const [id,plan] of Object.entries(phases)){
+    const row=log.find(entry=>entry.id===id);
+    const observed=(row?.frameObservations??[]) as FrameObservation[];
+    for(const issue of directionFailures(plan,observed,opts.fps))focusFailures.push(id+": "+issue);
+  }
   const confirmedInExport = (sample: FrameObservation & { filmFrame: number }, probe: PixelProbe, count = 1) => {
     if (probe.on === probe.off) return false;
     const video = audit.measured.video;
@@ -1850,12 +1938,17 @@ async function main() {
   const storySha256 = arg("story-sha256", "") || undefined;
   const sourcePath = arg("source-path", "");
   if (sourcePath && createHash("sha256").update(readFileSync(sourcePath)).digest("hex") !== storySha256) throw new Error("Story changed during build.");
+  // Successful compilation on the actual timeline supersedes that scene's
+  // predicted collision. All other authoring findings keep their own disposition.
+  const sourceNotices=JSON.parse(arg("source-notices","[]")).filter((item:Finding & {scene?:string})=>
+    item.id!=="spotlight-collision"||!taken.some(scene=>scene.id===item.scene&&scene.__spotlights?.length));
   const report = JSON.stringify({
     narration, codeStyle: process.argv.includes("--code-style"),
     sourceInputs: JSON.parse(arg("source-inputs", "[]")), storySha256, contract: "scene-beats/1", out, report: reportFile, outputMd5,
     format: pitch.format ?? "landscape", ...(filmLang ? { lang: filmLang } : {}),
     scenes: log.map(row => ({ ...row,
       frameObservations: (row.frameObservations as FrameObservation[] | undefined)?.map(({ focusProbe: _probe, companionProbes: _companions, ...sample }) => sample) })), ...(only ? { only } : {}),
+    ...(Object.keys(phases).length?{measuredDirections:phases}:{}),
     ...(measuredFocus.length ? { measuredFocus } : {}),
     segments: taken.map((s) => ({ id: s.id, seg: s.__seg, md5: md5file(s.__seg!) })),
     // Начала тактов от начала ролика: по ним сверяются субтитры и всё, что
@@ -1878,7 +1971,7 @@ async function main() {
     ...(pitch.reframe ? { reframe: { from: pitch.reframe } } : {}), ...(pitch.lookNote ? { look: pitch.lookNote } : {}),
     // Темп, от которого считались доли: названный автором или найденный в файле.
     ...(tempo ? { tempo } : {}),
-    duration: dur(out), audit, layout, warnings: [...JSON.parse(arg("source-notices","[]")), ...warnings],
+    duration: dur(out), audit, layout, warnings: [...sourceNotices, ...warnings],
     // Где ушло время сборки, секунды: озвучка и расписание сцен (по порядку), кадры и сегменты
     // сцен (одновременно, `jobs` штук), склейка, звук и проход ролика.
     timing: { jobs: Math.min(sceneJobs(), Math.max(1, jobs.length)), plan: Number(((tVoice - t0) / 1000).toFixed(1)), scenes: Number(((tScenes - tVoice) / 1000).toFixed(1)),

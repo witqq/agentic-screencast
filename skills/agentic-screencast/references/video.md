@@ -79,10 +79,11 @@ See docs/atlas.md for fields.
           reveal: type, typed titles and callouts) comes in at the uneven
           pace of a hand — a pause after a space, a longer one after a comma
           and a full stop — and still ends when an even pace would.
-          A <video> element in a page does not follow the scene clock. For
-          clips side by side (a split screen, one moment in three formats)
-          extract their frames with ffmpeg into the page's folder and swap
-          an <img> in renderAt(t) — frame = floor(t × fps).
+          To compare clips side by side, use timeline.direct and timeline.take.
+          On each seek set data-sc-take on each muted preloaded local video to
+          its source second. Keep both video objects visible in the phase.
+          See Compare takes by event in docs/directed-scenes.md and
+          example/pages/replay.html. Ordinary video elements run independently.
   video   file: clip; from/to cut a piece (seconds or @marks, and every
           clip second of the scene then counts from from); fit: contain
           (default: whole clip, bars of the theme's letterbox colour) or
@@ -97,6 +98,9 @@ worked scenes with camera and animation effects.
 
 Build the whole film with agentic-screencast build story.md --out film.mp4. The compact result identifies the detailed report next to the file.
   build story.md --check   preview the frame, scenes and voice without synthesis
+  build story.md --preflight   load trusted pages and providers, generate working
+      files and check estimated timing, focus and layout without speech or export.
+      See docs/directed-scenes.md under Shared scene time and Linked listings.
   build --source story.md --out film.mp4   the whole film; scenes that did
       not change come from the cache (a page scene's key covers the page and
       the files it links by relative path: images, styles, scripts, fonts)

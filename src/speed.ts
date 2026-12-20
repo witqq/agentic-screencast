@@ -83,6 +83,11 @@ export const stepStart = (step: SpeedStep): number => (isHold(step) ? step.at : 
 /** Момент, которым шаг кончается в исходном клипе: остановка времени клип не тратит. */
 export const stepEnd = (step: SpeedStep): number => (isHold(step) ? step.at : step.to);
 
+/** The source must reach a stop even if its playback length is still unknown. */
+export function requireClipTime(end:number,duration:number){
+  if(end>duration+0.001)throw new Error(msg("speed.pastClip",{end,duration:duration.toFixed(2)}));
+}
+
 function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
@@ -165,9 +170,7 @@ export function parseSpeed(json: string): SpeedStep[] {
 export function speedFilter(steps: SpeedStep[], duration: number, fps: number, sourceFps = fps): string | null {
   if (!steps.length) return null;
   const last = steps[steps.length - 1]!;
-  if (stepEnd(last) > duration + 0.001) {
-    throw new Error(msg("speed.pastClip", { end: stepEnd(last), duration: duration.toFixed(2) }));
-  }
+  requireClipTime(stepEnd(last),duration);
   const parts: string[] = [];
   let cursor = 0;
   // Дорисованный отрезок (`interpolate`) идёт в частоте ролика, а простые части — в частоте клипа

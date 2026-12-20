@@ -34,14 +34,48 @@ mode 0600 in a 0700 directory). Run setup again to replace that key.
 An explicit SpeechKit key_env names a variable to read only from the
 environment or .env.
 
-OpenAI Realtime uses gpt-realtime-2.1-mini. The only voice fields are
-engine and name (required), plus optional pitch and rules. Pick a name
-from voices --engine openai. Spell out numbers in the spoken variant.
+For a built-in OpenAI voice, omitting the model selects gpt-realtime-2.1-mini.
+Choose a name from voices --engine openai. Both models accept pitch and rules.
+For [GPT-Live-1.1](https://developers.openai.com/api/docs/guides/live-conversations) set the model explicitly.
+Use a supported name such as `marin` or `willow`
+or a project voice ID (`voice_…`). For a designed voice, include its creation
+description in `instructions` along with the speaking style. Omit the sample text.
+
+voice: {"engine":"openai","model":"gpt-live-1.1","name":"marin","instructions":"Speak naturally, as if talking to one person."}
+
+Limit a Live beat to 3200 characters. A recording ends after the expected words
+and a quiet tail. Spell out numbers in the spoken variant.
 Before caching a take the engine compares its transcript with the prepared
-words. It ignores case, spacing, punctuation and ё/е. A missing transcript
+words. It ignores case, spacing, ordinary punctuation and ё/е. A missing transcript
 or changed words stop the build without an automatic paid retry. A match
 cannot establish pronunciation. Tell listeners clearly
 that the voice is AI-generated.
+
+## Personal OpenAI profile
+
+On macOS or Linux the owner can create `~/.config/agentic-screencast/anna/profile.json` as a regular private file with mode 0600. Use owner-controlled directories without links or group/world write access. Use a project voice you have permission to use. Replace the fictional ID and direction locally.
+
+```json
+{"model":"gpt-live-1.1","voiceId":"voice_example","instructions":"Read at a calm pace.","preset":"anna-20"}
+```
+
+Use `voice: {"engine":"openai","name":"Анна"}` in a film. The optional `anna-20` preset adjusts pitch, pace and equalization. Omitting it uses trimming and gain adjustment alone. A change in the profile changes the voice cache. The local file contains no API key. OpenAI receives the selected ID, instructions and narration during authorized synthesis.
+
+For a new film an explicit voice wins, followed by `defaults.json`, then the installed Анна profile and finally the template. Existing scripts without a voice keep the timing stub. The OpenAI listing shows Realtime names plus Анна when installed. A listing does not establish availability in your account.
+
+For a custom Live project ID in [starter settings](vertical.md#personal-starter-settings), use `model`, `name` and `instructions` inside `voice`. Use mode 0600 for the settings file. `new` stores the reference `local` and a fingerprint. Keep the generated fields together. If the account voice changes, restore the matching settings or choose another authorized voice explicitly. Ordinary built-in settings are copied into a new source, including speaking style. Keep those and any explicit command-line choices suitable for the film's audience and repository.
+
+## Parallel OpenAI recordings
+
+Builds request one recording at a time by default. In the process environment set `AGENTIC_SCREENCAST_VOICE_JOBS` to an integer from 1 to 4. For example, run `AGENTIC_SCREENCAST_VOICE_JOBS=2 agentic-screencast build story.md --check` to inspect the choice. Set it again for the authorized build. This setting is independent of browser workers. It applies to Realtime and Live, including private profiles. Identical prepared phrases use the same recording. Separate processes do not share this limit.
+
+Higher limits increase simultaneous exposure to charges. After an error the build stops starting new requests and waits for the ones already sent. Keep the cache and its pending receipts. Use one working directory or set the same absolute `AGENTIC_SCREENCAST_HOME` for previews and production. With the default home, a recording or receipt from an earlier spoken animatic beside the source can also be reused.
+
+Omitting the default Realtime model or specifying it explicitly selects the same audio and pending request. Preserve the original cache, including its metadata. For older recordings, keep the order inside inline `voice.rules` dictionaries until the first successful reuse. A reordered dictionary can cause a cache miss and another charge. Restore a damaged take and its matching metadata before continuing.
+
+For each unresolved request, verify usage and get permission for a possible second charge. Add one `--retry token` to the same authorized command. Only that request may be sent and its limit is one. If other takes are missing, `Retry saved` means the audio was recovered and the export remains incomplete. Reconcile other tokens separately. Resume without the retry flag when any remaining new recordings are authorized. Do not change the text or the cache to escape a pending receipt.
+
+## Other engines and pacing
 
 SpeechKit transport settings are read from the environment or .env:
   SPEECHKIT_REQUEST_INTERVAL_MS  0 by default, integer 0–60000; a minimum
@@ -59,7 +93,7 @@ with the same account when diagnosing service failures.
 Shipped engines:
 
   stub       silence of the right length; free, for drafts and checks
-  openai     OpenAI Realtime synthesis over the network
+  openai     OpenAI Realtime or GPT-Live synthesis over the network
   speechkit  Yandex SpeechKit synthesis over the network. The voice
              data's lang defaults to ru-RU, so an English voice needs
              "lang":"en-US" or it reads the English text as Russian

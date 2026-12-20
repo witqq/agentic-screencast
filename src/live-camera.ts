@@ -9,7 +9,8 @@
 // дубль не переснимает. Не вышло переснять — сцена остаётся с наездом по видео и предупреждением.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, mkdtempSync } from "node:fs";
+import { acceptTake } from "./take-files.js";
 import { relative, resolve } from "node:path";
 import { pushScale } from "./camera.js";
 import type { LiveCameraPlan } from "./capture.js";
@@ -64,7 +65,7 @@ export function liveCamera(s: LiveCameraScene, dir: string, reframed: boolean,
   if (process.env.AGENTIC_SCREENCAST_NO_LIVE_CAMERA === "1" || !eligible(s, reframed)) return { baked: false };
   const take = resolve(dir, s.page);
   const marks = marksOf(take);
-  if (!marks?.script || !existsSync(take)) return { baked: false };
+  if (!marks?.script || marks.events?.length || marks.padded || !existsSync(take)) return { baked: false };
   // Letterboxing changes frame-relative coordinates. Keep the final-frame camera
   // whenever its coordinates cannot be used directly in the recorded viewport.
   const size = (marks as { size?: typeof frame }).size;
@@ -82,17 +83,26 @@ export function liveCamera(s: LiveCameraScene, dir: string, reframed: boolean,
   const output = `${take}.${s.id}.cam.webm`;
   const hash = createHash("md5").update(JSON.stringify({ cues, take: readFileSync(`${take}.marks.json`, "utf8") }))
     .update(readFileSync(take)).digest("hex");
-  const plan: LiveCameraPlan = { source: take, output, hash, trimmed: marks.trimmed, cues };
   let recorded = false;
   if (marksOf(output)?.cameraPlan !== hash || !existsSync(output)) {
     if (!allowRecording) return {baked:false,pending:true};
-    const run = spawnSync(process.execPath, [marks.script.path, ...marks.script.args], {
-      cwd: marks.script.cwd, env: { ...process.env, AGENTIC_SCREENCAST_TAKE_CAMERA: JSON.stringify(plan) },
-      stdio: ["ignore", process.stderr, process.stderr] });
-    if (run.status !== 0 || marksOf(output)?.cameraPlan !== hash)
-      return { baked: false, failed: run.error?.message
-        ?? (run.status === 0 ? `${marks.script.path} did not record ${s.page}` : `${marks.script.path}: exit ${run.status ?? run.signal}`) };
-    recorded = true;
+    let attempt:string|undefined;
+    try {
+      attempt=mkdtempSync(output+".attempt-");
+      const plan: LiveCameraPlan = { source: take, output:resolve(attempt,"take.webm"), hash, trimmed: marks.trimmed, cues };
+      const run = spawnSync(process.execPath, [marks.script.path, ...marks.script.args], {
+        cwd: marks.script.cwd, env: { ...process.env, AGENTIC_SCREENCAST_TAKE_CAMERA: JSON.stringify(plan) },
+        stdio: ["ignore", process.stderr, process.stderr] });
+      if (run.status !== 0 || !existsSync(plan.output) || marksOf(plan.output)?.cameraPlan !== hash)
+        return { baked: false, failed: run.error?.message
+          ?? (run.status === 0 ? `${marks.script.path} did not record ${s.page}` : `${marks.script.path}: exit ${run.status ?? run.signal}`) };
+      acceptTake(plan.output,output);
+      recorded = true;
+    } catch(error) {
+      return {baked:false,failed:String(error)};
+    } finally {
+      if(attempt)rmSync(attempt,{recursive:true,force:true});
+    }
   }
   const fresh = marksOf(output)!;
   const map = mapTime(marks.marks, fresh.marks);

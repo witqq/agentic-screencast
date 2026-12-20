@@ -12,7 +12,7 @@
 // движения камеры, карточки и шаги замедления по ИЗМЕРЕННЫМ тактам. Несколько
 // фокусов подряд становятся проездом камеры от цели к цели без возврата к
 // общему плану.
-import { cameraStyle, cardHold, parseOverlay, type OverlayCamera, type OverlayCard, type SceneOverlay } from "./overlay.js";
+import { cameraFreeAt, cameraStyle, cardHold, checkTrack, parseOverlay, PendingMark, uncertainGap, uncertainSpacing, varies, type CueOrigin, type OverlayCamera, type OverlayCard, type PreviewClock, type SceneOverlay } from "./overlay.js";
 import { msg } from "./msg.js";
 import { filmTimeOf, type SpeedStep } from "./speed.js";
 
@@ -122,6 +122,7 @@ function chainParts(text: string): string[] {
 /** Якорь момента в секундах сцены — то же правило, что у слоя композиции. */
 export function anchorSeconds(a: string, starts: number[], duration: number, ends?: number[]): number {
   const text = a.trim();
+  // Report embeds this function in the browser without module bindings.
   const beat = /^b(\d+)(\.end)?(?:\s*([+-])\s*([\d.]+))?$/i.exec(text);
   if (beat) {
     const i = Number(beat[1]) - 1;
@@ -139,10 +140,10 @@ export function anchorSeconds(a: string, starts: number[], duration: number, end
  * Начала и концы тактов по оценке — длина текста делится на темп голоса — там, где звука ещё нет:
  * `lint` и разбор сценария. Сборка берёт измеренные.
  */
-export function estimateBeats(beats: Array<{ text: string; speech?: string }>, lead: number, cps: number): { starts: number[]; ends: number[] } {
+export function estimateBeats(beats: Array<{ text: string; speech?: string; knownDuration?:number }>, lead: number, cps: number): { starts: number[]; ends: number[] } {
   const starts: number[] = [], ends: number[] = [];
   beats.reduce((t, b) => {
-    const len = Math.max(0.6, (b.speech ?? b.text).length / cps);
+    const len = b.knownDuration ?? Math.max(0.6, (b.speech ?? b.text).length / cps);
     starts.push(t); ends.push(t + len);
     return t + len;
   }, beats.length ? lead : 0);
@@ -150,9 +151,8 @@ export function estimateBeats(beats: Array<{ text: string; speech?: string }>, l
 }
 
 /** Конец такта, в котором лежит момент t: до него фокус держится по умолчанию. */
-function beatEndAround(t: number, starts: number[], ends: number[]): number {
-  for (let i = starts.length - 1; i >= 0; i--) if (t >= starts[i]! - 1e-6) return ends[i]!;
-  return ends[0] ?? t + 2;
+function beatAround(t: number, starts: number[]): number {
+  return Math.max(0,starts.findLastIndex(start=>start<=t+1e-6));
 }
 
 export interface Compiled {
@@ -170,61 +170,98 @@ export interface Compiled {
  * сцены переводятся в секунды исходного клипа: каждое замедление или
  * остановка до этого фокуса растягивает сцену относительно клипа.
  */
-export function compileSpotlights(list: Spotlight[], o: {
+interface SpotlightTiming {
   starts: number[]; ends: number[]; duration: number; video: boolean;
-}): Compiled {
+  preview?:{clock:PreviewClock;origins:Map<object,CueOrigin>};
+}
+
+export function compileSpotlights(list: Spotlight[], o: SpotlightTiming): Compiled {
   const camera: OverlayCamera[] = [], cards: OverlayCard[] = [], speed: SpeedStep[] = [];
   const resolved: Array<{ at: number; hold: number }> = [];
   let extra = 0;
+  const conflict=(message:string,from:CueOrigin,to:unknown,overlap:number)=>{
+    // A provisional hold must not hide later errors or skip validation
+    // of the resulting camera geometry before paid speech.
+    if(!o.preview||!uncertainSpacing(from,to,overlap,o.preview.clock))throw new Error(message);
+  };
   list.forEach((f, i) => {
-    if (o.video && !f.area) throw new Error(msg("spotlight.videoArea", { index: i }));
+    if(o.video&&!f.area)throw new Error(msg("spotlight.videoArea",{index:i}));
     const style = cameraStyle(f.style, `spotlight[${i}].style`);
     const move = f.move ?? style?.move ?? 0.8;
     const back = style?.return ?? 0.8;
     const anchor = (text:string, clip?:number) => clip === undefined
       ? anchorSeconds(text, o.starts, o.duration, o.ends) : filmTimeOf(speed, clip);
     const at = Math.max(0, anchor(f.at, f.clipAt));
+    const clock=o.preview?.clock;
+    const event=(text:string|undefined,clip?:number)=>clip===undefined?text:
+      clock?.variableSpeed?new PendingMark(clip,filmTimeOf(speed,clip)):filmTimeOf(speed,clip);
+    const start=event(f.at,f.clipAt);
+    const end=event(f.until,f.clipUntil);
     const next = list[i + 1];
     let nextAt = next ? anchor(next.at, next.clipAt) : undefined;
     // Следующий фокус начинается раньше, чем этот успел бы вернуться, — камера
     // остаётся в приближении и едет к нему напрямую.
     // `keep` у последнего фокуса держит приближение до конца сцены.
     const keep = (nextAt !== undefined && f.until === undefined) || f.keep === true;
+    const beat=beatAround(at,o.starts);
+    const beatEnd=o.ends[beat]??at+2;
     let hold = f.until !== undefined ? anchor(f.until, f.clipUntil) - at - move
-      : keep ? (nextAt ?? o.duration) - at - move : beatEndAround(at, o.starts, o.ends) - at - move;
+      : keep ? (nextAt ?? o.duration) - at - move : beatEnd - at - move;
     if (f.slow !== undefined && (f.until !== undefined ? f.clipUntil : next?.clipAt) !== undefined && hold > 0) {
       // A stopped take cannot advance to a future event until playback resumes.
       if (f.slow === "stop") {
         if (f.until !== undefined) throw new Error("A stopped spotlight needs a speech or playback end before the next recording event.");
-        hold = beatEndAround(at, o.starts, o.ends) - at - move;
+        hold = beatEnd - at - move;
       } else hold /= f.slow;
     }
     // Названный конец раньше, чем камера доедет, — противоречие сценария, а не повод
     // молча держать 0,8 с: автор ждал другого, и кадр его обманул бы.
     if (f.until !== undefined && hold < 0) {
-      throw new Error(msg("lint.spotUntilEarly", { index: i, until: (at + move + hold).toFixed(2), arrival: (at + move).toFixed(2) }));
+      conflict(msg("lint.spotUntilEarly", { index: i, until: (at + move + hold).toFixed(2), arrival: (at + move).toFixed(2) }),
+        {at:start},end,Math.min(-hold,at+move));
     }
     const card = f.card ? { at: at + move * 0.6, title: f.card.title.trim(), ...(f.card.body ? { body: f.card.body.trim() } : {}),
       position: "near-focus" as const, reveal: "type" as const, motion: "glide" as const } : undefined;
     // Карточка живёт внутри окна фокуса: удержание не короче, чем нужно её прочесть.
-    if (card) hold = Math.max(hold, cardHold(card) - move * 0.4 + 0.15);
-    hold = Math.max(0.8, hold);
+    const minimum=card?Math.max(0.8,cardHold(card)-move*0.4+0.15):0.8;
+    const anchoredHold=hold;
+    hold = Math.max(minimum,hold);
+    // The implicit hold belongs to the beat containing the actual start.
+    // The forecast beat's end is no lower bound if that start can fall earlier.
+    const current="b"+(beat+1);
+    const earlier=clock&&beat>0&&uncertainGap(start,current,at-o.starts[beat]!+1e-6,clock);
+    const followsBeat=f.slow==="stop"&&next?.clipAt!==undefined;
+    const until=end??(followsBeat?undefined:event(next?.at,next?.clipAt))??
+      (keep&&!followsBeat?"100%":earlier?undefined:current+".end");
     if (f.slow !== undefined && o.video) {
       const source = at + move - extra;
+      if(clock&&!clock.variableSpeed){
+        const fixedStart=!varies(start,clock);
+        clock.variableSpeed=!fixedStart||until===undefined||varies(until,clock);
+        if(fixedStart){
+          const span=clock.variableSpeed?minimum:hold;
+          clock.requiredClipTime=source+(f.slow==="stop"?0:span*f.slow);
+        }
+      }
       if (f.slow === "stop") { speed.push({ at: source, hold }); extra += hold; }
       else { speed.push({ from: source, to: source + hold * f.slow, rate: f.slow }); extra += hold * (1 - f.slow); }
       if (next?.clipAt !== undefined) nextAt = filmTimeOf(speed, next.clipAt);
     }
+    // The end mark follows this spotlight's own slowdown as well as
+    // earlier edits. Its source time stays known even if playback can move.
+    const playbackEnd=f.clipUntil!==undefined?event(f.until,f.clipUntil)
+      :f.until===undefined&&!followsBeat&&next?.clipAt!==undefined?event(next.at,next.clipAt):until;
+    const origin={at:start,hold:{until:playbackEnd,aboveMinimum:hold-minimum,pastAnchor:hold-anchoredHold}};
     // Названный конец и следующий фокус: камера возвращается 0,8 с и ждёт ещё 0,35 с, прежде
     // чем ехать дальше. Не успевает — называются оба фокуса, их моменты и нужный зазор.
     if (!keep && nextAt !== undefined && at + move + hold + back + 0.35 > nextAt + 1e-6) {
       const backAt = at + move + hold + back;
-      throw new Error(msg("lint.spotGap", { index: i, at: at.toFixed(2), hold: (at + move + hold).toFixed(2), back: backAt.toFixed(2),
-        next: i + 1, nextAt: nextAt.toFixed(2), start: (backAt + 0.35).toFixed(2) }));
+      conflict(msg("lint.spotGap", { index: i, at: at.toFixed(2), hold: (at + move + hold).toFixed(2), back: backAt.toFixed(2),
+        next: i + 1, nextAt: nextAt.toFixed(2), start: (backAt + 0.35).toFixed(2) }),origin,event(next!.at,next!.clipAt),backAt+0.35-nextAt);
     }
     if (keep && nextAt !== undefined && at + move + hold > nextAt + 1e-6) {
-      throw new Error(msg("lint.spotCardOverlap", { index: i, until: (at + move + hold).toFixed(2),
-        card: card ? msg("lint.spotCardReason") : "", nextAt: nextAt.toFixed(2) }));
+      conflict(msg("lint.spotCardOverlap", { index: i, until: (at + move + hold).toFixed(2),
+        card: card ? msg("lint.spotCardReason") : "", nextAt: nextAt.toFixed(2) }),origin,event(next!.at,next!.clipAt),at+move+hold-nextAt);
     }
     camera.push({ at, hold, move, return: back, ...(f.scale !== undefined ? { scale: f.scale } : {}),
       ...(f.target ? { target: f.target } : { area: f.area! }), ...(keep ? { keep: true } : {}),
@@ -232,8 +269,13 @@ export function compileSpotlights(list: Spotlight[], o: {
       ...(f.ring === false ? { ring: false } : {}), ...(f.dim !== undefined ? { dim: f.dim } : {}), ...(f.pan ? { pan: true } : {}) });
     // Карточка уходит чуть раньше, чем камера трогается дальше.
     if (card) cards.push({ ...card, hold: hold + move * 0.4 - 0.1 });
+    if(o.preview){
+      o.preview.origins.set(camera.at(-1)!,origin);
+      if(card)o.preview.origins.set(cards.at(-1)!,origin);
+    }
     resolved.push({ at: Number(at.toFixed(3)), hold: Number(hold.toFixed(3)) });
   });
+  if(o.preview)checkTrack("spotlight",camera,o.preview.clock,cue=>o.preview!.origins.get(cue)!,cameraFreeAt);
   return { camera, cards, speed, resolved };
 }
 
@@ -241,14 +283,17 @@ export function compileSpotlights(list: Spotlight[], o: {
  * Фокусы сцены, сложенные с её накладкой: то же, что делает сборка, — и то же, что `lint` делает
  * заранее по оценке тактов. Ошибка — словами сценария: что с чем столкнулось и в какие секунды.
  */
-export function spotlightOverlay(list: Spotlight[], resolveOverlay: (speed:SpeedStep[]) => SceneOverlay | undefined, o: {
-  starts: number[]; ends: number[]; duration: number; video: boolean;
-}): { compiled: Compiled; overlay: SceneOverlay } {
+export function spotlightOverlay(list: Spotlight[], resolveOverlay: (speed:SpeedStep[]) => SceneOverlay | undefined, o: SpotlightTiming): { compiled: Compiled; overlay: SceneOverlay } {
   const compiled = compileSpotlights(list, o);
   const overlay = resolveOverlay(compiled.speed);
+  const camera=[...(overlay?.camera??[]),...compiled.camera].sort((a,b)=>a.at-b.at);
+  const cards=[...(overlay?.cards??[]),...compiled.cards].sort((a,b)=>a.at-b.at);
+  const origin=(cue:OverlayCamera|OverlayCard)=>o.preview?.origins.get(cue)??{at:cue.at};
   try {
-    return { compiled, overlay: parseOverlay(JSON.stringify({ ...overlay,
-      camera: [...(overlay?.camera ?? []), ...compiled.camera].sort((a, b) => a.at - b.at),
-      cards: [...(overlay?.cards ?? []), ...compiled.cards].sort((a, b) => a.at - b.at) })) };
+    // Other tracks have already been checked against their own anchors.
+    const merged=parseOverlay(JSON.stringify({camera,cards}),undefined,o.preview?{
+      clock:o.preview.clock,origins:{camera:camera.map(origin),cards:cards.map(origin)}
+    }:"resolved");
+    return {compiled,overlay:{...overlay,...merged}};
   } catch (e) { throw new Error(msg("spotlight.overlayCollision", { why: (e as Error).message })); }
 }

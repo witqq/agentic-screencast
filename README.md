@@ -14,7 +14,7 @@ Start with the [Agentic Screencast skill](skills/agentic-screencast/SKILL.md), t
 
 The skill points to the [production route](docs/workflows.md) for a standalone or delegated film, a revision, or verification. You can ask Claude Code or Codex to install it and make a one-minute film about your export feature.
 
-With Moira connected, the skill [checks the workflow against this repository](docs/workflows.md#use-moira-when-connected) and runs `moira/agentic-screencast-video`. The npm package includes the [definition](skills/agentic-screencast/agentic-screencast-video.json) and its version check. Standalone production is available without Moira.
+For a standalone film, revision or export check, an agent connected to Moira [verifies and runs](docs/workflows.md#use-moira-when-connected) `moira/agentic-screencast-video` unless the caller opts out. The npm package includes its [definition](skills/agentic-screencast/agentic-screencast-video.json) and checker. Local production works without Moira. When another workflow owns the result and needs only a recording, build or inspection, [perform the operation there](docs/workflows.md#delegated-production).
 
 ## Install
 
@@ -39,7 +39,7 @@ agentic-screencast build story.md --out video.mp4
 
 Read the JSON result. `ready` means the technical checks passed. `draft` means a selection, timing voice, or unresolved finding. `blocked` requires a correction before delivery. A file left by an interrupted build or a previous run is never proof of success. Keep the report, original source, material and subtitles together. A build does not establish that the viewer can follow the argument.
 
-- Read `timeline` for the whole sequence. It separates planned moves, sampled text before encoding, and changes measured on the export. Read `audience` alone for independent comprehension. Missing observations describe a limit of the evidence. Neither file is a transcript.
+- Read `timeline` for the whole sequence. It separates planned moves, sampled text before encoding, and changes measured on the export. For independent reading, share viewer-facing excerpts of `audience` in order, withholding later answers. Reuse the draft reading where the meaning is unchanged. Missing observations limit the evidence. Neither file is a transcript.
 - Fix the named location and repeat the same build. Reuse shared data for recurring labels. Warnings are observations. If a listed editorial exception is intentional, pass `--accept <returned-key>` with the exact returned value. Unlisted problems, missing permission and invalid exports cannot be waived.
 - When cost or output settings matter, `build story.md --check` gives a read-only preview. Before sending words to a network provider obtain permission to send and spend. Only then add `--allow-paid`. Treat a request of uncertain outcome as potentially paid. Confirm usage and permission for a possible second charge before adding the returned `--retry` token. Never retry by changing the cache or rewriting a line to defeat this protection. External programs and pages must be trusted.
 - A timing draft uses `voice: {"engine":"stub"}`. Use `--narration silent` with stub for a deliberately silent film. Use `--narration spoken` with a real voice for measured speech. Voice text comes from the script. A matching audio sample cannot confirm pronunciation.
@@ -117,7 +117,9 @@ await recordTake({
 
 A take can also push in on an element, place an explanation card beside it while the real action runs, name a moment for the scenario to refer to, and wait for an asynchronous result without a guessed delay. `type` refuses password fields; perform credential entry in `prepare`. [The runnable local example](example/live-capture.mjs) shows the complete flow without a live service, and `references/capture.md` is the API guide. The output WebM is a normal `video` scene input.
 
-Capture writes `<take>.marks.json` beside the WebM. Named moments and element rectangles let the scenario address a recorded action with `@name`; `cameraMoves` records focus and unfocus motion already visible in the take, so `build --check` can distinguish it from an unexplained screen change. The marks file also names the script that recorded the take. When the scene supports live camera recording, the build re-runs that script with the camera performed in the browser, keeping small text sharp. `references/capture.md` lists the supported scenes and the fallback to a push-in over the recorded pixels.
+Capture writes `<take>.marks.json` beside the WebM. Named moments and element rectangles let the scenario address a recorded action with `@name`; `cameraMoves` records focus and unfocus motion already visible in the take, so `build --check` can distinguish it from an unexplained screen change. For repeatable recordings the marks file can also name the recording script. When the scene supports live camera recording, the build re-runs that script with the camera performed in the browser, keeping small text sharp. `references/capture.md` lists the supported scenes and the fallback to a push-in over the recorded pixels.
+
+To [compare takes by event](docs/directed-scenes.md#compare-takes-by-event), import browser timestamps with `await take.events(entries)` before finishing. Align both clips on the input and preserve their different response delays during a pause, replay or slowdown. A take with imported events or viewport padding uses its recorded pixels for camera moves.
 
 ## Record narration
 
@@ -132,6 +134,10 @@ The page opens while video takes, mark files, or other scene material are still 
 By default, cache, recordings, and output live in `.agentic-screencast/` under the current working directory. Set `AGENTIC_SCREENCAST_HOME` to choose another location; the other environment variables are listed in the [Russian reference](README.ru.md).
 
 ## Voice and secret boundary
+
+OpenAI requests run one at a time by default. [Parallel recording and recovery](skills/agentic-screencast/references/voice.md#parallel-openai-recordings) covers the optional limit of four, possible charges for work in flight and how to retry only a single uncertain request.
+
+Use `agentic-screencast new reel --title "First scene"` to apply [personal starter settings](skills/agentic-screencast/references/vertical.md#personal-starter-settings). `--no-defaults` keeps the template settings. New films can use [GPT-Live or a private voice profile](skills/agentic-screencast/references/voice.md#personal-openai-profile). A saved scenario without a voice keeps its local timing stub. Check the effective selection before allowing any charge.
 
 For OpenAI, try `agentic-screencast build --check story.md --voice-json '{"engine":"openai","name":"marin"}'`. Planning is free. Building sends uncached narration to the selected service and can incur charges. Tell listeners when the voice is AI-generated.
 

@@ -3,7 +3,6 @@ import { msg } from "./msg.js";
 import { FORMATS } from "./format.js";
 import type { NarrationMode } from "./narration.js";
 import { BUILTIN, executionOf, isBuiltin } from "./voice/builtin.js";
-import { requireRecording } from "./voice/recorded.js";
 import type { VoiceData } from "./voice/types.js";
 import type { Beat } from "./source.js";
 import { rulesOf, speak, type SpeechRules } from "./speech.js";
@@ -14,6 +13,14 @@ export function readBuildFlag(args: readonly string[], name: string): string | u
   const value = args[index + 1];
   if (!value || value.startsWith("--")) throw new Error(msg("build.optionValue", { name }));
   return value;
+}
+
+/** Never silently drop a restriction on which paid request can be repeated. */
+export function readVoiceRetry(args:readonly string[]) {
+  if(args.some(flag=>flag.startsWith("--retry")&&flag!=="--retry")||
+    args.filter(flag=>flag==="--retry").length>1)
+    throw new Error("Specify one --retry token.");
+  return readBuildFlag(args,"retry");
 }
 
 export function readVoiceOverride(value: string | undefined): VoiceData | undefined {
@@ -46,7 +53,11 @@ export function resolveBuildVoice(
   if (narration === "silent" && voice.engine !== "stub") {
     throw new Error(msg("build.silentNeedsStub"));
   }
-  if (isBuiltin(voice.engine)) BUILTIN[voice.engine].settings?.(voice);
+  if (isBuiltin(voice.engine)) {
+    const engine=BUILTIN[voice.engine]!;
+    if(engine.bind)return engine.bind(voice);
+    engine.settings?.(voice);
+  }
   return voice;
 }
 
@@ -102,7 +113,11 @@ export function prepareBuildSpeech(
       if (narration === "spoken" && !hasSpeechText(speech)) {
         throw new Error(msg("build.emptySpeech", { id: scene.id, beat: index + 1 }));
       }
-      if (voice.engine === "recorded") requireRecording(speech, voice);
+      if(voice.engine && isBuiltin(voice.engine)){
+        const engine=BUILTIN[voice.engine]!;
+        engine.recording?.(speech,voice);
+        engine.validateSpeech?.(speech,voice);
+      }
       prepared.set(beat, speech);
     }
   }
