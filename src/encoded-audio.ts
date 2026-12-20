@@ -35,15 +35,20 @@ function ffmpeg(args: string[]): string {
   return result.stderr;
 }
 
+/** Pass demuxer options separately so PCM and encoded files share the same shell-free meter. */
+export function loudnessStats(file: string, target: number, peak: number, inputOptions: string[] = []): Record<string, string> {
+  const output = ffmpeg([...inputOptions, "-i", file, "-map", "0:a:0", "-vn", "-af",
+    `loudnorm=I=${target}:TP=${peak}:LRA=11:print_format=json`, "-f", "null", "-"]);
+  const first = output.lastIndexOf("{"), last = output.lastIndexOf("}");
+  if (first < 0 || last <= first) throw new Error(msg("audio.unreadable", { file }));
+  return JSON.parse(output.slice(first, last + 1));
+}
+
 /** Measure the first audio stream after decoding the actual MP4's AAC frames. */
 function measure(file: string): Omit<EncodedAudioLevel, "corrected"> {
   // input_* describes the decoded source stream; output_* describes the
   // measurement filter's normalised output and must not be reported as film sound.
-  const output = ffmpeg(["-i", file, "-map", "0:a:0", "-vn", "-af",
-    "loudnorm=I=-14:TP=-1:LRA=11:print_format=json", "-f", "null", "-"]);
-  const first = output.lastIndexOf("{"), last = output.lastIndexOf("}");
-  if (first < 0 || last <= first) throw new Error(msg("audio.unreadable", { file }));
-  const data = JSON.parse(output.slice(first, last + 1)) as { input_i?: string; input_tp?: string };
+  const data = loudnessStats(file, -14, -1);
   const integrated = data.input_i === "-inf" ? null : Number(data.input_i);
   const truePeak = data.input_tp === "-inf" ? null : Number(data.input_tp);
   if ((integrated !== null && !Number.isFinite(integrated)) || (truePeak !== null && !Number.isFinite(truePeak)))

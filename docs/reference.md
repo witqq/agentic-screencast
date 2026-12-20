@@ -111,6 +111,32 @@ re-recording `<take>.<scene>.cam.webm`, so small text stays sharp in a push-in;
 an unchanged camera does not re-record. The conditions and the fallback are in
 `references/capture.md`.
 
+## Composing local footage in Node.js
+
+Use the ES module `agentic-screencast/footage` when your application owns the edit, subject measurements and artwork. It uses the packaged FFmpeg. For a scenario with built-in marks and captions see [Motion over real video](#motion-over-real-video).
+
+In a private directory with the package installed locally, save this as `cut.mjs`. Supply a 16:9 `input.mp4` with at least three seconds of video starting at container time zero. Run `node cut.mjs` to write 50 frames and a silent audio track.
+
+```js
+import { compose, readFrames } from "agentic-screencast/footage";
+
+const format = { width: 640, height: 360, fps: 25 };
+const frames = readFrames("input.mp4", {
+  ...format, from: 1, to: 3, seconds: 2, count: 50,
+});
+console.log(await compose({
+  ...format, frames, total: 2, scratch: ".", output: "cut.mp4",
+  sound: { speech: [], beats: [], sfx: [] },
+}));
+```
+
+- **Source frames.** Iterate `readFrames(input, shot)` with `for await`. Each buffer holds one packed RGBA frame (four bytes per pixel) scaled to `width` × `height`. Preserve the source aspect ratio here. The interval `[from, to)` uses seconds from the first picture. For delayed video set `videoOffset` to its start minus the container start in seconds (default zero). Set `count = Math.round(seconds * fps)` for the output duration. A difference from `to - from` of at most half an output frame preserves source timing. Larger differences retime the shot. An incomplete frame sequence raises an error. Use only trusted local files and trusted FFmpeg colour filters in the optional `filter` string.
+- **Camera.** Supply observations of one subject to `followSubject(points, { from, to, fill, maxZoom })`. Each `{ t, x, y, w, h }` has a distinct source time in seconds, a centre measured from the top left and positive extents, all spatial values in source fractions. The camera smooths isolated jumps and aims for a width share of `fill` (default 0.64) up to `maxZoom` (2.4). Without observations in the interval it stays wide. Edit the resulting `[t, x, y, zoom]` keys in increasing time order. `poseAt(keys, t)` interpolates a pose at source time. For a retimed shot, frame index `i` starts at zero and uses `t = from + i / fps * (to - from) / seconds`.
+- **Layers.** Supply a Canvas 2D context and a drawable source image to `paintFrame(ctx, image, pose, { width, height, background }, layers)`. The view uses your context's drawing units. The source fits at zoom 1 and margins take the background colour. Each synchronous layer `(ctx, geometry) => void` draws in order with independent canvas state. Use fixed coordinates for titles, `geometry.x` and `geometry.y` for the on-screen focus, or `left, top, w, h` for the projected source rectangle.
+- **Export.** Give `compose` an iterable or async iterable of `Math.round(total * fps)` complete RGBA buffers at even output dimensions, an existing private `scratch` directory and a new MP4 path. Optional `hits` shake the whole composition. Each takes `{ at, length, strength }`. All cue times and lengths use output seconds. Supply audio separately in `sound` with arrays `speech` (`{ wav, at }`), `beats` (`{ wav, start, end }` for ducking) and `sfx` (`{ file, at }`). Optional `music` takes `{ file, level }` with the level in dBFS. Source audio is never added automatically.
+
+The promise resolves with frame `count`, scheduled effect times in `accents`, optional mix loudness in `mix` and decoded AAC measurements in `finish` (true peak in dBTP, integrated loudness in LUFS, and whether correction was needed). Check cue alignment and readability on the exported MP4. The library does not create a scenario build report for `review`.
+
 ## Environment variables
 
 | Variable | What it sets | Default |
