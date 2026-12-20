@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { FFMPEG } from "./voice/audio.js";
+import { FFMPEG, parseLoudnorm } from "./voice/audio.js";
 import { msg } from "./msg.js";
 
 export interface EncodedAudioLevel {
@@ -39,9 +39,9 @@ function ffmpeg(args: string[]): string {
 export function loudnessStats(file: string, target: number, peak: number, inputOptions: string[] = []): Record<string, string> {
   const output = ffmpeg([...inputOptions, "-i", file, "-map", "0:a:0", "-vn", "-af",
     `loudnorm=I=${target}:TP=${peak}:LRA=11:print_format=json`, "-f", "null", "-"]);
-  const first = output.lastIndexOf("{"), last = output.lastIndexOf("}");
-  if (first < 0 || last <= first) throw new Error(msg("audio.unreadable", { file }));
-  return JSON.parse(output.slice(first, last + 1));
+  const report = parseLoudnorm(output);
+  if (!report) throw new Error(msg("audio.unreadable", { file }));
+  return report;
 }
 
 /** Measure the first audio stream after decoding the actual MP4's AAC frames. */

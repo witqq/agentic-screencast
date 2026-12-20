@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { FFMPEG } from "./audio.js";
+import { FFMPEG, parseLoudnorm } from "./audio.js";
 import { anna20 } from "./live-profile.js";
 
 export const pcmInput=["-nostdin","-hide_banner","-f","s16le","-ar","24000","-ac","1","-i","pipe:0"];
@@ -25,8 +25,8 @@ export function prepareAnna(pcm:Buffer, preset:unknown) {
   const input=pcm.subarray(2*Math.round(start*24000),2*Math.round(end*24000));
   const filter=processed?anna20+",":"";
   const meter=convert(input,["-af",filter+"apad=whole_dur=0.4,loudnorm=print_format=json","-f","null","-"]);
-  const log=meter.stderr.toString();
-  const levels=JSON.parse(log.slice(log.lastIndexOf("{")));
+  const levels=parseLoudnorm(meter.stderr.toString());
+  if(!levels)throw invalid();
   const gain=Math.min((processed?-22.1:-21)-Number(levels.input_i),-1.5-Number(levels.input_tp));
   if(!Number.isFinite(gain))throw invalid();
   return {input,filters:["-af",filter+"volume="+gain.toFixed(3)+"dB"]};

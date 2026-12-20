@@ -13,6 +13,20 @@ const require = createRequire(import.meta.url);
 export const FFMPEG: string = require("ffmpeg-static");
 export const FFPROBE: string = require("@ffprobe-installer/ffprobe").path;
 
+/** FFmpeg can print progress and muxer statistics after loudnorm's flat JSON report. */
+export function parseLoudnorm(log: string): Record<string, string> | undefined {
+  const first = log.lastIndexOf("{"), last = log.lastIndexOf("}");
+  if (first < 0 || last <= first) return;
+  try {
+    const report = JSON.parse(log.slice(first, last + 1));
+    if (typeof report.input_i === "string" && report.input_i.trim() &&
+        typeof report.input_tp === "string" && report.input_tp.trim()) return report;
+  } catch {
+    // Callers report an unreadable measurement without exposing the FFmpeg log.
+    return;
+  }
+}
+
 /**
  * Запуск ffmpeg: молча, без вопросов, с перезаписью.
  *

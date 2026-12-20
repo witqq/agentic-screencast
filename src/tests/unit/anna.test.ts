@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { parseLoudnorm } from "../../voice/audio.js";
 import { sameSpeech } from "../../voice/transcript.js";
 
 const cli=fileURLToPath(new URL("../../agentic-screencast.js",import.meta.url));
@@ -104,6 +105,14 @@ test("a symlink cannot supply the local voice",posix,t=>{
   symlinkSync(w.defaults,w.file);
   assert.equal(w.run("tone","build","--keys-only","--allow-paid").status,2);
   assert.ok(!existsSync(w.requests));
+});
+
+test("loudnorm readings survive trailing FFmpeg statistics but incomplete reports are rejected",()=>{
+  const log='[Parsed_loudnorm_5 @ 0x1234]\n{\n "input_i" : "-20.23",\n "input_tp" : "-14.75"\n}';
+  const stats="\n[out#0/null @ 0x1234] video:0KiB audio:415KiB\nsize=N/A time=00:00:01.10";
+  assert.deepEqual(parseLoudnorm(log+stats),{input_i:"-20.23",input_tp:"-14.75"});
+  assert.equal(parseLoudnorm(log.slice(0,-1)+stats),undefined);
+  assert.equal(parseLoudnorm('{"input_i":"-20.23"}'),undefined);
 });
 
 test("profile transport, cache identity and full transcript use the ordinary paid request path",posix,t=>{
