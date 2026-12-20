@@ -87,6 +87,17 @@ test("OpenAI reads the selected beat, measures mono 48 kHz audio and reuses it w
     const cached = w.run("disconnect");
     assert.equal(cached.status, 0, cached.stderr);
     assert.equal(w.requests().length, 2);
+    // Before paid keys were sorted Realtime accepted rules, but had no model setting.
+    const voice={engine:"openai",name:"marin",model:"gpt-realtime-2.1-mini",rules:"ru-latin"};
+    writeFileSync(path,readFileSync(path,"utf8").replace(/^voice: .*$/m,"voice: "+JSON.stringify(voice)));
+    assert.match(w.run("disconnect").stderr,/No key/);
+    const spoken={name:"marin",rules:"ru-latin",engine:"openai"};
+    const withRules=join(w.cache,createHash("md5").update(JSON.stringify(["Как дела?",spoken])).digest("hex")+".wav");
+    renameSync(paid,withRules);
+    renameSync(paid+".json",withRules+".json");
+    const restored=w.run("disconnect");
+    assert.equal(restored.status,0,restored.stderr);
+    assert.equal(w.requests().length,2);
   });
 
 test("OpenAI refuses a spoken answer, missing transcript, disconnect or incomplete response without caching or retry",

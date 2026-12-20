@@ -109,11 +109,22 @@ export async function fingerprint(text: string, voice: VoiceData): Promise<strin
  * нечем позвать — а значит и нечем проверить.
  */
 export function voiceKey(speech: string, voice: VoiceData, fp: string): string {
+  return voiceCacheKeys(speech,voice,fp).key;
+}
+
+/** Only the first key can start a new request. Existing recordings or
+ * unfinished attempts may still belong to an earlier representation. */
+export function voiceCacheKeys(speech:string,voice:VoiceData,fp:string) {
   const sorted = (value:unknown):unknown => Array.isArray(value) ? value.map(sorted)
     : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0)
       .map(([k,v])=>[k,sorted(v)])) : value;
   const engine=voice.engine&&isBuiltin(voice.engine)?BUILTIN[voice.engine]:undefined;
-  const identity = engine?.credential ? sorted(engine.cacheIdentity?.(voice)??voice) : voice;
-  const parts = fp ? [speech, identity, fp] : [speech, identity];
-  return createHash("md5").update(JSON.stringify(parts)).digest("hex");
+  const digest=(identity:unknown)=>createHash("md5")
+    .update(JSON.stringify(fp?[speech,identity,fp]:[speech,identity])).digest("hex");
+  if(!engine?.credential)return {key:digest(voice),previous:[]};
+  const [current,...aliases]=engine.cacheIdentities?.(voice)??[voice];
+  const key=digest(sorted(current));
+  const previous=new Set([digest(voice),...aliases.flatMap(alias=>[digest(sorted(alias)),digest(alias)])]);
+  previous.delete(key);
+  return {key,previous:[...previous]};
 }

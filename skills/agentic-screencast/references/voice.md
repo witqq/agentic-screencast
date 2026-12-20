@@ -71,6 +71,8 @@ Builds request one recording at a time by default. In the process environment se
 
 Higher limits increase simultaneous exposure to charges. After an error the build stops starting new requests and waits for the ones already sent. Keep the cache and its pending receipts. Use one working directory or set the same absolute `AGENTIC_SCREENCAST_HOME` for previews and production. With the default home, a recording or receipt from an earlier spoken animatic beside the source can also be reused.
 
+Omitting the default Realtime model or specifying it explicitly selects the same audio and pending request. Preserve the original cache, including its metadata. For older recordings, keep the order inside inline `voice.rules` dictionaries until the first successful reuse. A reordered dictionary can cause a cache miss and another charge. Restore a damaged take and its matching metadata before continuing.
+
 For each unresolved request, verify usage and get permission for a possible second charge. Add one `--retry token` to the same authorized command. Only that request may be sent and its limit is one. If other takes are missing, `Retry saved` means the audio was recovered and the export remains incomplete. Reconcile other tokens separately. Resume without the retry flag when any remaining new recordings are authorized. Do not change the text or the cache to escape a pending receipt.
 
 ## Other engines and pacing

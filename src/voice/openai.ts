@@ -199,14 +199,19 @@ export const openai: VoiceEngine = {
     if(!isProfile(voice))return voice;
     return {...voice,profile:readProfile(voice).fingerprint};
   },
-  cacheIdentity(voice) {
-    if(voice.model===realtimeModel) {
-      const {model:_model,...legacy}=voice;
-      return legacy;
+  cacheIdentities(voice) {
+    if(!isProfile(voice)&&(voice.model===undefined||voice.model===realtimeModel)) {
+      const {model:_model,...current}=voice;
+      const {engine,name,rules}=current;
+      // The first Realtime cache kept these three settings in author order.
+      // Later versions sorted the options, including an explicit default model.
+      return [current,{...current,model:realtimeModel},
+        {engine,name,rules},{name,engine,rules},{engine,rules,name},
+        {name,rules,engine},{rules,engine,name},{rules,name,engine}];
     }
-    if(voice.name!=="local")return voice;
+    if(voice.name!=="local")return [voice];
     const {name,model,instructions}=readProfile(voice);
-    return {engine:"openai",name,model,instructions,pitch:voice.pitch,rules:voice.rules};
+    return [{engine:"openai",name,model,instructions,pitch:voice.pitch,rules:voice.rules}];
   },
   validateSpeech,
   probe(_text,voice) {return voice.name==="Анна"?readProfile(voice).fingerprint:"";},

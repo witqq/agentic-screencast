@@ -52,8 +52,8 @@ export interface VoiceEngine {
 
   /** Bind private local inputs once for the build without returning their contents. */
   bind?(voice:VoiceData):VoiceData;
-  /** Canonical options for the private cache digest only. Never serialize in output. */
-  cacheIdentity?(voice:VoiceData):VoiceData;
+  /** Current and equivalent historic options for private cache keys only. */
+  cacheIdentities?(voice:VoiceData):[VoiceData,...VoiceData[]];
   validateSpeech?(text:string,voice:VoiceData):void;
 
   /** Проверка без ввода-вывода. В план попадают только открытые параметры. */

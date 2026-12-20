@@ -10,7 +10,7 @@ import { stageOutput } from "./output-set.js";
 import { finishFilm } from "./film-result.js";
 import { synthesizeOnce, voiceBatch, voiceJobs } from "./voice/request.js";
 import { providerKey } from "./voice/credentials.js";
-import { engineFor, fingerprint, voiceKey } from "./voice/index.js";
+import { engineFor, fingerprint, voiceCacheKeys } from "./voice/index.js";
 import type { VoiceData } from "./source.js";
 import type { FrameObservation, PixelProbe, RenderOpts, RenderScene } from "./render.js";
 import { createHash, randomUUID } from "node:crypto";
@@ -473,33 +473,36 @@ async function main() {
    * Ключ считается на ТАКТ, а не на сцену: перезапись одного такта обязана
    * пересобирать только его, а не всю речь сцены. Отпечаток спрашивается
    * до вычисления ключа и подмешивается, только если непуст, — правило
-   * то же, что и прежде, и оно живёт в `voiceKey`.
+   * то же, что и прежде, и оно живёт в `voiceCacheKeys`.
    */
   async function voiceRequest(speech:string) {
     // Сдвиг высоты (`pitch`, полутоны) — обработка готовой записи, а не просьба к движку: запись
     // одна на любую высоту, и её смена не синтезирует такт заново (у сетевого движка — не платит).
     const { pitch, ...base } = voice as VoiceData & { pitch?: number };
     const fp = await fingerprint(speech, base);
-    const key = voiceKey(speech, base, fp);
+    const {key,previous} = voiceCacheKeys(speech, base, fp);
     let wav = `${CACHE}/${key}.wav`;
     // A real recording predating canonical option order remains paid material.
     // Keep a retry in its original directory, even across filesystem boundaries.
     if (!existsSync(wav) && engineFor(base).credential) {
-      const old = md5(JSON.stringify(fp ? [speech,base,fp] : [speech,base]));
       let pending:string|undefined;
       for(const dir of voiceCaches){
         const current=resolve(dir,key+".wav");
-        const recording=resolve(dir,old+".wav");
-        if (old!==key&&!existsSync(current)&&existsSync(recording)&&existsSync(recording+".json")&&dur(recording)>0) {
+        if(existsSync(current)){wav=current;break;}
+        pending??=existsSync(current+".pending")?current:undefined;
+        for(const old of previous){
+          const recording=resolve(dir,old+".wav");
+          pending??=existsSync(recording+".pending")?recording:undefined;
+          if(!existsSync(recording))continue;
+          if(voicedBy(recording)!==base.engine||!(dur(recording)>0))
+            throw new Error("Cannot verify an earlier voice recording. Check the cached audio and metadata before resuming.");
           const saved=JSON.parse(readFileSync(recording+".json","utf8"));
-          if(saved.engine===base.engine){
-            writeFileSync(current+".json",JSON.stringify({...saved,file:current}));
-            try { linkSync(recording,current); }
-            catch (e) { if ((e as NodeJS.ErrnoException).code!=="EEXIST") throw e; }
-          }
+          writeFileSync(current+".json",JSON.stringify({...saved,file:current}));
+          try { linkSync(recording,current); }
+          catch (e) { if ((e as NodeJS.ErrnoException).code!=="EEXIST") throw e; }
+          break;
         }
         if(existsSync(current)){wav=current;break;}
-        pending??=[current,recording].find(path=>existsSync(path+".pending"));
       }
       if(!existsSync(wav)&&pending)wav=pending;
     }

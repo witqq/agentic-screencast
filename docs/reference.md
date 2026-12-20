@@ -529,7 +529,7 @@ Read adjacent passages together before synthesis. Import `parseSource`, `speechP
 
 Preview prepared speech with `const plan = speechPlan(parseSource("story.md"))` without invoking an engine. `pronunciationSchema()` from `agentic-screencast/compiler` describes the dictionary fields. Explicit beat speech bypasses rules; otherwise `voice.rules` replaces film `pronounce`. See [pronunciation](pronunciation.md) for examples, preserved identifiers and captions, measured anchors and karaoke limitations.
 
-A changed effective synthesis string changes that beat's audio cache key; adding unused header dictionary entries does not. Changes to voice data also change cache identity. `--keys-only` may synthesize missing audio and is not a free preview.
+Changing the prepared words or the effective model or voice changes the recording key. Unused entries in the film's pronunciation dictionary leave it unchanged. `--keys-only` may synthesize missing audio and incur charges.
 
 ### Frame, quality and styling are film data
 
@@ -806,6 +806,8 @@ command arguments, scenarios, logs, Git and deployments.
 Set `voice: {"engine":"openai","name":"marin"}` in Markdown or use the same object
 as `--voice-json`. Choose a Realtime name from `voices --engine openai`.
 The default `model` is [`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Both OpenAI models accept `pitch` and `rules`.
+
+Explicit and implicit selection of this default share cached audio and pending receipts. When reopening an older Realtime film, keep the original cache and the exact order of entries inside inline `voice.rules` until the first successful reuse. Reordering an embedded dictionary can hide an early recording and lead to another charge. If the build cannot verify a previous take, restore the matching WAV and its metadata before resuming.
 
 The engine sends each uncached beat separately. Spell out numbers in the spoken variant
 (`~` or `speech`) while keeping digits on screen. The engine compares the returned transcript
