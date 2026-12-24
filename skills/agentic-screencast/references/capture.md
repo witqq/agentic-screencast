@@ -108,8 +108,16 @@ instead of recording a frozen screen.
 
 The output is WebM. Use it as file: captures/run.webm in a video scene;
 then build the scenario to MP4. A runnable local example is packaged at
-example/live-capture.mjs. capturePage(page, { output }) also attaches to an
-existing Playwright page without owning its browser.
+example/live-capture.mjs.
+
+## Record an already open page
+
+Prepare the tab and connect Playwright to the browser. Select the existing
+`page` and pass it to `capturePage(page, { output })`. If
+`page.viewportSize()` returns `null`, include `size: { width, height }` in
+the options. Await `take.finish()` before disconnecting so the WebM and
+its companion `.marks.json` file are saved. The caller manages the browser's
+lifecycle.
 
 When re-recording a single take, recordTake skips other takes' prepare and
 action callbacks and reuses their existing files. A script that attaches

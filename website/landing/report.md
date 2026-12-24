@@ -156,6 +156,10 @@ npx agentic-screencast \
 It records browsers driven by Playwright, not arbitrary desktop applications. It does not choose a voice, decide whether a script persuades or publish a film on your behalf.
 :::
 
+:::disclosure{title="Can I record a page that is already open?" open="false"}
+Yes. Connect Playwright to the browser and select the prepared tab. The [capture guide](https://github.com/witqq/agentic-screencast/blob/main/skills/agentic-screencast/references/capture.md#record-an-already-open-page) explains what to pass to `capturePage` and how to save the WebM and marks before disconnecting.
+:::
+
 :::disclosure{title="Where credentials belong" open="false"}
 On macOS or Linux, run `npx agentic-screencast voices --setup openai` or replace `openai` with `speechkit`. Open the one-time local link and enter your API key. The server saves it in a private, unencrypted file in your home directory and stops without testing API access.
 
