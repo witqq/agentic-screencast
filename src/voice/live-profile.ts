@@ -8,7 +8,8 @@ const home=homedir(), config=join(home,".config"), dir=join(config,"agentic-scre
 export const defaultsFile=join(dir,"defaults.json");
 const anna=join(dir,"anna"), profileFile=join(anna,"profile.json");
 export const hasAnna=()=>Boolean(lstatSync(profileFile,{throwIfNoEntry:false}));
-export const liveModel="gpt-live-1.1";
+export const defaultLiveModel = "gpt-live-1.2";
+export const isLiveModel = (model: unknown) => model === defaultLiveModel || model === "gpt-live-1.1";
 export const projectVoice=(name:unknown):name is string=>typeof name==="string"&&/^voice_[A-Za-z0-9_-]{1,122}$/.test(name);
 export const anna20="asetrate=25800,aresample=24000,atempo=0.955198,equalizer=f=5800:t=q:w=1.15:g=-1.3";
 const invalid=()=>new Error("OpenAI: Check the local voice profile, owner and permissions. Use a private file (0600) without links.");
@@ -34,12 +35,12 @@ function privateConfig(personal:boolean) {
   } catch {throw invalid();}
 }
 
-function profile(model:unknown,id:unknown,instructions:unknown,preset?:unknown) {
-  if(model!==liveModel||!projectVoice(id)||
+function profile(model:unknown = defaultLiveModel,id:unknown,instructions:unknown,preset?:unknown) {
+  if(!isLiveModel(model)||!projectVoice(id)||
     (instructions!==undefined&&(typeof instructions!=="string"||!instructions.trim()))||
     (preset!==undefined&&preset!=="anna-20"))throw invalid();
   const fingerprint=createHash("sha256").update(JSON.stringify([model,id,instructions,preset,preset&&anna20])).digest("hex");
-  return {name:id,model:liveModel,instructions,preset,fingerprint};
+  return {name:id,model,instructions,preset,fingerprint};
 }
 
 function localVoice(data:VoiceData) {

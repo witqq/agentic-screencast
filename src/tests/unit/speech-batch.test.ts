@@ -17,7 +17,7 @@ function simulation(t:TestContext) {
   const file=(name:string)=>join(dir,name);
   writeFileSync(file(".env"),"OPENAI_API_KEY=test-personal-openai\n");
   const story=(...lines:string[])=>writeFileSync(file("story.md"),[
-    '# Voice','voice: {"engine":"openai","name":"marin"}',"","## clip · slides.hero","title: Order","",lines.join("\n\n"),
+    '# Voice','voice: {"engine":"openai","name":"marin","model":"gpt-realtime-2.1-mini"}',"","## clip · slides.hero","title: Order","",lines.join("\n\n"),
   ].join("\n"));
   const run=(width?:string,mode="batch",...args:string[])=>spawnSync(process.execPath,[cli,"build","story.md",
     ...(args.includes("--check")?[]:["--keys-only","--allow-paid"]),...args],{cwd:dir,encoding:"utf8",env:{

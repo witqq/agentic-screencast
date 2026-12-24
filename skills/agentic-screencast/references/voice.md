@@ -34,14 +34,19 @@ mode 0600 in a 0700 directory). Run setup again to replace that key.
 An explicit SpeechKit key_env names a variable to read only from the
 environment or .env.
 
-For a built-in OpenAI voice, omitting the model selects gpt-realtime-2.1-mini.
-Choose a name from voices --engine openai. Both models accept pitch and rules.
-For [GPT-Live-1.1](https://developers.openai.com/api/docs/guides/live-conversations) set the model explicitly.
-Use a supported name such as `marin` or `willow`
+For OpenAI, omitting `model` selects [GPT-Live-1.2](https://developers.openai.com/api/docs/models/gpt-live-1.2).
+Check the effective model with `build story.md --check` before authorizing a recording.
+Choose a name from `voices --engine openai` such as `marin` or `willow`
 or a project voice ID (`voice_…`). For a designed voice, include its creation
 description in `instructions` along with the speaking style. Omit the sample text.
 
-voice: {"engine":"openai","model":"gpt-live-1.1","name":"marin","instructions":"Speak naturally, as if talking to one person."}
+voice: {"engine":"openai","name":"marin","instructions":"Speak naturally, as if talking to one person."}
+
+Set `"model":"gpt-live-1.1"` to keep Live 1.1. For Realtime, use
+`voice: {"engine":"openai","model":"gpt-realtime-2.1-mini","name":"marin"}`.
+Realtime accepts alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin
+and cedar. Only Live accepts `instructions` and project voice IDs.
+All three models accept `pitch` and `rules`.
 
 Limit a Live beat to 3200 characters. A recording ends after the expected words
 and a quiet tail. Spell out numbers in the spoken variant.
@@ -56,14 +61,16 @@ that the voice is AI-generated.
 On macOS or Linux the owner can create `~/.config/agentic-screencast/anna/profile.json` as a regular private file with mode 0600. Use owner-controlled directories without links or group/world write access. Use a project voice you have permission to use. Replace the fictional ID and direction locally.
 
 ```json
-{"model":"gpt-live-1.1","voiceId":"voice_example","instructions":"Read at a calm pace.","preset":"anna-20"}
+{"voiceId":"voice_example","instructions":"Read at a calm pace.","preset":"anna-20"}
 ```
 
 Use `voice: {"engine":"openai","name":"Анна"}` in a film. The optional `anna-20` preset adjusts pitch, pace and equalization. Omitting it uses trimming and gain adjustment alone. A change in the profile changes the voice cache. The local file contains no API key. OpenAI receives the selected ID, instructions and narration during authorized synthesis.
 
-For a new film an explicit voice wins, followed by `defaults.json`, then the installed Анна profile and finally the template. Existing scripts without a voice keep the timing stub. The OpenAI listing shows Realtime names plus Анна when installed. A listing does not establish availability in your account.
+For a new film an explicit voice wins, followed by `defaults.json`, then the installed Анна profile and finally the template. Existing scripts without a voice keep the timing stub. The OpenAI listing shows built-in voices for Live 1.2 plus Анна when installed. A listing does not establish availability in your account.
 
-For a custom Live project ID in [starter settings](vertical.md#personal-starter-settings), use `model`, `name` and `instructions` inside `voice`. Use mode 0600 for the settings file. `new` stores the reference `local` and a fingerprint. Keep the generated fields together. If the account voice changes, restore the matching settings or choose another authorized voice explicitly. Ordinary built-in settings are copied into a new source, including speaking style. Keep those and any explicit command-line choices suitable for the film's audience and repository.
+For a custom Live project ID in [starter settings](vertical.md#personal-starter-settings), use `name` and optional `instructions` inside `voice`. Both private profiles use `gpt-live-1.2` unless the local file specifies a Live model. Keep explicit settings such as `"model":"gpt-live-1.1"` to resume with the same voice and cache.
+
+Use mode 0600 for the settings file. `new` stores the reference `local` and a fingerprint for a project ID. Keep the generated fields together. If the account voice changes, restore the matching settings or choose another authorized voice explicitly. Ordinary built-in settings are copied into a new source, including speaking style. Keep those and any explicit command-line choices suitable for the film's audience and repository.
 
 ## Parallel OpenAI recordings
 
@@ -71,7 +78,9 @@ Builds request one recording at a time by default. In the process environment se
 
 Higher limits increase simultaneous exposure to charges. After an error the build stops starting new requests and waits for the ones already sent. Keep the cache and its pending receipts. Use one working directory or set the same absolute `AGENTIC_SCREENCAST_HOME` for previews and production. With the default home, a recording or receipt from an earlier spoken animatic beside the source can also be reused.
 
-Omitting the default Realtime model or specifying it explicitly selects the same audio and pending request. Preserve the original cache, including its metadata. For older recordings, keep the order inside inline `voice.rules` dictionaries until the first successful reuse. A reordered dictionary can cause a cache miss and another charge. Restore a damaged take and its matching metadata before continuing.
+Omitting `model` and specifying `gpt-live-1.2` share audio and pending requests. To continue a Realtime film, set `"model":"gpt-realtime-2.1-mini"` even if the source omitted it. This preserves the original voice across edited and unchanged beats. When a default Live request would incur a new charge and the cache contains a matching Realtime recording or receipt, the build stops. Select Realtime to resume or explicitly choose `gpt-live-1.2` only after permission for a separate recording.
+
+Preserve the original cache, including its metadata. For older recordings, keep the order inside inline `voice.rules` dictionaries until the first successful reuse. A reordered dictionary can cause a cache miss and another charge. If only metadata or a pitch-shifted copy remains, the build stops before another charge. Restore the original take and its matching metadata before continuing.
 
 For each unresolved request, verify usage and get permission for a possible second charge. Add one `--retry token` to the same authorized command. Only that request may be sent and its limit is one. If other takes are missing, `Retry saved` means the audio was recovered and the export remains incomplete. Reconcile other tokens separately. Resume without the retry flag when any remaining new recordings are authorized. Do not change the text or the cache to escape a pending receipt.
 

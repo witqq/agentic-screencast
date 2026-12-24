@@ -52,13 +52,18 @@ export interface VoiceEngine {
 
   /** Bind private local inputs once for the build without returning their contents. */
   bind?(voice:VoiceData):VoiceData;
-  /** Current and equivalent historic options for private cache keys only. */
-  cacheIdentities?(voice:VoiceData):[VoiceData,...VoiceData[]];
+  /** Only equivalent identities may share recordings or retry tokens.
+   * A previous default can block a new charge but cannot supply the audio. */
+  cacheIdentities?(voice:VoiceData):{
+    current:VoiceData;
+    aliases?:VoiceData[];
+    conflict?:{identities:VoiceData[]; message:string};
+  };
   validateSpeech?(text:string,voice:VoiceData):void;
   /** An existing source recording available before any synthesis. */
   recording?(text:string,voice:VoiceData):string;
 
-  /** Проверка без ввода-вывода. В план попадают только открытые параметры. */
+  /** Проверка без синтеза. В план попадают только открытые параметры. */
   settings?(voice: VoiceData): { name: string } & Record<string, string>;
 
   /** Список голосов; пустой — если движок их не перечисляет. */

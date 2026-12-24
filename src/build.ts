@@ -368,6 +368,22 @@ async function main() {
   const voiceCaches=new Set([CACHE]);
   if(process.env.AGENTIC_SCREENCAST_HOME===undefined)
     voiceCaches.add(resolve(SRC,".agentic-screencast","cache"));
+  // Pitch is a local edit. A shifted copy can be the only evidence that
+  // synthesis was paid for, even when this build selects a different pitch.
+  let shiftedKeys:Set<string>|undefined;
+  function hasShiftedCopy(key:string) {
+    if(!shiftedKeys){
+      shiftedKeys=new Set();
+      for(const dir of voiceCaches){
+        if(!existsSync(dir))continue;
+        for(const file of readdirSync(dir)){
+          const match=/^([a-f0-9]{32})\.pitch[-+\d.e]+\.wav(?:\.json)?$/.exec(file);
+          if(match)shiftedKeys.add(match[1]!);
+        }
+      }
+    }
+    return shiftedKeys.has(key);
+  }
   if (!process.argv.includes("--keys-only")) {
     const prediction = process.argv.includes("--preflight");
     const known=new Map<string,number>();
@@ -507,7 +523,7 @@ async function main() {
     // одна на любую высоту, и её смена не синтезирует такт заново (у сетевого движка — не платит).
     const { pitch, ...base } = voice as VoiceData & { pitch?: number };
     const fp = await fingerprint(speech, base);
-    const {key,previous} = voiceCacheKeys(speech, base, fp);
+    const {key,previous,conflict} = voiceCacheKeys(speech, base, fp);
     let wav = `${CACHE}/${key}.wav`;
     // A real recording predating canonical option order remains paid material.
     // Keep a retry in its original directory, even across filesystem boundaries.
@@ -533,6 +549,19 @@ async function main() {
         if(existsSync(current)){wav=current;break;}
       }
       if(!existsSync(wav)&&pending)wav=pending;
+      // Only a fresh charge needs these checks. Existing audio or a retry
+      // receipt in either cache takes precedence over orphaned metadata.
+      if(!pending && !existsSync(wav)){
+        for(const dir of voiceCaches){
+          if([key,...previous].some(id=>existsSync(resolve(dir,id+".wav.json"))||hasShiftedCopy(id)))
+            throw new Error("Restore the missing recording from the paid voice cache before resuming.");
+          if(conflict)for(const old of conflict.keys){
+            const file=resolve(dir,old+".wav");
+            if(existsSync(file)||existsSync(file+".pending")||existsSync(file+".json")||hasShiftedCopy(old))
+              throw new Error(conflict.message);
+          }
+        }
+      }
     }
     return {speech,base,wav,key,pitch};
   }

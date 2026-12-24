@@ -37,7 +37,7 @@ test("new resolves personal choices once, across ordinary and directed starters"
   const preview = JSON.parse(run("build","--check").stdout);
   assert.equal(preview.voice.model,voice.model);
   assert.equal(preview.voice.name,"willow");
-  assert.equal(run("build","--check","--voice-json",'{"engine":"openai","name":"willow"}').status,2);
+  assert.equal(JSON.parse(run("build","--check","--voice-json",'{"engine":"openai","name":"willow"}').stdout).voice.model,"gpt-live-1.2");
   assert.equal(preview.requiresPaidFlag,true);
   assert.equal(preview.width,1080);
   assert.equal(preview.height,1920);
