@@ -123,6 +123,7 @@ test("profile transport, cache identity and full transcript use the ordinary pai
   const result=w.ok(...args);
   const sent=()=>readFileSync(w.requests,"utf8").trim().split("\n").map(line=>JSON.parse(line));
   assert.equal(sent()[1].session.audio.output.voice.id,privateId);
+  assert.equal(sent()[1].session.model,profile.model);
   assert.ok(sent()[1].session.instructions.includes(instructions));
   assert.equal(sent()[1].session.store,false);
   const entries=()=>readdirSync(w.cache).filter(f=>f.endsWith(".wav.json"));
@@ -134,12 +135,15 @@ test("profile transport, cache identity and full transcript use the ordinary pai
   assert.ok(JSON.parse(meta).duration>.5);
   assert.equal(w.run("disconnect",...args).status,0);
   assert.equal(sent().length,4);
-  for(const change of [{instructions:"Quieter."},{voiceId:"voice_another"},{preset:undefined}]){
+  for(const change of [{instructions:"Quieter."},{voiceId:"voice_another"},{preset:undefined},{model:undefined}]){
     w.save({...profile,...change});
     const next=w.ok(...args);
     assert.notDeepEqual(next.keys,result.keys);
   }
-  assert.equal(entries().length,4);
+  assert.equal(entries().length,5);
+  assert.equal(sent().findLast(row=>row.session).session.model,"gpt-live-1.2");
+  w.save({...profile,model:"gpt-live-1.2"});
+  assert.equal(w.run("disconnect",...args).status,0);
   for(const mode of ["wrong-voice","answer","extra","disconnect","missing"]){
     w.save({...profile,instructions:mode});
     const failed=w.run(mode,...args);
@@ -147,7 +151,7 @@ test("profile transport, cache identity and full transcript use the ordinary pai
     const count=sent().length;
     assert.match(w.run(mode,...args).stderr,/outcome unknown/);
     assert.equal(sent().length,count);
-    assert.equal(entries().length,4);
+    assert.equal(entries().length,5);
   }
 });
 
@@ -169,21 +173,21 @@ test("the entire utterance matters, including integer signs, fractions and units
 
 test("a missing decimal point cannot enter the cache",posix,t=>{
   const w=workspace(t);
-  w.source('voice: {"engine":"openai","name":"marin"}');
+  w.source('voice: {"engine":"openai","name":"marin","model":"gpt-realtime-2.1-mini"}');
   writeFileSync(w.story,readFileSync(w.story,"utf8").replace("Как дела?","пять"));
   const run=w.run("fraction","build","--keys-only","--allow-paid");
   assert.match(run.stderr,/Transcript missing or different/);
   assert.ok(!readdirSync(w.cache).some(name=>name.endsWith(".wav")));
 });
 
-for(const live of [true,false])test("identical "+(live?"Live":"Realtime")+" requests share audio and uncertain receipts",posix,t=>{
+for(const live of [true,false])test("implicit and explicit Live "+(live?"profile":"built-in")+" requests share audio and uncertain receipts",posix,t=>{
   const w=workspace(t);
-  const direct=live?{engine:"openai",name:privateId,model:profile.model,instructions}:{engine:"openai",name:"marin"};
+  const direct=live?{engine:"openai",name:privateId,instructions}:{engine:"openai",name:"marin"};
   writeFileSync(w.defaults,JSON.stringify({voice:direct}),{mode:0o600});
   w.ok("new","reel");
   const saved=readFileSync(w.story,"utf8").match(/^voice: .*$/m)![0];
   w.source(saved);
-  const spelling=live?direct:{...direct,model:"gpt-realtime-2.1-mini"};
+  const spelling={...direct,model:"gpt-live-1.2"};
   const args=["build","--keys-only","--allow-paid"];
   const variant=[...args,"--voice-json",JSON.stringify(spelling)];
   w.ok(...args);
@@ -207,7 +211,7 @@ test("the direct voice adapter respects Live choices and still rejects an invali
   w.ok("new","reel");
   const alias=JSON.parse(readFileSync(w.story,"utf8").match(/^voice: (.*)$/m)![1]!);
   const synth=(voice:object)=>w.run("tone","synth","--voice-json",JSON.stringify(voice),"--text","Как дела?","--out","take.wav");
-  assert.notEqual(synth({engine:"openai",name:"willow"}).status,0);
+  assert.notEqual(synth({engine:"openai",name:"willow",model:"gpt-realtime-2.1-mini"}).status,0);
   assert.ok(!existsSync(w.requests));
   for(const v of [direct,{...direct,name:"willow"},alias]){
     const r=synth(v);

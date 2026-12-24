@@ -833,13 +833,28 @@ saved values to child processes. To replace a saved key, rerun setup and confirm
 Check higher-priority sources if the account stays the same. Keep secrets out of chat,
 command arguments, scenarios, logs, Git and deployments.
 
-### OpenAI Realtime
+### OpenAI GPT-Live and Realtime
 
 Set `voice: {"engine":"openai","name":"marin"}` in Markdown or use the same object
-as `--voice-json`. Choose a Realtime name from `voices --engine openai`.
-The default `model` is [`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Both OpenAI models accept `pitch` and `rules`.
+as `--voice-json`. Without `model`, the OpenAI engine uses [`gpt-live-1.2`](https://developers.openai.com/api/docs/models/gpt-live-1.2).
+Use `voices --engine openai` to list the built-in voices for this model. To keep Live 1.1,
+set `"model":"gpt-live-1.1"`. Both Live versions accept speaking `instructions` and
+limit each beat to 3200 characters of prepared speech. All supported OpenAI models accept
+`pitch` and `rules`. Check the model and voice together with `build story.md --check`.
 
-Explicit and implicit selection of this default share cached audio and pending receipts. When reopening an older Realtime film, keep the original cache and the exact order of entries inside inline `voice.rules` until the first successful reuse. Reordering an embedded dictionary can hide an early recording and lead to another charge. If the build cannot verify a previous take, restore the matching WAV and its metadata before resuming.
+To continue a film recorded with the former default [`gpt-realtime-2.1-mini`](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini),
+add `"model":"gpt-realtime-2.1-mini"` to its voice settings even if the original script omitted it.
+This keeps edited beats on Realtime and lets the build reuse matching recordings and retry tokens.
+Keep the original cache and the exact order of entries inside inline `voice.rules` until the first
+successful reuse. Reordering an embedded dictionary can hide an early recording and lead to another charge.
+
+Omitting `model` and setting `"model":"gpt-live-1.2"` share cached audio and pending receipts for
+the same text and voice settings. If you omit `model` and a new Live request would be needed,
+a matching Realtime recording, receipt or metadata file stops the build before synthesis.
+Select Realtime to resume, or explicitly select `gpt-live-1.2` after authorizing a separate recording.
+If the cache for the selected model contains only the original take's metadata, a pitch-shifted
+copy or that copy's metadata, the build stops before requesting another recording. In this case or if the build cannot
+verify a previous take, restore the original WAV and its metadata before resuming.
 
 The engine sends each uncached beat separately. Spell out numbers in the spoken variant
 (`~` or `speech`) while keeping digits on screen. The engine compares the returned transcript
@@ -848,14 +863,14 @@ Missing or changed words, a missing transcript or an incomplete stream stop the 
 without caching that take or retrying automatically. A rejected take may still cost money.
 Check the wording, access and quota before retrying. Matching words cannot confirm pronunciation or pauses. [Tell listeners clearly that the voice is AI-generated](https://developers.openai.com/api/docs/guides/text-to-speech).
 
-For GPT-Live use `voice: {"engine":"openai","model":"gpt-live-1.1","name":"willow"}`. Limit a beat to 3200 characters. For the owner's [local profile](../skills/agentic-screencast/references/voice.md#personal-openai-profile) use `{"engine":"openai","name":"Анна"}`. It applies automatically only to new films without a more explicit choice. Keep project IDs and profile instructions private. For custom OpenAI starter voices, keep the generated `local` reference with its matching settings. A changed private profile can require new synthesis.
+For the owner's [local profile](../skills/agentic-screencast/references/voice.md#personal-openai-profile) use `{"engine":"openai","name":"Анна"}`. It applies automatically only to new films without a more explicit choice. Keep project IDs and profile instructions private. For custom OpenAI starter voices, keep the generated `local` reference with its matching settings. Both profiles use the Live model specified in the private file or `gpt-live-1.2` if omitted. A changed private profile can require new synthesis.
 
 Set `AGENTIC_SCREENCAST_VOICE_JOBS=2` in the process environment for up to two simultaneous OpenAI recordings. With an explicit limit, `build story.md --check` shows `voiceJobs`. This includes GPT-Live and private voices. SpeechKit and other engines keep their own pacing. An error stops the queue from starting more recordings. Requests already sent can still incur charges.
 
 Use the same working directory and cache for `build` and spoken `animatic`. Each missing take with an uncertain charge has its own token. Verify charges and permission for that take before passing `--retry token` with a space. The retry can send only the matching request. If the command reports `Retry saved`, the corrected take is cached but the build is incomplete. Resolve any other receipts individually, then resume without `--retry` once the remaining new charges are authorized. See [voice recovery](../skills/agentic-screencast/references/voice.md#parallel-openai-recordings).
 
-When the provider supplies token counts, the cached take's `.wav.json` includes `usage`
-with `inputText`, `cachedText`, `outputText` and `outputAudio`. Count each original
+When the provider reports usage, the cached take's `.wav.json` stores `usage.seconds` for Live
+or token counts under `usage` for Realtime (`inputText`, `cachedText`, `outputText` and `outputAudio`). Count each original
 synthesis once when estimating cost. A local `pitch` change reuses the original recording
 and copies its metadata. Check actual charges in the provider account.
 

@@ -76,7 +76,7 @@ The examples on this page play silently; their captions carry the point without 
 
 1. **Cut with purpose.** 17 WebGL transitions are available; a morph carries a visible element into the next scene, while a hard cut or dip serves a trailer.
 2. **Give speech room.** In a voiced film, music ducks under each measured beat, can change by chapter and can stop before a title. The mix targets −14 LUFS, and the finished AAC is checked against a −1 dBTP true-peak ceiling.
-3. **Choose the voice.** Use your own recording, a local engine, OpenAI Realtime or Yandex SpeechKit. Run `npx agentic-screencast voices --all` to browse voices by engine offline. The free `stub` estimates timing for a silent draft.
+3. **Choose the voice.** Use your own recording, a local engine, OpenAI (GPT-Live or Realtime) or Yandex SpeechKit. Run `npx agentic-screencast voices --all` to browse voices by engine offline. The free `stub` estimates timing for a silent draft.
 
 :::
 ::::::

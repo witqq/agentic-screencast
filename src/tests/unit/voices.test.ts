@@ -33,9 +33,11 @@ test("plan identifies OpenAI network synthesis without credentials and rejects i
   ].join("\n"));
   const plan = json("story.md", "--narration", "spoken");
   assert.deepEqual(plan.voice, {
-    engine: "openai", name: "marin", model: "gpt-realtime-2.1-mini", execution: "network", pitch: -2,
+    engine: "openai", name: "marin", model: "gpt-live-1.2", execution: "network", pitch: -2,
   });
-  for (const settings of [{}, { name: "unknown" }, { name: "marin", api_key: "private-value" }]) {
+  assert.equal(plan.requiresPaidFlag,true);
+  for (const settings of [{}, { name: "unknown" }, { name: "marin", api_key: "private-value" },
+    {name:"marin",model:null}, {name:"marin",model:"unknown"}, {name:"senda",model:"gpt-live-1.1"}]) {
     const result = run("story.md", "--voice-json", JSON.stringify({ engine: "openai", ...settings }));
     assert.equal(result.status, 2, childFailure(result));
     assert.match(result.stderr, /OpenAI/);
@@ -50,6 +52,7 @@ test("voices --all groups names by engine and distinguishes network setup from l
   const setup = process.platform !== "win32";
   const openai = list("--engine", "openai");
   assert.ok(openai.includes("marin"));
+  assert.ok(openai.includes("willow") && openai.includes("senda"));
   assert.deepEqual(engines.openai, { engine: "openai", voices: openai, execution: "network", setup });
   const speechkit = list();
   assert.ok(speechkit.includes("kuznetsov"));

@@ -85,13 +85,14 @@ ru: Караоке-субтитры читаются на любом кадре 
 en: 17 WebGL transitions and a morph that carries one element into the next scene. Music ducks
 under every beat of speech, changes by part and stops before a punchline; the mix targets
 −14 LUFS and the final AAC is checked against a −1 dBTP true-peak ceiling.
-Browse voices offline with `voices --all`. Choose a recording, a local engine, OpenAI Realtime
-or Yandex SpeechKit. Use `stub` for a free silent draft.
+Browse voices offline with `voices --all`. Choose a recording, a local engine, OpenAI
+(GPT-Live or Realtime) or Yandex SpeechKit. Use `stub` for a free silent draft.
 ru: 17 переходов WebGL и морф, переносящий элемент в следующую сцену. Музыка приседает под
 каждым тактом речи, меняется по частям и обрывается перед панчлайном; микс нацелен на −14 LUFS,
 а готовый AAC проверяется по потолку истинного пика −1 dBTP.
 Команда `voices --all` покажет голоса без обращения к сети. Выберите свою запись, локальный
-движок, OpenAI Realtime или Yandex SpeechKit. Для бесплатного немого черновика используйте `stub`.
+движок, OpenAI (GPT-Live или Realtime) или Yandex SpeechKit. Для бесплатного немого черновика
+используйте `stub`.
 
 **7. A trailer, too.**
 en: Words that slam in with a flash and a shake, hard cuts, a dip to black before the title, a

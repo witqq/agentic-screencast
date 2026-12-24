@@ -175,7 +175,7 @@ build.
 |---|---|---|---|
 | Free silent drafts of the right length | `engine: stub` | the draft and the final side by side | yes |
 | Yandex SpeechKit synthesis | `engine: speechkit` | the engine's voice list and an optional voiced film | no |
-| OpenAI Realtime narration | `voice: {"engine":"openai","name":"marin"}` | `build --check` for settings and `speechPlan` for the text | outside audit |
+| OpenAI narration (`gpt-live-1.2` by default) | `voice: {"engine":"openai","name":"marin"}` | `build --check` for settings and `speechPlan` for the text | outside audit |
 | Offline catalogue of built-in voices by engine | `voices --all` | compare voice names, network use and setup options | outside audit |
 | Local API key entry on macOS and Linux | `voices --setup openai` or `voices --setup speechkit` | the empty form with instructions, leaving the one-time URL out of frame | outside audit |
 | A person reads the beats in a browser UI | `record`, `engine: recorded` | the recording page | yes |

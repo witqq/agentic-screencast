@@ -23,7 +23,7 @@ function fixture(t:TestContext) {
     'voice: {"engine":"openai","name":"marin"}',"","## action · motion.reveal",
     "material:","  source: slide.html","","Как дела?",
   ].join("\n"));
-  const calls=()=>existsSync(join(cwd,"requests"))?readFileSync(join(cwd,"requests"),"utf8").trim().split("\n").length/2:0;
+  const calls=()=>existsSync(join(cwd,"requests"))?readFileSync(join(cwd,"requests"),"utf8").trim().split("\n").filter(line=>JSON.parse(line).url).length:0;
   const run=(operation:string,mode:string,legacy:boolean,...flags:string[])=>
     spawnSync(process.execPath,[cli,operation,"sub/film.md","--narration","spoken","--allow-paid",...flags],{
       cwd,encoding:"utf8",env:{PATH:process.env.PATH,HOME:process.env.HOME,LANG:"en",
@@ -34,7 +34,7 @@ function fixture(t:TestContext) {
   return {run,calls,source:join(folder,"film.md"),cwd,folder};
 }
 
-for(const legacy of [false,true])test("explicit Realtime receipt survives model omission and reordering in "+(legacy?"animatic":"build")+" cache",posix,t=>{
+for(const legacy of [false,true])test("old Realtime receipt requires explicit Realtime in "+(legacy?"animatic":"build")+" cache",posix,t=>{
   const w=fixture(t),token=randomUUID();
   const dir=join(legacy?w.folder:w.cwd,".agentic-screencast","cache");
   mkdirSync(dir,{recursive:true});
@@ -44,20 +44,55 @@ for(const legacy of [false,true])test("explicit Realtime receipt survives model 
   const wav=join(dir,old+".wav");
   writeFileSync(wav+".pending",JSON.stringify({token}));
   const explicit=["--voice-json",JSON.stringify({engine:"openai",name:"marin",model})];
-  const flags=legacy?[]:explicit;
-  const blocked=w.run("build","disconnect",false,"--keys-only","--only","action",...flags);
+  const implicit=w.run("build","disconnect",false,"--keys-only","--only","action");
+  assert.match(implicit.stderr,/gpt-realtime-2.1-mini.*gpt-live-1.2/);
+  const blocked=w.run("build","disconnect",false,"--keys-only","--only","action",...explicit);
   assert.equal(w.calls(),0,blocked.stderr);
   assert.ok(blocked.stderr.includes(token),blocked.stderr);
-  const wrong=w.run("build","disconnect",false,"--keys-only","--retry",randomUUID(),...flags);
+  const wrong=w.run("build","disconnect",false,"--keys-only","--retry",randomUUID(),...explicit);
   assert.notEqual(wrong.status,0);
   assert.equal(w.calls(),0,wrong.stderr);
+  assert.notEqual(w.run("animatic","ok",false,"--retry",token).status,0);
+  writeFileSync(w.source,readFileSync(w.source,"utf8").replace(/^voice: .*$/m,"voice: "+explicit[1]));
   const retry=w.run("animatic","ok",false,"--retry",token);
   assert.equal(retry.status,0,retry.stderr);
   assert.equal(w.calls(),1);
   assert.ok(existsSync(wav)&&!existsSync(wav+".pending"));
-  const cached=w.run("build","disconnect",false,"--keys-only",...flags);
+  const cached=w.run("build","disconnect",false,"--keys-only",...explicit);
   assert.equal(cached.status,0,cached.stderr);
   assert.equal(w.calls(),1,cached.stderr);
+});
+
+for(const legacy of [false,true])test("orphaned "+(legacy?"Realtime":"Live")+" metadata prevents a replacement charge",posix,t=>{
+  const w=fixture(t),dir=join(legacy?w.folder:w.cwd,".agentic-screencast","cache");
+  mkdirSync(dir,{recursive:true});
+  const model=legacy?"gpt-realtime-2.1-mini":"gpt-live-1.2";
+  const voice={engine:"openai",model,name:"marin"};
+  const key=createHash("md5").update(JSON.stringify(["Как дела?",voice])).digest("hex");
+  writeFileSync(join(dir,key+".wav.json"),JSON.stringify({engine:"openai",model}));
+  const flags=legacy?["--voice-json",JSON.stringify(voice)]:[];
+  const check=w.run("build","disconnect",false,"--keys-only",...flags);
+  assert.equal(w.calls(),0,check.stderr);
+  assert.match(check.stderr,/Restore the missing recording/);
+});
+
+test("orphaned pitch copies guard the original even after changing pitch or omitting the model",posix,t=>{
+  const w=fixture(t),dir=join(w.cwd,".agentic-screencast","cache");
+  mkdirSync(dir,{recursive:true});
+  const voice={engine:"openai",name:"marin"};
+  const model="gpt-realtime-2.1-mini";
+  const key=createHash("md5").update(JSON.stringify(["Как дела?",voice])).digest("hex");
+  const copy=join(dir,key+".pitch2.wav");
+  writeFileSync(copy,"partial");
+  writeFileSync(copy+".json",JSON.stringify({...voice,model,pitch:2}));
+  const run=(options:object)=>w.run("build","ok",false,"--keys-only","--voice-json",JSON.stringify({...voice,...options}));
+  const conflict=run({pitch:2});
+  const blocked=run({model,pitch:-1});
+  assert.equal(w.calls(),0);
+  assert.match(conflict.stderr,/gpt-realtime-2.1-mini.*gpt-live-1.2/);
+  assert.match(blocked.stderr,/Restore the missing recording/);
+  assert.equal(run({model:"gpt-live-1.2"}).status,0);
+  assert.equal(w.calls(),1);
 });
 
 test("an incomplete historical recording cannot trigger a replacement charge",posix,t=>{
@@ -66,7 +101,7 @@ test("an incomplete historical recording cannot trigger a replacement charge",po
   const original={engine:"openai",model:"gpt-realtime-2.1-mini",name:"marin"};
   const old=createHash("md5").update(JSON.stringify(["Как дела?",original])).digest("hex");
   writeFileSync(join(dir,old+".wav"),"truncated");
-  const check=w.run("build","disconnect",false,"--keys-only");
+  const check=w.run("build","disconnect",false,"--keys-only","--voice-json",JSON.stringify(original));
   assert.notEqual(check.status,0);
   assert.match(check.stderr,/Cannot verify an earlier voice recording/);
   assert.equal(w.calls(),0,check.stderr);

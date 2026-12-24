@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { renameSync } from "node:fs";
 import { FFPROBE } from "../../voice/audio.js";
 
-function workspace(t: TestContext) {
+function workspace(t: TestContext, model?:string) {
   const dir = mkdtempSync(join(tmpdir(), "openai-take-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const cli = fileURLToPath(new URL("../../agentic-screencast.js", import.meta.url));
@@ -17,10 +17,10 @@ function workspace(t: TestContext) {
   const key = join(dir, ".env");
   writeFileSync(key, "OPENAI_API_KEY=test-personal-openai\nCLOUD_KEY=test-other\n");
   writeFileSync(join(dir, "story.md"), [
-    "# Film", 'voice: {"engine":"openai","name":"marin"}', "",
+    "# Film", "voice: "+JSON.stringify({engine:"openai",name:"marin",model}), "",
     "## intro · slides.number", "values: 1 :: result", "", "Как дела?",
   ].join("\n"));
-  const run = (mode = "") => spawnSync(process.execPath, [cli, "build", "--keys-only", "--allow-paid"], {
+  const run = (mode = "", ...flags:string[]) => spawnSync(process.execPath, [cli, "build", "--keys-only", "--allow-paid",...flags], {
     cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, HOME: dir, LANG: "en", TEST_TAKE: mode,
       NODE_OPTIONS: "--experimental-loader=" + loader.href },
   });
@@ -55,9 +55,30 @@ test("GPT-Live sends the selected voice and performance, checks words and saves 
     assert.deepEqual(readdirSync(w.cache).filter(file=>file.endsWith(".wav.json")),[wav]);
   });
 
-test("OpenAI reads the selected beat, measures mono 48 kHz audio and reuses it without credentials",
+test("default OpenAI uses Live 1.2, checks length and keeps explicit versions separate",
   { skip: process.platform === "win32" }, t => {
     const w = workspace(t);
+    const path=join(w.dir,"story.md");
+    const story=readFileSync(path,"utf8");
+    writeFileSync(path,story.replace("Как дела?","А".repeat(3201)));
+    assert.match(w.run().stderr,/3200/);
+    writeFileSync(path,story);
+    const result=w.run();
+    assert.equal(result.status,0,result.stderr);
+    const [connection,start]=w.requests().map(line=>JSON.parse(line));
+    assert.equal(connection.url,"wss://api.openai.com/v1/live/sessions");
+    assert.equal(start.session.model,"gpt-live-1.2");
+    assert.equal(start.session.audio.output.voice,"marin");
+    const older=w.run("","--voice-json",'{"engine":"openai","name":"marin","model":"gpt-live-1.1"}');
+    assert.equal(older.status,0,older.stderr);
+    const models=readdirSync(w.cache).filter(file=>file.endsWith(".wav.json"))
+      .map(file=>JSON.parse(readFileSync(join(w.cache,file),"utf8")).model);
+    assert.deepEqual(models.sort(),["gpt-live-1.1","gpt-live-1.2"]);
+  });
+
+test("explicit Realtime reads the selected beat, measures mono 48 kHz audio and reuses it without credentials",
+  { skip: process.platform === "win32" }, t => {
+    const w = workspace(t,"gpt-realtime-2.1-mini");
     const result = w.run();
     assert.equal(result.status, 0, result.stderr);
     const [connection, request] = w.requests();
@@ -78,11 +99,14 @@ test("OpenAI reads the selected beat, measures mono 48 kHz audio and reuses it w
     assert.equal(JSON.parse(meta).usage.outputAudio, 20);
     assert.doesNotMatch(meta + result.stdout + result.stderr + request, /test-personal-openai/);
     const path = join(w.dir,"story.md");
-    writeFileSync(path,readFileSync(path,"utf8").replace('{"engine":"openai","name":"marin"}','{"name":"marin","engine":"openai"}'));
+    writeFileSync(path,readFileSync(path,"utf8").replace('"engine":"openai","name":"marin"','"name":"marin","engine":"openai"'));
     const old = createHash("md5").update(JSON.stringify(["Как дела?",{name:"marin",engine:"openai"}])).digest("hex");
     const paid = join(w.cache,old+".wav");
     renameSync(wav,paid);
     renameSync(wav+".json",paid+".json");
+    const implicit=w.run("disconnect","--voice-json",'{"engine":"openai","name":"marin"}');
+    assert.notEqual(implicit.status,0);
+    assert.match(implicit.stderr,/gpt-realtime-2.1-mini.*gpt-live-1.2/);
     unlinkSync(w.key);
     const cached = w.run("disconnect");
     assert.equal(cached.status, 0, cached.stderr);
@@ -103,7 +127,7 @@ test("OpenAI reads the selected beat, measures mono 48 kHz audio and reuses it w
 test("OpenAI refuses a spoken answer, missing transcript, disconnect or incomplete response without caching or retry",
   { skip: process.platform === "win32" }, t => {
     for (const [index, mode] of ["answer", "missing", "disconnect", "partial"].entries()) {
-      const w = workspace(t);
+      const w = workspace(t,"gpt-realtime-2.1-mini");
       const result = w.run(mode);
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, index < 2 ? /Transcript missing or different/ : /No complete recording/);

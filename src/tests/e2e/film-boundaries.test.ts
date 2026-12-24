@@ -29,7 +29,7 @@ test("bad inputs never send speech and a late failure preserves the prior export
      env:{AGENTIC_SCREENCAST_JOBS:jobs,PATH:process.env.PATH,HOME:process.env.HOME,PLAYWRIGHT_BROWSERS_PATH:process.env.PLAYWRIGHT_BROWSERS_PATH,LANG:"en",TEST_TAKE:"echo",NODE_OPTIONS:"--experimental-loader="+loader.href}});
  };
  const head='# Trip\nlang: en\nframe: {"width":640,"height":360,"fps":10}\n';
- const voice='voice: {"engine":"openai","name":"marin"}\n';
+ const voice='voice: {"engine":"openai","name":"marin","model":"gpt-realtime-2.1-mini"}\n';
  const page='## trip · page\npage: route.html\n';
  writeFileSync(file("route.html"),'<html data-sc-page><p data-scene-target="city">Hello</p></html>');
  for (const field of ["flash: m2","mustRead: #absent"]) {
@@ -166,7 +166,7 @@ test("bad inputs never send speech and a late failure preserves the prior export
  const failed=build(spoken);
  assert.equal(JSON.parse(failed.stdout).status,"blocked");
  assert.equal(count(),2);
- assert.equal(build(spoken.replace('{"engine":"openai","name":"marin"}','{"name":"marin","engine":"openai"}')).status,2);
+ assert.equal(build(spoken.replace('"engine":"openai","name":"marin"','"name":"marin","engine":"openai"')).status,2);
  assert.equal(count(),2);
  assert.equal(build(spoken.replace("Two.","Three.")).status,2);
  assert.equal(count(),3);

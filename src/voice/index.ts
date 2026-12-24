@@ -122,9 +122,10 @@ export function voiceCacheKeys(speech:string,voice:VoiceData,fp:string) {
   const digest=(identity:unknown)=>createHash("md5")
     .update(JSON.stringify(fp?[speech,identity,fp]:[speech,identity])).digest("hex");
   if(!engine?.credential)return {key:digest(voice),previous:[]};
-  const [current,...aliases]=engine.cacheIdentities?.(voice)??[voice];
+  const {current,aliases=[],conflict}=engine.cacheIdentities?.(voice)??{current:voice};
+  const keys=(identities:VoiceData[])=>new Set(identities.flatMap(v=>[digest(sorted(v)),digest(v)]));
   const key=digest(sorted(current));
-  const previous=new Set([digest(voice),...aliases.flatMap(alias=>[digest(sorted(alias)),digest(alias)])]);
+  const previous=keys([current,...aliases]);
   previous.delete(key);
-  return {key,previous:[...previous]};
+  return {key,previous:[...previous], conflict:conflict && {keys:keys(conflict.identities),message:conflict.message}};
 }
