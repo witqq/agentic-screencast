@@ -50,7 +50,7 @@ For a page turn inside a shared passage, put `---` on a line by itself. Narratio
 
 For a compact silent reading, use `audio: false` and try the [example's frame rate and encoding settings](../example/staging/reading.md). Identical captured frames without additional filtering can share an extended hold during encoding. Raise the frame rate for moving material. Inspect representative frames, page changes, and the space covered by the player's bottom controls when paused. Compare file sizes on the same content and verify legibility at delivery size. A long still-frame warning can be an intentional reading pause.
 
-For an interactive diagram, [show.md](../example/staging/show.md) uses a shared fragment in a Report composition. [filmed.md](../example/staging/filmed.md) reads that fragment and drives the same composition with a named narration moment. Install Agentic Report 1.2.0 or newer in the film project for shared fragments. Run `npx agentic-report build show.md --output show.html` and open `show.html`, then run `agentic-screencast frames filmed.md --strip --out timed.png`. Edit the waiting message once and rebuild both views. The compiler can track an entire connected input for export verification even when one scene's frames are still reusable. Keep output files separate from all language variants of the source.
+For an interactive diagram, [show.md](../example/staging/show.md) uses a shared fragment in a Report composition. [filmed.md](../example/staging/filmed.md) reads that fragment and drives the same composition with a named narration moment. Install Agentic Report 1.3.0 or newer in the film project for shared fragments. Run `npx agentic-report build show.md --output show.html` and open `show.html`, then run `agentic-screencast frames filmed.md --strip --out timed.png`. Edit the waiting message once and rebuild both views. The compiler can track an entire connected input for export verification even when one scene's frames are still reusable. Keep output files separate from all language variants of the source.
 
 ## Cut two clips
 
@@ -138,7 +138,7 @@ console.log(inspectTrack(after, {
 
 `inspectTrack` checks marked boxes at captured ticks. Pins use fractions of each box. Tolerance is in output pixels. Add `maxSpeed` in pixels per second for displacement between samples. Check `findings` for missing, duplicate, cropped or outside objects, jumps, contact gaps and insufficient samples. A missing observation never proves a clean contact. The camera matters. Check the image for intentional occlusion. For Report compositions an observed object uses `compositionId.objectId`. For a reading page look for `image`, `title` or `body`.
 
-With Agentic Report 1.2.0 or newer, save this as `feedback.md` beside the two manifests and their matching frame directories. Keep raw manifests and production sheets private. Review the built page before sharing. Anything visible in the original pixels remains visible to the reader.
+With Agentic Report 1.3.0 or newer, save this as `feedback.md` beside the two manifests and their matching frame directories. Keep raw manifests and production sheets private. Review the built page before sharing. Anything visible in the original pixels remains visible to the reader.
 
 ```markdown
 ---

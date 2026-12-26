@@ -403,7 +403,7 @@ When both names match, one name suffices, as in `## s09 · page`.
 
 Only `report` scenes need an Agentic Report compiler (minimum 1.0.0). Version 1.1.0 supports source contract 2 and precise timing of isolated models via `sample`. [Choose a compiler](directed-scenes.md#choose-the-report-compiler) that supports the features used in the Report source. Local HTML in a `page` scene works independently.
 
-Use Report 1.2.0 or newer for named Markdown fragments in a Report and for reviewing strips. With Screencast 4.4.0 or newer, targeting the whole composition hides its copy controls in the shot. Target a nested element to show the control. The interactive page keeps it.
+Use Report 1.3.0 or newer for named Markdown fragments in a Report and for reviewing strips. With Screencast 4.4.0 or newer, targeting the whole composition hides its copy controls in the shot. Target a nested element to show the control. The interactive page keeps it.
 
 | Kind | What for | Required fields |
 |---|---|---|
