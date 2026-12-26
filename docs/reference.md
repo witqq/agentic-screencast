@@ -401,9 +401,9 @@ Selling a fifth loaf brings in two extra coins. Only one loaf goes unsold.
 In the heading `## e1 · slides.compare` the provider comes before the dot and its kind after it.
 When both names match, one name suffices, as in `## s09 · page`.
 
-Only `report` scenes need an Agentic Report compiler (minimum 1.0.0). Version 1.1.0 supports source contract 2 and precise timing of isolated models via `sample`. [Choose a compiler](directed-scenes.md#choose-the-report-compiler) that supports the features used in the Report source. Local HTML in a `page` scene works independently.
+For `report` scenes, [install Agentic Report](directed-scenes.md#choose-the-report-compiler) in the film project. This covers source contract 2, precise timing via `sample`, named Markdown fragments and strip review. A `page` scene can use local HTML independently.
 
-Use Report 1.3.0 or newer for named Markdown fragments in a Report and for reviewing strips. With Screencast 4.4.0 or newer, targeting the whole composition hides its copy controls in the shot. Target a nested element to show the control. The interactive page keeps it.
+Targeting the whole composition hides its copy controls in the shot. Target a nested element to show the control. The interactive page keeps it.
 
 | Kind | What for | Required fields |
 |---|---|---|
@@ -440,7 +440,7 @@ Use Report 1.3.0 or newer for named Markdown fragments in a Report and for revie
 | `slides.cloud` | labels or icons on a turning sphere, the near ones large and bright | `items` |
 | `slides.shell` | a working terminal: commands type after the prompt, a spinner turns, output appears | `items` |
 | `page` | a ready page: an interface snapshot or your own layout | `page` |
-| `report` | a page agentic-report builds from its original Markdown for every scene, preserving its block targets and source; its top bar, review, scheme toggle and theme switcher are off unless the report's metadata names those keys; needs agentic-report >=1.0.0 in the project | `report` |
+| `report` | a page agentic-report builds from its original Markdown for every scene, preserving its block targets and source; its top bar, review, scheme toggle and theme switcher are off unless the report's metadata names those keys. [Install Report](directed-scenes.md#choose-the-report-compiler) in the project | `report` |
 | `video` | a ready video file instead of a drawn page | `file` |
 
 For `page`, `pageVertical` may name a separate HTML file laid out for a 9:16 frame.
@@ -497,7 +497,7 @@ Automatic pages split at word boundaries up to 112 characters. Headings allow 44
 
 In the compiler module, `readFragments(markdown)` returns a map of keys to source text and `storyboardPages(key, text)` returns the planned pages. Use `parseSource(path).sceneOrigins?.get(id)` to find a part or board fragment when available. Delivery verification checks the entire connected file. Rebuild from the main source after changes to recalculate joins, chapters, captions and sound. Unchanged scenes can still use the cache.
 
-For an interactive and a timed view of one composition, use a Report compiler with named fragment support. [show.md](../example/staging/show.md) and [filmed.md](../example/staging/filmed.md) share `passages.md#waiting`. The film targets the whole `mail` composition, excluding its interactive history. The Report cue `b2@arrive` follows the unique `@moment arrive` even when an inserted beat changes its number.
+[show.md](../example/staging/show.md) and [filmed.md](../example/staging/filmed.md) share `passages.md#waiting`. The film targets the whole `mail` composition, excluding its interactive history. The Report cue `b2@arrive` follows the unique `@moment arrive` even when an inserted beat changes its number.
 
 ### Parallel events and dialogue
 

@@ -12,12 +12,11 @@ their own cue syntax. Both can appear in the same Markdown file.
 
   report  report: page.md — a report, presentation or landing written for
           agentic-report, rebuilt from its source for every scene, so the
-          film shows the latest edit. All report scenes need agentic-report
-          >=1.0.0 and the Node version it requires. For the packaged examples,
-          contractVersion: 2 or isolated model timing via sample, install
-          Agentic Report 1.1.0 in the film project (includes extensions/compare-cases)
-          or use its single-file HTML as a page. See docs/directed-scenes.md. The
-          camera frames its blocks by id (#section-id) or
+          film shows the latest edit. In the film project, follow the
+          [Report installation guide](../../../docs/directed-scenes.md#choose-the-report-compiler).
+          For isolated models use sample to draw at the requested time.
+          For a self-contained HTML export use a page scene.
+          The camera frames blocks by id (#section-id) or
           [data-review-target=…]; target, mustRead, zoom, spotFrom and focus
           work as on a page. The page keeps its own motion: its data-type
           and data-at mean agentic-report's roles, not typing. The scene

@@ -2,6 +2,7 @@
 // её атрибуты со своими. У agentic-report `data-type="body"` — роль блока; слой читает атрибуты
 // только у страницы с меткой `data-sc-page`, и страница отчёта её не несёт.
 import { test } from "node:test";
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,6 +16,7 @@ import { reviewCompositions } from "../../provider/report.js";
 const reportProvider = BUILTIN.report!;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const requiredReport = JSON.parse(readFileSync(resolve(HERE, "../../../package.json"), "utf8")).peerDependencies["agentic-report"];
 // agentic-report требует свою версию узла; на старшей строке тест идёт, на младшей — пропускается с причиной.
 const [major, minor] = process.versions.node.split(".").map(Number) as [number, number];
 const nodeOk = major > 24 || (major === 24 && minor >= 18);
@@ -38,20 +40,37 @@ test("the scene builder and visual script reject unsupported Report compilers be
   writeFileSync(join(compiler, "index.js"), "throw new Error('The incompatible compiler must not run');\n");
   writeFileSync(join(dir, "report.md"), REPORT);
   const fields = { report: "report.md" };
-  for (const version of ["0.19.0", "0.20.0", "0.21.9", "0.22.0-rc.1", "0.25.0", "1.0.0-rc.1"]) {
-    writeFileSync(join(compiler, "package.json"), JSON.stringify({ version, type: "module", exports: { ".": "./index.js" } }));
-    const refused = (error: unknown) => error instanceof Error && error.message.includes("need agentic-report >=1.0.0. Found " + version);
+  for (const version of ["1.2.0", requiredReport + "-rc.1"]) {
+    writeFileSync(join(compiler, "package.json"), JSON.stringify({ name: "agentic-report", version, type: "module", exports: { ".": "./index.js" } }));
+    const refused = (error: unknown) => error instanceof Error && error.message.includes("agentic-report@" + requiredReport)
+      && error.message.includes(version);
     assert.throws(() => reportProvider.page!({ id: "r", provider: "report", kind: "report", fields } as never,
       join(dir, "slides"), { dir } as never), refused);
     await assert.rejects(reviewCompositions(dir, fields), refused);
   }
 });
 
-test("Report 1.0 must supply the actual build inputs even when inspection could list different files", () => {
+test("the examples check the film dependency before running helpers or writing editable sources", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sc-report-examples-"));
+  const root = resolve(HERE, "../../..");
+  const pkg = join(dir, "node_modules", "agentic-report");
+  mkdirSync(pkg, {recursive:true});
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({name:"agentic-report", version:"0.0.0", exports:{".":"./index.js"}}));
+  writeFileSync(join(pkg, "index.js"), 'throw Error("Unexpected import")');
+  for (const example of ["architecture-walkthrough", "directed-code-execution", "directed-compositions", "technical-views"]) {
+    const args = example === "architecture-walkthrough" ? ["--report", join(root, "node_modules", "agentic-report")] : [];
+    const run = spawnSync(process.execPath, [join(root,"example",example,"prepare.mjs"), ...args], {cwd:dir, encoding:"utf8"});
+    assert.notEqual(run.status, 0, example);
+    assert.ok(run.stderr.includes("agentic-report@" + requiredReport), run.stderr);
+    assert.deepEqual(readdirSync(dir), ["node_modules"]);
+  }
+});
+
+test("Report must supply the actual build inputs even when inspection could list different files", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-report-inputs-"));
   const compiler = join(dir, "node_modules", "agentic-report");
   mkdirSync(compiler, { recursive: true });
-  writeFileSync(join(compiler, "package.json"), JSON.stringify({ version: "1.0.0", type: "module", exports: { ".": "./index.js" } }));
+  writeFileSync(join(compiler, "package.json"), JSON.stringify({ name: "agentic-report", version: requiredReport, type: "module", exports: { ".": "./index.js" } }));
   writeFileSync(join(compiler, "index.js"), `
     import { writeFileSync } from "node:fs";
     export function buildReport({output}) { writeFileSync(output, "page"); return {}; }

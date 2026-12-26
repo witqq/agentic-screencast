@@ -1,11 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { resolveReport } from 'agentic-screencast/compiler';
 import { existsSync } from 'node:fs';
-const entry = fileURLToPath(import.meta.resolve('agentic-report'));
-const root = resolve(dirname(entry), '../..');
+const { root } = resolveReport(process.cwd());
 const helper = resolve(root, 'examples/directed-code-execution/prepare.mjs');
-if (!existsSync(helper)) throw new Error('Install agentic-report@1.1.0 to use the packaged real-code example.');
+if (!existsSync(helper)) throw new Error('Install the current agentic-report package to use the packaged real-code example.');
 const output = resolve('report.md');
 if (existsSync(output) && !process.argv.includes('--refresh')) {
   console.log('Existing report.md kept. Use --refresh to regenerate its real excerpts.');

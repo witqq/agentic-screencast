@@ -32,8 +32,9 @@ function sameEvent(a:StripCue, b:Pick<FrameAddress,"scene"|"kind"|"id">) {
 }
 
 export function namedCue(cue:StripCue) {
-  return Boolean(cue.scene && (cue.kind === "beat" ? cue.named ?? !/^b\d+$/.test(cue.id) :
-    cue.kind !== "music" && (cue.kind !== "sound" || cue.named)));
+  if (!cue.scene || cue.kind === "music") return false;
+  if (cue.kind === "beat" || cue.kind === "sound") return cue.named === true;
+  return true;
 }
 
 function countObject(frame: Frame, name:string) {

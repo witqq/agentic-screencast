@@ -50,7 +50,7 @@ For a page turn inside a shared passage, put `---` on a line by itself. Narratio
 
 For a compact silent reading, use `audio: false` and try the [example's frame rate and encoding settings](../example/staging/reading.md). Identical captured frames without additional filtering can share an extended hold during encoding. Raise the frame rate for moving material. Inspect representative frames, page changes, and the space covered by the player's bottom controls when paused. Compare file sizes on the same content and verify legibility at delivery size. A long still-frame warning can be an intentional reading pause.
 
-For an interactive diagram, [show.md](../example/staging/show.md) uses a shared fragment in a Report composition. [filmed.md](../example/staging/filmed.md) reads that fragment and drives the same composition with a named narration moment. Install Agentic Report 1.3.0 or newer in the film project for shared fragments. Run `npx agentic-report build show.md --output show.html` and open `show.html`, then run `agentic-screencast frames filmed.md --strip --out timed.png`. Edit the waiting message once and rebuild both views. The compiler can track an entire connected input for export verification even when one scene's frames are still reusable. Keep output files separate from all language variants of the source.
+For an interactive diagram, [show.md](../example/staging/show.md) uses a shared fragment in a Report composition. [filmed.md](../example/staging/filmed.md) reads that fragment and drives the same composition with a named narration moment. [Install Report](directed-scenes.md#choose-the-report-compiler) in the film project. Run `npx agentic-report build show.md --output show.html` and open `show.html`, then run `agentic-screencast frames filmed.md --strip --out timed.png`. Edit the waiting message once and rebuild both views. The compiler can track an entire connected input for export verification even when one scene's frames are still reusable. Keep output files separate from all language variants of the source.
 
 ## Cut two clips
 
@@ -138,7 +138,7 @@ console.log(inspectTrack(after, {
 
 `inspectTrack` checks marked boxes at captured ticks. Pins use fractions of each box. Tolerance is in output pixels. Add `maxSpeed` in pixels per second for displacement between samples. Check `findings` for missing, duplicate, cropped or outside objects, jumps, contact gaps and insufficient samples. A missing observation never proves a clean contact. The camera matters. Check the image for intentional occlusion. For Report compositions an observed object uses `compositionId.objectId`. For a reading page look for `image`, `title` or `body`.
 
-With Agentic Report 1.3.0 or newer, save this as `feedback.md` beside the two manifests and their matching frame directories. Keep raw manifests and production sheets private. Review the built page before sharing. Anything visible in the original pixels remains visible to the reader.
+With [Report installed](directed-scenes.md#choose-the-report-compiler), save this as `feedback.md` beside the two manifests and their matching frame directories. Keep raw manifests and production sheets private. Review the built page before sharing. Anything visible in the original pixels remains visible to the reader.
 
 ```markdown
 ---
@@ -152,7 +152,7 @@ review: true
 
 Run `npx agentic-report build feedback.md --output feedback.html`. Open `feedback.html`, choose the previous side and select a frame, event and object. Add a comment and export the review. Read `threads[0].segments[0].media` for the first comment on the strip when it is the only thread.
 
-Use the exported review segment's `media` in place of the example address. Pass the manifest for the side the reviewer saw as the first argument, then the revised manifest. Use `scene`, `frame`, local `at` and selection `time`, plus `kind`, `id`, `object` and relative `progress` where present. A time alone is a video position. A strip sampled on the scene clock uses scene time. Without a cue the resolver requires the same scene, frame and local second. Use explicit names when inserting beats. Automatic beat numbers and unnamed sound files are unsuitable for retiming. Old strips cannot tell whether a name like `b2` was written explicitly. Keep the originals and resample if a result is missing, ambiguous or unstable. For direct scenes without an entry in `sceneOrigins`, open the main script.
+Use the exported review segment's `media` in place of the example address. Pass the manifest for the side the reviewer saw as the first argument, then the revised manifest. Use `scene`, `frame`, local `at` and selection `time`, plus `kind`, `id`, `object` and relative `progress` where present. A time alone is a video position. A strip sampled on the scene clock uses scene time. Without a cue the resolver requires the same scene, frame and local second. Use explicit names when inserting beats. Automatic beat numbers and unnamed sound files are unsuitable for retiming. For beats and sounds, the manifest must show `named: true` to move a comment by name. An explicit `@moment b2` works even if another beat has the automatic number `b2`. Keep the originals and resample if a result is missing, ambiguous or unstable. For direct scenes without an entry in `sceneOrigins`, open the main script.
 
 ## Schedule events
 

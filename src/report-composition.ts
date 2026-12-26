@@ -35,21 +35,12 @@ function installReportComposition(moment: Moments, scope: typeof selectedComposi
     __reportComposition?: CompositionControl;
   };
   const mount = host.__stage.mount;
-  let cameraStyle: HTMLStyleElement | undefined;
   host.__stage.mount = (raw, inspection) => {
     delete window.__scBoundCues;
     const control = host.__reportComposition;
     const selected = raw as { target?: string };
     const target = control && selected.target ? document.querySelector(selected.target) : null;
-    // The interactive history is a sibling of the stage. Keep it out of
-    // the camera's bounds only when filming the whole composition.
-    cameraStyle?.remove();
     const whole = target?.matches('[data-semantic="composition"]') === true;
-    if (whole) {
-      cameraStyle = document.createElement("style");
-      cameraStyle.textContent = '[data-semantic="composition"] > .composition-history{display:none!important}';
-      document.head.append(cameraStyle);
-    }
     mount(whole ? {...selected, __compositionFrame: true} : raw);
     if (!control || inspection === "camera-invalid") return;
     if (selected.target && !target) {

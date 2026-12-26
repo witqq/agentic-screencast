@@ -114,7 +114,7 @@ The original and the local value now differ in one property.
 
 `target` selects and frames the complete composition stage, excluding surrounding page introductions and source links while reserving a caption lane; use a specific composition id rather than generic `[data-composition]`, which other Report section layouts also use. `zoom: 1` preserves the authored arrangement, while `spotFrom: none` prevents the page provider's default whole-stage spotlight from competing with object cues. Every selected stage cue anchor must refer to a paragraph present in this scene narration. A page can contain multiple stages with different beat counts; the target binds only its composition, including annotation end anchors. Without a composition target the whole page shares the scene's clock. Add an explicit film camera cue only when it earns a separate close-up.
 
-With Agentic Report 1.3.0 or newer and Screencast 4.4.0 or newer, selecting the entire composition hides its interactive copy buttons during filming. Select a nested element if the controls themselves matter. Check the actual frame when using an older compiler. The interactive document retains its controls.
+Selecting the entire composition hides its interactive copy buttons during filming. Select a nested element if the controls themselves matter. The interactive document retains its controls.
 
 A spotlight camera holds its fitted scale after arrival. A requested `pan` continues along the target during the hold. On a static technical shot, read the reported hold geometry over the reading beat. A code line and its label should retain their positions until the return starts.
 
@@ -122,9 +122,13 @@ A named composition uses the same caption-free viewport for its overview, automa
 
 ### Choose the Report compiler
 
-For the interactive comparisons in Report 1.1, start from `extensions/compare-cases` in the Report installation. Read the [model samples](reference.md#read-an-export) in order. Check that the input precedes the result and that the answer stays hidden until the reveal. If the conclusion depends on a drawing alone, a short label or narration can make the change explicit. Use [reading intervals](reference.md#reading-intervals) to check where a step falls relative to both cuts.
+For `report` scenes, use Node.js 24.18 or newer. In the film project, run `npm install --save-dev --save-exact agentic-screencast agentic-report`. This also sets up the [shared reading and interactive view](staging.md#share-markdown), source contract 2 and precise timing of isolated models through `sample`. A standalone film without Report scenes needs only Screencast.
 
-For source contract 2 and precise timing of isolated models through `sample`, use Node.js 24.18 or newer and install Agentic Report 1.1.0 or newer in the film project. Its compiler takes priority over one installed alongside Screencast. Ordinary `report` scenes and composition review with `visualScript` require Report 1.0.0 or newer. The [shared reading and interactive view](staging.md#share-markdown) also require named Markdown fragments in Report. For that pair run `npm install --save-dev agentic-report@1.3.0`.
+The film project's package takes priority over a package beside Screencast. The compiler must match the optional peer dependency in Screencast's package manifest. If it is missing or differs, run the command in the diagnostic from the film project. No version goes in the script.
+
+For a preparation script, import `resolveReport` from `agentic-screencast/compiler`. Call `resolveReport(process.cwd())` in the film directory before writing files. It returns the checked package directory (`root`) and compiler file (`entry`) without running Report. An optional second argument selects a built package directory. A different installation in the film's own `node_modules` blocks that selection. The function makes no installation changes.
+
+For the interactive comparisons in Report, start from `extensions/compare-cases` in the Report installation. Read the [model samples](reference.md#read-an-export) in order. Check that the input precedes the result and that the answer stays hidden until the reveal. If the conclusion depends on a drawing alone, a short label or narration can make the change explicit. Use [reading intervals](reference.md#reading-intervals) to check where a step falls relative to both cuts.
 
 Use a `report` scene to rebuild the Markdown when the source changes and inspect its cues with `visualScript`. If you already have self-contained HTML from that compiler, use `page: model.html` in a `page` scene. The model runtime travels inside the HTML. Rebuild the HTML after changing the source.
 
@@ -260,7 +264,7 @@ A page marked `<html data-sc-page>` can implement `window.renderAt(t, timeline)`
 
 `timeline.duration` is in seconds. `timeline.moment(name)` returns the start and end of a speech moment or a scene event. Pass the bare name in JavaScript and use `data-at="@name"` for its start in HTML. A missing or ambiguous name is an error. For simultaneous actions use `timeline.active(t)` to find events in progress. The [staging guide](staging.md) covers event timing, local anchors, trajectories, camera moves and optional animation layers.
 
-For an isolated model, [choose a Report build with sampling support](#choose-the-report-compiler). Before `DOMContentLoaded`, register `window.agenticReportIsland.on("sample", ({t, moments}) => draw(t, moments))`. The handler should finish drawing the requested state before returning or resolving its promise. A named `data-island-target` lets the model report its geometry without sharing its DOM. See [prepared scenes and subject observations](reference.md#prepared-scenes) for the observation API.
+For an isolated model, [install Report](#choose-the-report-compiler). Before `DOMContentLoaded`, register `window.agenticReportIsland.on("sample", ({t, moments}) => draw(t, moments))`. The handler should finish drawing the requested state before returning or resolving its promise. A named `data-island-target` lets the model report its geometry without sharing its DOM. See [prepared scenes and subject observations](reference.md#prepared-scenes) for the observation API.
 
 The callback needs no imports. With TypeScript, import the type `AuthoredPageTimeline` from `agentic-screencast/page`. This silent five-second example keeps both ends of a route visible. The marker holds at the destination after the third second.
 

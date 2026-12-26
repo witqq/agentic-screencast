@@ -259,7 +259,7 @@ Import from the listed module. The root `agentic-screencast` also exposes the ca
 | --- | --- |
 | `agentic-screencast/capture` | `capturePage`, `observeSubject`, `recordTake`, `trimBlankStart` |
 | `agentic-screencast/diagnostics` | `checkCodePage`, `checkFrames`, `checkOrder`, `checkProvider`, `checkVoice`, `inspectTrack` |
-| `agentic-screencast/compiler` | `audienceParagraphs`, `codeFragment`, `cueChanges`, `eventSchema`, `generateFrom`, `lint`, `locateFrame`, `motionSchema`, `parseSource`, `planTakes`, `preparedScenes`, `pronunciationSchema`, `readFragments`, `sceneSchema`, `speechPlan`, `storyboardPages`, `takeSheetSchema`, `toPitch`, `toScript`, `verifyDelivery`, `visualScript` |
+| `agentic-screencast/compiler` | `audienceParagraphs`, `codeFragment`, `cueChanges`, `eventSchema`, `generateFrom`, `lint`, `locateFrame`, `motionSchema`, `parseSource`, `planTakes`, `preparedScenes`, `pronunciationSchema`, `readFragments`, `resolveReport`, `sceneSchema`, `speechPlan`, `storyboardPages`, `takeSheetSchema`, `toPitch`, `toScript`, `verifyDelivery`, `visualScript` |
 | `agentic-screencast/footage` | `compose`, `followSubject`, `paintFrame`, `poseAt`, `readFrames` |
 | `agentic-screencast/page` | `createPageTimeline`, `frameSubjects`, `projectRect`, `takePosition` |
 

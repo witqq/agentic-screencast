@@ -25,6 +25,7 @@ test("a comment refers to progress on the named interval, with explicit uncertai
   assert.equal(locateFrame(origin,current,{scene:"bus",frame:15}).status,"missing");
   assert.equal(locateFrame(origin,interval(7,1,2,[1.5]),{scene:"bus",frame:15}).status,"matched");
   origin.cues[0].kind="beat";
+  assert.equal(locateFrame(origin,origin,{...address,kind:"beat"}).status,"unstable");
   origin.cues[0].id="b1";
   assert.equal(locateFrame(origin,origin,{...address,kind:"beat",id:"b1"}).status,"unstable");
 });
