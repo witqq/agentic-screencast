@@ -6,7 +6,7 @@ Use the caller's request to decide which work is needed. The [knowledge map](kno
 
 Decide who owns the result before looking up a film workflow. For a tool operation in an existing assignment, go directly to [delegated production](#delegated-production). Follow the available specialist process for its own result, even if it has yet to start. For example, a code tour may own both the explanation and its acceptance. Resolve a blocked start there. A standalone lesson on code can still be a film.
 
-Use the public `moira/agentic-screencast-video` workflow for standalone production, revisions, export checks and explicitly delegated whole films when the host has access. Respect an explicit request to work without it. Without Moira use the permitted local route below. The CLI works locally and never contacts Moira on its own.
+Use the public `moira/agentic-screencast-video` workflow for standalone production, [local readings](#local-reading), revisions, export checks and explicitly delegated whole films when the host has access. Respect an explicit request to work without it. Without Moira use the permitted local route below. The CLI works locally and never contacts Moira on its own.
 
 **Before starting or resuming** find that exact owner and slug via Moira `workflow` action `list`. Keep the resolved ID. Use `workflow` action `download` for that ID, save the full export privately and keep the temporary URL out of output. Run the checker next to the active SKILL.md, using its absolute path for a standalone skill copy. From the package root, run
 
@@ -24,9 +24,15 @@ For a launch check the exit code and `canRun`. The checker compares all executab
 
 **Run once.** For a new job, use `execution` action `prepare` with the discovered workflow ID and the running parent's ID as `parentExecutionId`, or `none` for standalone work. Use `execute` with the returned start attempt. Follow each directive and submit `step` with its process and attempt IDs. Inside the video workflow continue its current step. Resume via `current_step` on the same execution. Use `diagnose` if an earlier definition no longer continues, then `recover` only for a blocking diagnosis. Follow the returned step. On `GUIDANCE_UPDATE_REQUIRED`, restore the guide from the current definition, read the relevant sections and acknowledge its version via `acknowledge-guidance`. Preserve the working files and [verify the accepted material](#existing-material-and-revisions).
 
-Keep private sources and media local. Carry forward valid answers and the owner's reserved decisions. Use an existing wait and its chat. For a new essential question outside that wait, ask once on the responsible run. Verify permission for the channel, recipient, title and link before `await-user`. Keep details and alternatives in the authorized chat. Reconcile prior charges, commits, notices and deliveries before continuing. Never replay an uncertain effect.
+Keep private sources and media local. Preserve open questions, valid answers and reserved decisions before recovery. After refreshing guidance, read `current_step` again. Use an existing wait and its chat. For a new essential question outside that wait, ask in chat. After verifying permission for the channel, recipient, title and link, call `await-user` once on the responsible run if the notice is authorized. Otherwise use chat alone. Keep details and alternatives in the authorized chat. Reconcile prior charges, commits, notices and deliveries before continuing. Never replay an uncertain effect.
 
 Use Screencast 4 and check the installed features. For new material, even a direct demonstration, obtain [one independent reading](#read-the-cut-as-text) before production. Preserve any owner's approval steps. A technical inspection covers only the requested checks on an existing export. Report limitations if supporting files are missing. Inspection never authorizes a rebuild, synthesis, creative approval or delivery.
+
+## Local reading
+
+When the request ends at the reading, prepare the requested text or [strip](staging.md#inspect-the-strip) and [review it independently](#read-the-cut-as-text). Keep production labels, hidden lines and later answers out of the reader's first view. Return the checked local material and identify any gaps in timing, sound or visual evidence. Finish without recording or encoding. A missing budget for a requested film leaves that film outstanding.
+
+In Moira, reserve the owner's last decision on a reading with `owner_draft`. After the review and any required approval, use `audio: "reading"` at `authorize-sound` with `allow_paid: false` and a short `progress_result_outcome`. This completes a local reading. No commit or external delivery follows. A request for just one strip inside another assignment stays with that assignment.
 
 ## Standalone production
 
@@ -65,6 +71,8 @@ agentic-screencast web night.mp4 --poster 1.2 --out media
 
 Return the whole media directory including `night.web.json`. The relative paths inside it travel together. For speech, keep captions separate from chapter navigation. When the player shows captions by default, use `captions: {"style":"none","srt":true}` for a clean master with selectable text and check the track in the actual player. A clip with burned-in text can already contain the same words. Choose a single visible rendition. A CTA or crucial finding also needs a readable equivalent on the page.
 
+Before approval check the manifest, posters, renditions, tracks and relative links against the assignment. Keep the checked directory separate. Before each handoff or retry, compare the entire set with that copy using `diff -ru`. A matching MP4 can still travel with a different poster or a missing caption track. Stop on differences.
+
 In the reverse direction, ask Report for the actual source and stable object names. A working [example](../example/technical-views/README.md) follows one rule from code to price. Report owns its layout and interaction. Screencast controls the filmed passage, timing and verification.
 
 ## Delegated production
@@ -97,7 +105,9 @@ Read the `timeline` file returned by a full build. When a reveal feels rushed, c
 
 For an interactive Report, follow the [model samples](reference.md#read-an-export) from the starting values to the outcome. A gap leaves the result unknown. For an essential visual question apply the permission and independent viewing rules below. Do not fill it from the script.
 
-**Before recording**, check trusted inputs with `agentic-screencast build story.md --check`, then `agentic-screencast build story.md --preflight` using the intended format. The latter runs pages and providers and estimates timing and focus without synthesis or export. Compare all prepared words and names with the dictionary using [speechPlan](#voice-and-permissions). The pronunciation list covers only some lines. Resolve known issues. A [forecast conflict](reference.md#source-checks) can depend on speech length. When the recording already exists, check it in a normal build before changing the cut. Some track conflicts can emerge only after recording, when a paid request may already have incurred a charge.
+**Before recording**, check trusted inputs with `agentic-screencast build story.md --check`, then `agentic-screencast build story.md --preflight` using the intended format. The latter runs pages and providers and estimates timing and focus without synthesis or export. External scene providers are excluded from `--check`. Verify their settings and authorization before preflight. Compare all prepared words and names with the dictionary using [speechPlan](#voice-and-permissions). The pronunciation list covers only some lines. Resolve known issues. A [forecast conflict](reference.md#source-checks) can depend on speech length. When the recording already exists, check it in a normal build before changing the cut. Some track conflicts can emerge only after recording, when a paid request may already have incurred a charge.
+
+If a `recorded` narration beat is missing, use an explicit `--voice-json '{"engine":"stub"}'` for a timing estimate. This cannot supply a missing event WAV. For a [take sheet](staging.md#plan-local-takes), use `voices --plan cast.json` to identify missing files before parsing the full source. Read available material independently and leave unresolved timing open. Once authorized recordings arrive, verify the complete source, overlaps, captions and joins before any dependent export or further expense.
 
 For new material, conduct one sequential independent reading. Start with a fresh reader who has no production context. Share only authorized audience prerequisites and the opening. Ask “What did you understand as the film unfolded?” Record the free response before disclosing the brief, goals, later answers or prior feedback. Reveal the next passage to the same reader. For speech give the words first, record what the reader expects, then reveal the synchronized visible states. For a silent film start with the visible action.
 
@@ -111,7 +121,7 @@ Default to local text. If words and measurements cannot distinguish a correct di
 
 ## Technical verification and handoff
 
-For inspection only, use [the existing export](#read-the-cut-as-text). If the matching bundle is unavailable, limit the result to direct measurements and name the remaining uncertainty.
+Before parsing a source check included material, scripts and providers. Even `review --source` can run an external provider to discover its supported scenes. For inspection only, use [the existing export](#read-the-cut-as-text). If the matching bundle or permission to run its code is unavailable, limit the result to authorized direct measurements and name the remaining uncertainty.
 
 For an authorized new export, run `agentic-screencast build story.md --out film.mp4`. Set `--narration spoken|silent` or `--code-style` if required. The compact result names the files and status. For [integration](reference.md#prepared-scenes), use `generateFrom` and `preparedScenes` from `agentic-screencast/compiler`. Treat programs and pages as executable and verify trust before running them.
 
@@ -157,6 +167,8 @@ The following options are examples, not a menu to complete. Select or invent a f
 | 3 | scenario structure | the genre skeleton from the playbook · the owner's own outline · the playbook's shape for a branch result or a new feature |
 
 ## Voice and permissions
+
+Decide what the command can invoke separately from the desired soundtrack. With narration beats, `audio: false` alone can still leave synthesis requests in the build. For a silent export explicitly use `--voice-json '{"engine":"stub"}' --narration silent`. For a mix of local and remote sources cover every provider and the potential cost of the whole command. Check [recording warnings](../skills/agentic-screencast/references/voice.md#checking-openai-recordings) even on cache hits and a technically ready export. Preserve flagged takes. Hold delivery for the owner's authorized check without implicitly retrying a paid request.
 
 Resolve whether the film should speak, which voice is authorized and which language is intended. Use the owner's current request or accepted choice for this work. An unattended draft can use the local stub with captions. An explicitly silent export uses `--narration silent` and contains no audio stream. An explicitly spoken export uses `--narration spoken` and requires narration beats and an authorized real voice. For [local dialogue](staging.md#overlap-voices) with only event WAVs, keep audio enabled and omit `--narration`. Check the supplied lines, permissions and caption choices separately. If needed, preview settings with `build story.md --check`. `requiresPaidFlag` refers only to the built-in network guard. An external program may still charge or send data.
 
