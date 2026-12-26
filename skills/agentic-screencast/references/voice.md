@@ -15,6 +15,11 @@ For a dialogue or chorus with separate recordings, use [local WAV events](../../
 Their speaker labels do not select synthesis voices. A timing stub leaves
 these recordings audible when audio is enabled.
 
+Run `agentic-screencast voices --plan cast.json` to check a [take sheet](../../../docs/staging.md#plan-local-takes)
+offline. Bind the sheet with `events: {{takes: cast.json}}`. Changing the
+text, role profile or direction can require a new local WAV. Moving a cue
+alone preserves the take. Verify the selected recording before delivery.
+
 voice: {"engine":"openai","name":"marin"}
 voice: {"engine":"speechkit","name":"kuznetsov","speed":1.2}
 

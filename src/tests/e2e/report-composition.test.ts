@@ -70,6 +70,27 @@ test("a selected composition frames its whole stage and excludes surrounding rep
 });
 
 
+test("a Report can hide its controls for a whole composition and restore them for a detail", async t => {
+ const browser = await chromium.launch();
+ t.after(() => browser.close());
+ const page = await browser.newPage();
+ await page.setContent('<section data-semantic="composition" data-composition-id="sample"><pre>Example<button>Copy</button></pre></section>');
+ await page.addScriptTag({content:readFileSync(resolve(HERE,"../../browser/stage.js"),"utf8")+"\n"+REPORT_COMPOSITION_BRIDGE});
+ const visible = await page.evaluate(() => {
+  const button = document.querySelector("button")!;
+  Object.assign(window, {__reportComposition:{
+   anchors: () => [],
+   bind(_resolve: unknown, id?: string, whole?: boolean) { button.hidden = id === "sample" && whole === true; },
+  }});
+  return ["section", "pre", "section"].map(target => {
+   window.__stage.mount({target, duration:3, effects:{zoom:{scale:1}}});
+   window.__stage.renderAt(0);
+   return button.checkVisibility();
+  });
+ });
+ assert.deepEqual(visible, [false,true,false]);
+});
+
 test("closed details cannot pull the following heading into a shot that includes an overhanging badge", async t => {
  const browser = await chromium.launch();
  t.after(() => browser.close());
@@ -158,6 +179,8 @@ ${id} original
     host.__stage.mount({target:selected,duration:12,starts:[0,2,7],beatMoments:["origin",null,"handoff"],spoken:11,beats:3,effects:{zoom:{scale:1},spot:{from:999,to:999}}});
     const frame = (t:number) => { host.__clock.seek(t); host.__stage.renderAt(t); return document.querySelector(`${selected} [data-composition-content]`)?.textContent?.trim(); };
     const before = frame(6), after = frame(8), back = frame(6);
+    const history = document.querySelector(selected+" > .composition-history");
+    if (history?.checkVisibility()) throw Error("Interactive history in the filmed composition");
     const rect = document.querySelector(selected)!.getBoundingClientRect();
     const siblingsHit = [[1,1],[innerWidth/2,1],[innerWidth-1,1],[1,innerHeight/2],[innerWidth-1,innerHeight/2],[1,innerHeight-1],[innerWidth/2,innerHeight-1],[innerWidth-1,innerHeight-1]]
       .some(([x,y]) => document.elementsFromPoint(x!,y!).some((n) => n.closest('[data-composition-id="neighbor"], [data-composition-id="after"]')));

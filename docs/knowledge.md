@@ -29,6 +29,9 @@ For a custom map, interactive model or animation, use **page** and the [scene cl
 
 | Creative question | Read | What you get |
 | --- | --- | --- |
+| Can I reuse text in a page, a reading and a film? | [Named passages and sections](staging.md#share-markdown), [reading source](../example/staging/reading.md) | Keep the illustration with its words, choose chapter boundaries and inspect the layout before recording. |
+| Which lines need recording after an edit? | [Local takes by role](staging.md#plan-local-takes) | Check voice assignments, lines and performance notes independently of placement. |
+| A comment names a moving object after a timing change | [Find the revised frame](staging.md#review-a-change) | Locate the named event in the current strip, check contact and return to the source. |
 | Am I planning a film, producing for a caller, revising a source or checking an export? | [Production routes](workflows.md) | Applicable steps, media and voice permissions, build and handoff |
 | Can I check the cut before encoding? | [Frame strip](staging.md#inspect-the-strip), [silent edit](staging.md#cut-two-clips) | Read sampled frames in order, locate sound cues and joins, compare edits and inspect layout risks. |
 | How can two voices overlap or a sound follow an action? | [Scene events](staging.md#schedule-events), [local dialogue](staging.md#overlap-voices) | Give each recording its own interval and decide which words share a subtitle. |

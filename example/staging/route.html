@@ -13,6 +13,15 @@
   #line { border-top:.3vw dashed #9ab6bd }
   #packet { background:#ffcd66; color:#152b3f; padding:.8vw 1.8vw; border-radius:.8vw }
   #result { position:absolute; left:10vw; bottom:12vh; color:#a7e0bf }
+  @media (orientation:portrait) {
+    body { font-size:5.6vw }
+    h1 { font-size:9vw; top:10vh }
+    article { width:56vw; height:12vh; border-radius:3vw }
+    small { font-size:3.8vw }
+    #line { border-top:0; border-left:.5vw dashed #9ab6bd }
+    #packet { padding:1vw 3vw; border-radius:2vw }
+    #result { bottom:27vh }
+  }
 </style>
 <main>
   <h1>Night mail</h1>
@@ -28,17 +37,19 @@ const [origin,destination]=document.querySelectorAll("article");
 const packet=document.getElementById("packet");
 packet.textContent=parcel;
 window.renderAt=(t,scene)=>{
-  const y=innerHeight*.52;
+  const portrait=matchMedia("(orientation:portrait)").matches;
   const packetBox=packet.getBoundingClientRect();
   function station(node,x,side){
     const box=node.getBoundingClientRect();
     const pivot={x:box.width/2,y:box.height/2};
-    const placement={x:x*innerWidth,y,pivot};
+    const placement=portrait ? {x:.45*innerWidth,y:(.14+x*.56)*innerHeight,pivot}
+      : {x:x*innerWidth,y:.52*innerHeight,pivot};
     scene.place(node,placement);
+    if(portrait)return scene.anchor(placement,{x:pivot.x,y:pivot.y+side*(pivot.y+packetBox.height/2+1)});
     return scene.anchor(placement,{x:pivot.x+side*(pivot.x+packetBox.width/2+1),y:pivot.y});
   }
   const a=station(origin,.23,1), b=station(destination,receiver,-1);
-  Object.assign(document.getElementById("line").style,{left:a.x+"px",top:y+"px",width:b.x-a.x+"px"});
+  Object.assign(document.getElementById("line").style,{left:a.x+"px",top:a.y+"px",width:b.x-a.x+"px",height:b.y-a.y+"px"});
   const item=scene.transfer(t,"flight",a,b);
   scene.place(packet,{...item,pivot:{x:packetBox.width/2,y:packetBox.height/2}});
   const result=document.querySelector("output");

@@ -5,9 +5,9 @@ import type { Pitch, VoiceData } from "./source.js";
 import { resolveEvents } from "./events.js";
 import { speechFor } from "./speech.js";
 import { recordingPath, requireRecording } from "./voice/recorded.js";
-import { estimatedSpeech, naturalClipDuration, tailForTransition, timedOverlay, visibleMarkSecond } from "./scene-timing.js";
+import { clipLength, estimatedSpeech, naturalClipDuration, playbackSeconds, tailForTransition, timedOverlay, visibleMarkSecond } from "./scene-timing.js";
 import { sceneDuration, snapFrames, stageFrame } from "./scene-stage.js";
-import { requireClipTime, speedDuration, stepEnd } from "./speed.js";
+import { requireClipTime, stepEnd } from "./speed.js";
 import { cameraTake, clipMarks, mediaDuration, needsTakeGeometry } from "./video-material.js";
 import { marksOf, trimMarks } from "./marks.js";
 import { takeOverlay } from "./frame-composition.js";
@@ -31,7 +31,7 @@ export function previewScene(pitch: Pitch, index: number, root: string, clock: n
   const page = resolve(root, scene.page);
   const whole = scene.video ? mediaDuration(page) : 0;
   const cut = scene.trim?.from ?? 0;
-  const piece = Math.min(whole, scene.trim?.to ?? whole) - cut;
+  const piece = clipLength(whole,scene.trim);
   if (scene.video && !(piece > 0)) throw new Error(msg("build.trimPast", { id: scene.id, from: cut, whole: whole.toFixed(2) }));
   const beats = scene.beats.map(beat => {
     if (!scene.eventCues?.length) return { ...beat, knownDuration: undefined };
@@ -49,9 +49,7 @@ export function previewScene(pitch: Pitch, index: number, root: string, clock: n
   scene.speed = resolved.speed;
   scene.freezeAt = resolved.freezeAt;
   if (scene.video && scene.speed?.length) requireClipTime(stepEnd(scene.speed.at(-1)!), piece);
-  const length = speedDuration(scene.speed ?? [], piece);
-  if (scene.video && scene.freezeAt !== undefined && scene.freezeAt >= length)
-    throw new Error(msg("build.freezePast", { id: scene.id }));
+  const length = scene.video ? playbackSeconds(piece,scene) : 0;
   const extra = scene.cinematic !== undefined ? pitch.cinematicFilm?.scenes[scene.cinematic]?.material.marks : undefined;
   const capture = scene.video ? clipMarks(marksOf(page), extra) : undefined;
   const take = capture && needsTakeGeometry(scene.autoZoom, resolved.overlay)

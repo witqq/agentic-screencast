@@ -171,19 +171,16 @@ the tool does not know about them.
 
 ## Condition for frame reproducibility
 
-Byte-for-byte identical frames are guaranteed **on a pinned browser
-version**: the path to the Chromium binary is part of the build key. Updating
-playwright legitimately changes the keys of all scenes: the reproducibility
-conditions have changed. The versions are pinned both by the manifest and by the lock file
-(`package-lock.json`), so the installation is reproducible; a divergence
-is possible only on a deliberate playwright update.
+For byte comparisons use the same environment, browser, inputs and deterministic pages.
+Set `AGENTIC_SCREENCAST_JOBS=1` to avoid differences from parallel rendering.
+The manifest and lock file pin Playwright. Its Chromium executable path contributes to
+the cache key, so a browser change can require rendering scenes again.
 
 ## Installation
 
-A user of the tool needs only the global installation from npm (`npm install
---global agentic-screencast`, then `npx playwright@1.66.0 install chromium`) —
-as described in [README.md](../README.md). This section is for working from
-source: developing the tool or running a checkout without installation.
+For the [global installation](../README.md), run `npm install --global agentic-screencast`,
+then `npx playwright@1.66.1 install chromium`. Playwright selects Chromium and the headless
+shell (revision 1260). Use the local commands below when working from a checkout.
 
 Node.js 20+ is required. There is no Python on the working path: synthesis is done by the
 voice engine, and the shipped engines run on Node. Chromium is installed by a separate
@@ -214,7 +211,7 @@ Only those who need them should install them: `external/README.md`.
 
 ## Running
 
-Agentic Screencast builds one local film from one Markdown file. The author chooses the story, assets, pace and style. The compiler resolves cues, prepares pages, checks targets, caches speech and matching scenes, encodes the film and reads the export.
+Agentic Screencast builds one local film from a main Markdown file and any [parts it includes](#parts-and-illustrated-readings). The author chooses the story, assets, pace and style. The compiler resolves cues, prepares pages, checks targets, caches speech and matching scenes, encodes the film and reads the export.
 
 ```sh
 agentic-screencast build story.md --out video.mp4
@@ -268,9 +265,21 @@ Run `agentic-screencast frames story.md --strip` on trusted material. It prepare
 - Use `--from 1 --to 3 --every 0.2` for a regular grid inside the half-open window [1, 3) seconds. Times round up to a frame. The step must be positive and is at least one frame. Without `--every`, samples include window edges within each shot, midpoints, cue starts and moments inside speech, captions and joins. Only frames in the window are requested. The manifest retains the selection's schedule.
 - Read `timebase`, `scenes`, `joins`, `cues` and `unsampled`. In `frames`, `time` uses the selected clock, `at` is scene time, `frame` starts at zero and `source` approximates the original video second. Check `active` and `warnings`. Cue `timing` describes duration. A measured WAV can still start at an estimated time if it follows an unrecorded beat. In scenes with events, available `recorded` beats are measured. Other narration is estimated without consulting the synthesis cache.
 - Add `--inspect` for object bounds, sampled paths and the safe area or frame edge. Mark HTML with `data-sc-object` or call `timeline.track` for a drawing. Check reported crops, overlaps, duplicate names and missing caption samples against the clean frames. Rectangles include masked and covered areas. A warning can reflect deliberate layering.
-- Save one run with `--out before.png`. After editing, repeat with `--compare before.json --out after.png`. Keep the earlier PNGs in place. Comparison pairs scene id and local second, checks PNG bytes and reports missing matches. `cached` marks reused frames. Changing inspection marks on the sheet can reuse clean frames. Changed visual inputs, including nested local page resources, invalidate reuse. Choose a fresh output name to preserve edited images and keep generated files separate from source material.
+- `cached` marks reused frames. Changing sheet annotations can reuse clean PNGs. Changed visual inputs, including nested local page resources, invalidate reuse. Keep outputs separate from originals. If a destination conflicts with a known input, choose a fresh `--out`. Scripts on an omitted page can depend on files the preview never sees.
 
-The strip shows the two sides of a join separately and sound as cues. It cannot establish smoothness, final transitions, interpolation, film-wide layers or the mix. Automatic caption placement previews at the bottom. Use `--at` and `--timing-from` separately from `--strip`. See [staging and comparison](staging.md).
+The strip shows the two sides of a join separately and sound as cues. It cannot establish smoothness, final transitions, interpolation, film-wide layers or the mix. Automatic caption placement previews at the bottom. Use `--at` and `--timing-from` separately from `--strip`. See [strip inspection](staging.md#inspect-the-strip).
+
+### Compare edits and locate a comment
+
+Save a strip with `--out before.png`. Keep `before.json` beside `before-frames/` with its original PNGs. After editing, repeat with `--compare before.json --out after.png`. By default the same scene ID and local second form a pair. Add `--align events` to match a shifted action by scene, cue kind, ID and relative position within its interval. Each new sample needs one identifiable active cue. A caption sharing the voice ID counts with that voice. Check `unmatched` when `previous` is null. Otherwise `previous.changed` compares PNG digests and `previous.error` for event alignment gives the signed difference between the earlier sample and the requested earlier time in seconds.
+
+Check `cueChanges` independently of the picture. The compiler export `cueChanges(before.cues, after.cues)` reports additions, removals, ambiguous IDs and changes to time, content, timing basis and audio. For local event recordings, effects and music, the audio fingerprint includes the source bytes and edit settings. `audio-unverified` means only one side has a fingerprint. Narration beats carry no such proof of audio identity.
+
+With Agentic Report supporting `frame-strip/1`, open the strip from its manifest and sibling frames. Keep raw JSON and labelled sheets private. They can reveal local paths and words hidden by `caption: false`. For a [review comment](staging.md#review-a-change), pass the segment's `media` field to `locateFrame(origin, current, address)` from `agentic-screencast/compiler`. Use the two parsed manifests, starting with the edition the comment refers to.
+
+- `scene` and `frame` identify the original sample. Without a cue the destination must have the same frame number and local time. Include `kind` and `id` to follow a named cue. Optional `object` must occur exactly once in both samples. Report objects and slots use names such as `mail.origin`.
+- A `matched` result gives the intended `time`, nearest active `frame` and `error` in seconds. For `missing` or `ambiguous`, check the address and resample the interval more densely. For `unstable`, give the cue an explicit name and capture a new reference.
+- For sampled geometry, import `inspectTrack` from `agentic-screencast/diagnostics`. With the full manifest from [reading.md](../example/staging/reading.md), `inspectTrack(strip, {scene:"route", object:"parcel", during:{kind:"event", id:"receipt"}, contact:{with:"target", here:[1,.5], there:[0,.5], tolerance:1.1}})` checks the facing edges in landscape. In portrait use `[.5,1]` and `[.5,0]`. Points are fractions of each rectangle, defaulting to its centre. Tolerance is in output pixels. An optional `maxSpeed` limits centre displacement in pixels per second between samples. Read `findings` for absence, duplicates, clipping, jumps, gaps and insufficient observations. Inspect masks and occlusion on the images.
 
 ### Check a frame
 
@@ -392,11 +401,14 @@ Selling a fifth loaf brings in two extra coins. Only one loaf goes unsold.
 In the heading `## e1 · slides.compare` the provider comes before the dot and its kind after it.
 When both names match, one name suffices, as in `## s09 · page`.
 
-Only `report` scenes need Agentic Report 1.0.0 or newer. Local HTML in a `page` scene works independently. For source contract 2 and precise timing of isolated models via `sample`, [install 1.1.0](directed-scenes.md#choose-the-report-compiler) in the film project or use its self-contained HTML in a `page` scene.
+Only `report` scenes need an Agentic Report compiler (minimum 1.0.0). Version 1.1.0 supports source contract 2 and precise timing of isolated models via `sample`. [Choose a compiler](directed-scenes.md#choose-the-report-compiler) that supports the features used in the Report source. Local HTML in a `page` scene works independently.
+
+Use Report 1.2.0 or newer for named Markdown fragments in a Report and for reviewing strips. With Screencast 4.4.0 or newer, targeting the whole composition hides its copy controls in the shot. Target a nested element to show the control. The interactive page keeps it.
 
 | Kind | What for | Required fields |
 |---|---|---|
 | `slides.chapter` | animated introduction or a chapter of meaning | `title`, `body` |
+| `slides.passage` | still text visible from the first frame with optional heading and full illustration | `body` |
 | `slides.compare` | "without / with" comparison in two columns | `left`, `right` |
 | `slides.chain` | diagram with arrows and a return-arrow caption | `nodes` |
 | `slides.number` | a large quantity with a caption | `values` or `value` |
@@ -469,6 +481,24 @@ For non-video kinds such as `page`, `report`, `slides.chapter` or `slides.hero` 
 this, also set `duration` in seconds (greater than zero, at most 600). Event voices
 do not count as narration beats.
 
+### Parts and illustrated readings
+
+Keep one film header. Write each [Markdown directive](staging.md#share-markdown) on its own unindented line outside code fences. In [reading.md](../example/staging/reading.md), `{{board: passages.md#departure}}` opens the film and `{{include: dispatch.md}}` adds [the next scenes](../example/staging/dispatch.md). Run `agentic-screencast frames reading.md --strip` in a writable copy of the example folder. For a silent MP4 run `agentic-screencast build reading.md --narration silent --out reading.mp4`.
+
+| Input | Expansion and constraints |
+|---|---|
+| `{{include: dispatch.md}}` | Insert a whole part once. After expansion it starts with a scene heading or a board. Use explicit scene IDs unique across the film. Nested includes share the main scenario directory, including paths to artwork. Use relative local paths within it. Cycles and nesting beyond ten include levels fail. |
+| `{{include: passages.md#signal}}` | Inside a scene, insert literal narration. Paragraphs preserve beat boundaries. Simple links keep their labels. Images, comments, heading marks and simple emphasis markers drop out. Keep cues such as `@moment` outside the fragment and omit data placeholders. A passage may include other named passages. |
+| `{{board: passages.md#departure}}` | Turn a named passage into silent `slides.passage` scenes with estimated reading times and a same-named event on each page. A heading or illustration applies until replaced within the fragment. Put a local Markdown image on its own line and follow it with prose. A level-one heading starts a chapter. HTML, fenced code and nested directives are unsupported. |
+
+In [passages.md](../example/staging/passages.md), standalone `<!-- fragment: signal -->` and `<!-- /fragment -->` delimit a passage. Use top-level comments. Markers in lists, quotes, code or other HTML blocks do not declare a key. Keys match `^[a-z][a-z0-9-]*$`, must be unique per file and cannot nest. The first board page uses the key as its scene ID. Continuations such as `departure--2` can shift after edits. Give a passage its own key when another action or comment must follow it.
+
+Automatic pages split at word boundaries up to 112 characters. Headings allow 44 characters and words 32. A line beginning with `**Harbour.**` starts a separate paragraph that ends at a blank line. Place `---` on its own line for a page break. Narration and local takes skip that line. Blank lines separate narration beats. For manual timing, write a `slides.passage` scene with `body`, optional `title` and `image`, and `duration` when there is no narration. Check for overflow at each output shape. Split a crowded page. For identical captures without a post-capture filter the encoder repeats one image for the full frame count. Inspect motion at the chosen frame rate before reducing it for a compact reading.
+
+In the compiler module, `readFragments(markdown)` returns a map of keys to source text and `storyboardPages(key, text)` returns the planned pages. Use `parseSource(path).sceneOrigins?.get(id)` to find a part or board fragment when available. Delivery verification checks the entire connected file. Rebuild from the main source after changes to recalculate joins, chapters, captions and sound. Unchanged scenes can still use the cache.
+
+For an interactive and a timed view of one composition, use a Report compiler with named fragment support. [show.md](../example/staging/show.md) and [filmed.md](../example/staging/filmed.md) share `passages.md#waiting`. The film targets the whole `mail` composition, excluding its interactive history. The Report cue `b2@arrive` follows the unique `@moment arrive` even when an inserted beat changes its number.
+
 ### Parallel events and dialogue
 
 In an ordinary scene use `events` for named, possibly overlapping intervals in playback seconds. Paragraphs still form sequential narration. Use the same event for a movement in JavaScript and an accent in the mix. A timed interval alone draws nothing. The following fields fit a `page` scene with `duration: 4`. Supply local WAVs beside the scenario with at least 0.9 seconds in each voice file and a short sound in `bell.wav`. Enable film `captions: {"style":"subtitle","everywhere":true,"srt":true}`.
@@ -495,6 +525,15 @@ Group members share one caption on the first listed member, from the earliest st
 
 Treat capture marks and scene events as separate clocks. A numeric event keeps its playback second when a clip slows or freezes. Keep names distinct when addressing either with `frames --at`. Other fields keep their own anchor syntax. Write event values directly. The `{{fare}}` substitution used in narration does not expand inside `events`. See [staging](staging.md) for combinations.
 
+### Local roles and recordings
+
+Use [cast.json](../example/staging/cast.json) to plan overlapping performances. Run `agentic-screencast voices --plan cast.json` beside the file or call `planTakes(path)` from `agentic-screencast/compiler`. It checks references and available recordings offline. Each result contains `id`, `speaker`, `key`, `file` and `status` (`available` or `missing`). Supply the missing WAVs and repeat the check. The plan neither records nor synthesizes speech.
+
+- `roles` maps speakers to versioned profile labels or names a JSON file containing that map. Paths inside the sheet are relative to its directory and must stay inside it.
+- Each entry of the nonempty `cues` list needs `id`, `speaker`, `text` and `at`. A full reference such as `"{{include: passages.md#answer}}"` joins the passage into one utterance. Optional `direction` describes this performance. Use seconds or references to other cues in this sheet for timing and captions. Narration beats are unavailable here. WAV trim, fade, gain and caption fields work as in `events`. Omit `file` and `duration`.
+- The speaker, profile label, resolved words and direction determine the key. Moving, trimming or regrouping a line keeps that key. Place each take at `takes/<key>.wav` or map its key to an existing WAV in `recordings`. Distinct performances require distinct files across sheets in a film.
+- Set `events: {{takes: cast.json}}` before narration in an ordinary scene. This supplies the whole event list. The selected language can use its own sheet through `events.ru`. Use `voice: {"engine":"stub"}`, enable audio and omit `--narration` for dialogue alone. See [planning takes](staging.md#plan-local-takes).
+
 ### Motion over real video
 
 The common `overlay` field works for `video`, `page` and other scene kinds: camera,
@@ -516,7 +555,7 @@ over the answer's place and `overlay.torch` follows the pointer with a circle of
 A named `freezeAt: @saved+0.25` follows the frame a quarter second after the recorded event through cuts and speed changes. For a numeric `freezeAt`, `build` and `frames` select the frame after applying `from`, `to` and any
 retiming from `speed` or `spotlight.slow`. The camera uses the same scene layout in both
 commands. A speech anchor in `spotlight.slow` can move a stop and change which frame the
-preview selects when estimated speech differs from the build. Use `frames --timing-from film.mp4`
+preview selects when estimated speech differs from the build. A freeze must precede the edited clip end, even when the last picture holds until that boundary. Use `frames --timing-from film.mp4`
 to retrieve the exported frame. Inside a device, the camera and `spotlight` take clip fractions. Ordinary marks with numeric `area` and stickers with `point` take frame fractions. For `"area":"@box"` the compiler places the recorded element on the device screen using the take size in the marks file. Outside a device the compiler applies `fit`. Preparation fails when a named rectangle lacks viewport dimensions in the marks file or lies entirely outside the take or crop.
 
 With both `size` (viewport) and `recordedSize` (encoded frame) in the marks file, Screencast accounts for the capture scale and padding on the right or bottom. The video must match the aspect ratio of `recordedSize`, even when the viewport has different proportions. When only `size` is present, the video must have the viewport’s aspect ratio. A mismatch blocks preparation of the named area. Keep the marks file with its original take.
@@ -738,6 +777,7 @@ Use `checkProvider(command)` from `agentic-screencast/diagnostics` to exercise a
 Install the package locally for ES module imports. The [atlas](atlas.md#operation-and-capture-routes) lists the exports. Import the following contracts from `agentic-screencast/compiler`.
 
 - `sceneSchema()` describes one entry of `parseSource(path).scenes` in JSON Schema 2020-12. The provider and kind together select allowed and required fields. Keep parsed properties such as `pageInput` and resolved `incoming` and `outgoing` joins. A written `cut` resolves to duration zero. Pass `sceneSchema(source.providers)` to include declared kinds. This can run their `kinds` commands.
+- `sceneSchema()["x-film"].sources` lists source directives. The exported `takeSheetSchema` object and `TakeSheet` type describe the local recording sheet. Use `planTakes` to check actual files and references.
 - `motionSchema()` describes a directed film before its scenes become pages or videos. A motion beat can include `target`, `mark` and `motion`. Use the original Markdown as the editable source.
 - The parsed `fields.events` is a JSON string. Validate each decoded list item against the exported `eventSchema` object. Its TypeScript type is `SceneEvent`. Structural validation alone cannot check references, media, actual duration or every combination. Parse the scenario and run the applicable [source checks](#source-checks).
 - `speechPlan(source)` covers narration beats. Use `await visualScript(path, source)` for event intervals as well. For a verified export pass `{film}` as the third argument. A regular scene with events exposes `timeline` for standalone drawing in the technical view. Pass just that object to `createPageTimeline` from `agentic-screencast/page`. It contains duration, named narration moments and resolved events with any amplitude samples. It omits audio paths but can contain private text.
@@ -754,7 +794,9 @@ On `<html data-sc-page>`, define `window.renderAt(t, timeline)`. The stage suppl
 | `place`, `layer`, `anchor`, `bounds` | Use a common parent. A `Placement` maps local `pivot` to parent `x,y`. Named points follow scale, reflection, shear and clockwise rotation in radians. Position HTML at the layout origin or draw inside a Canvas layer. A local mask accepts SVG path data, also `Path2D` on Canvas. |
 | `pose`, `draw`, `track` | Pass a `Sprite` and placement to `pose`, then call `draw(ctx, pose)`. Measure from the crop's top left including transparent margins. Call `track(id, rect, ctx)` inside the layer on an axis-aligned canvas without borders, padding or fitted bars. Without `ctx`, use viewport CSS pixels. |
 | `path`, `transfer`, `inertia` | Use increasing path keys with optional `arc` and `ease` on arrival. Draw `transfer(t, "flight", from, to)` once. Contacts can be points or functions sampled at release and catch. Outside flight the item follows its holder. For a delayed part supply a seekable path to `inertia`. Zero lag disables the delay. |
-| `act`, `eyes`, `mouth` | Apply breathing and reactions to a placement, then compute its contacts. Pass `false` for the base pose or neutral eyes. Draw separate eye and mouth shapes. `mouth(t, id)` uses one event's normalized 50 Hz amplitude envelope, with an optional 0–1 override. It cannot identify phonemes. |
+| `sequence(t, during, frames)` | Supply a named interval or `{start,end}` in scene seconds and a nonempty array of states or preloaded sprites. Each gets an equal share of the interval. The first and last hold outside it. Compute `timeline.pose(timeline.sequence(t, "flight", sprites), placement)` once and draw that pose in each camera view. |
+| `act`, `eyes`, `mouth` | Apply breathing and reactions to a placement, then compute its contacts. Pass `false` for the base pose or neutral eyes. Draw separate eye and mouth shapes. `mouth(t, id)` uses one event's normalized 50 Hz amplitude envelope, with zero outside it or without samples. It cannot identify phonemes. |
+| `mouth(t, id, override)` | A number from 0 to 1 fixes the opening even outside the event. To correct selected intervals, pass an ordered array of `MouthCorrection` values such as `[{start:0.1,end:0.2,open:0}]`. Use non-overlapping intervals within the event, in seconds from its start, excluding each end. Elsewhere the envelope applies. |
 | `followSubject`, `camera`, `light` | Use measured subject positions or increasing keys `[second, centreX, centreY, zoom]` with fractional centres and positive zoom. Depth 1 follows this camera, intermediate values give parallax and 0 fixes a layer to its screen. Paint radial light on Canvas or a dedicated HTML element. |
 
 See [scene staging](staging.md) for method arguments and [JavaScript on the scene clock](directed-scenes.md#javascript-on-the-scene-clock) for synchronizing a page to named speech.

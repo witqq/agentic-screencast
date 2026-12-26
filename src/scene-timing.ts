@@ -1,6 +1,7 @@
 import { parseOverlay, type CueOrigin, type PreviewClock, type SceneOverlay } from "./overlay.js";
 import { anchorSeconds, estimateBeats, spotlightOverlay, type Spotlight } from "./spotlight.js";
 import { filmTimeOf, speedDuration, type SpeedStep } from "./speed.js";
+import { msg } from "./msg.js";
 import { eventEnd } from "./events.js";
 import { durationFrames } from "./assemble.js";
 import type { PageEvent } from "./page.js";
@@ -87,8 +88,19 @@ export function naturalClipDuration(scene: {
   video?: unknown; beats: unknown[]; duration?: number; freezeAt?: number; trim?: { from: number; to?: number };
 }, sourceDuration: () => number): number {
   if (!scene.video || scene.beats.length || scene.duration !== undefined || scene.freezeAt !== undefined) return 0;
-  const whole = sourceDuration();
-  return Math.max(0, Math.min(scene.trim?.to ?? whole, whole) - (scene.trim?.from ?? 0));
+  return clipLength(sourceDuration(),scene.trim);
+}
+
+export function clipLength(whole:number, trim?:{from:number;to?:number}) {
+  return Math.max(0, Math.min(trim?.to ?? whole, whole) - (trim?.from ?? 0));
+}
+
+/** A freeze selects an instant of the edited source, before tail padding.
+ * The decoder may need to hold its last sample until this interval ends. */
+export function playbackSeconds(piece:number, {speed,freezeAt,id}:{id:string; speed?:SpeedStep[]; freezeAt?:number}) {
+  const end = speedDuration(speed ?? [],piece);
+  if (freezeAt !== undefined && freezeAt >= end) throw new Error(msg("build.freezePast", {id}));
+  return end;
 }
 
 export function firstFrameAt(second: number, fps: number): number {

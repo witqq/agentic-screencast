@@ -1,0 +1,22 @@
+{
+  "roles": {
+    "Harbour": "dispatch-v1",
+    "Hilltop": "keeper-v1"
+  },
+  "cues": [
+    {
+      "id": "signal",
+      "speaker": "Harbour",
+      "text": "{{include: passages.md#signal}}",
+      "at": 0.2,
+      "direction": "Call across the water."
+    },
+    {
+      "id": "answer",
+      "speaker": "Hilltop",
+      "text": "{{include: passages.md#answer}}",
+      "at": "@signal.end - 0.1",
+      "direction": "Reassuring, conversational."
+    }
+  ]
+}

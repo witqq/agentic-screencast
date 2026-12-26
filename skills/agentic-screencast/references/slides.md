@@ -14,6 +14,11 @@ uneven pace of the one answering) and number
 (value or values, label, tags); docs/atlas.md shows how to write each.
 Beyond them the full-frame kinds are:
 
+  passage   body: a short reading with optional title and image.
+            Keep a silent page on screen with duration. To split longer
+            text into timed pages, use [named passages](../../../docs/staging.md#share-markdown)
+            and check the breaks in the strip.
+
   hero      headline rising word by word; body, optional image behind;
             fill: picture.png pours the picture into the letters of the
             headline, drifting slowly inside them — the name "made of" the

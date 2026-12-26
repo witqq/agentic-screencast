@@ -22,20 +22,22 @@ You need Node.js 20 or newer. Install the package and the pinned Chromium browse
 
 ```sh
 npm install --global agentic-screencast
-npx playwright@1.66.0 install chromium
+npx playwright@1.66.1 install chromium
 ```
 
-On Linux, Chromium may also require operating-system packages. Playwright can install them with `npx playwright@1.66.0 install --with-deps chromium` when you have the required system permissions.
+On Linux, Chromium may also require operating-system packages. Playwright can install them with `npx playwright@1.66.1 install --with-deps chromium` when you have the required system permissions.
 
 From a source checkout, `npm install` builds `dist/` and `npm link` puts the `agentic-screencast` command on `PATH`, which the skill expects. Without the link, run the same CLI as `node dist/agentic-screencast.js`.
 
 ## Build a video
 
-Agentic Screencast builds one local film from one Markdown file. The author chooses the story, assets, pace and style. The compiler resolves cues, prepares pages, checks targets, caches speech and matching scenes, encodes the film and reads the export.
+Agentic Screencast builds a local film from a Markdown entry file. It can [include independent sections or named passages](docs/staging.md#share-markdown). The compiler resolves cues, prepares pages, checks targets, caches speech and matching scenes, encodes the film and reads the export.
 
 Start with your own script or run `agentic-screencast new --title "First scene" --no-defaults` in an empty directory. For a silent cut, [put two clips in order](docs/staging.md#cut-two-clips). For a drawing, try the [same action in HTML and Canvas](example/staging/story.md).
 
 Before encoding, inspect the sequence with `agentic-screencast frames story.md --strip`. Open `strip.png` and use `strip.json` to locate a cue, frame or join. The [strip guide](docs/staging.md#inspect-the-strip) covers sampling a short window, comparing edits and reading estimated times. No speech is synthesized. The sound labels describe the plan. Run only trusted material and keep the output private.
+
+For an illustrated reading, copy [the staging directory](example/staging/) to a writable project. Run `agentic-screencast frames reading.md --strip --out reading.png` there. Edit a passage in `passages.md`, then [compare by event and find the source of a comment](docs/staging.md#review-a-change). The same material can supply a [plan for local voice takes](docs/staging.md#plan-local-takes). Only the optional Report examples need a separate compiler.
 
 When the cut has been reviewed and production is authorized, build the film.
 

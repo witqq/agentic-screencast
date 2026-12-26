@@ -48,6 +48,16 @@ const check = { chars: 220, body: 28, title: 40, huge: 80,
   coverShareMin: 0.95, contrastMin: 3 };
 
 export const KINDS: Record<string, KindSpec> = {
+  passage: {
+    about: "a still page of text from the first frame, with an optional heading and uncropped local illustration",
+    fields: ["title", "body", "image"],
+    required: [["body"]],
+    silentOk: true,
+    offline: true,
+    moving: false,
+    effects: { ...still, fade: { in: 0, out: 0 } },
+    check,
+  },
   chapter: {
     about: "animated opening or chapter with a clear headline and one explanatory sentence",
     fields: [...common, "body"],
@@ -315,8 +325,8 @@ export const KINDS: Record<string, KindSpec> = {
   },
 };
 
-// Каждый слайд стоит на живом фоне и собирается входами — материал движется сам.
-for (const spec of Object.values(KINDS)) spec.moving = true;
+// По умолчанию слайд стоит на живом фоне и собирается входами.
+for (const spec of Object.values(KINDS)) spec.moving ??= true;
 
 // Что из полей слайда зритель читает в кадре, а что управляет показом. Поле, не
 // попавшее ни в один список, остаётся неразделённым, и тест полноты это ловит.

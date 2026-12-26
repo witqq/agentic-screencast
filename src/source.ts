@@ -47,6 +47,10 @@ import { validSceneId } from "./scene-id.js";
 import { motionFields } from "./cinematic-schema.js";
 import { bindDirection, resolveTakes, assemblePitch } from "./cinematic-source.js";
 import { structured, bindText, dictionary, type PageInput } from "./film-markdown.js";
+import { expandIncludes, type ResolvedInput } from "./fragments.js";
+import { expandBoards } from "./provider/slides/storyboard.js";
+import { takeReader } from "./cast.js";
+import { declaredPaths } from "./material-paths.js";
 import type { CinematicBeat, CinematicFilm } from "./cinematic.js";
 import { parseHits, type Hit } from "./effects.js";
 import { measureCue, parseEvents, resolveEvents, type SceneEvent } from "./events.js";
@@ -224,8 +228,12 @@ export interface Source {
   /** Internal take references are never part of a public scene or a provider payload. */
   takes?: Map<string,TakeMetadata>;
   cinematicFilm?: CinematicFilm;
-  /** Snapshots of optional inputs at the point where authoring references are resolved. */
-  resolvedInputs?: Array<{path: string; digest: string | null}>;
+  /** Files observed while resolving authoring references, including absent sidecars. */
+  resolvedInputs?: ResolvedInput[];
+  /** Local scene owner, including #fragment for generated reading pages. */
+  sceneOrigins?: Map<string,string>;
+  /** Protect other editions from output collisions without treating them as active build inputs. */
+  alternateMaterials?: Set<string>;
   title: string;
   /** языки, на которых написан сценарий: язык шапки и все `.xx` и `[xx]` */
   langs?: string[];
@@ -735,6 +743,7 @@ const LANG_BLOCK = new RegExp(`^\\[(${LANG})\\]$`);
 const FIELD = /^([a-zA-Z][a-zA-Z]*):\s*([\s\S]*)$/;
 
 export interface Localized {
+  alternateMaterials: Set<string>;
   originalCounts: Map<number,number>;
   lines: Array<{ n: number; line: string }>;
   /** язык шапки и все языки переводов, по порядку появления */
@@ -764,6 +773,11 @@ export interface Localized {
  * перевода — ошибка варианта, а не молчаливая подстановка чужого языка.
  */
 export function localize(folded: Array<{ n: number; line: string }>, want?: string): Localized {
+  const alternateMaterials = new Set<string>();
+  const reserve = (scene:number,key:string, value:string) => {
+    if (scene<0 && key==="data") return;
+    for (const path of declaredPaths(key,value.trim())) alternateMaterials.add(path);
+  };
   const originalCounts = new Map<number,number>();
   const errors: Localized["errors"] = [], dropped: Localized["dropped"] = [], untranslated: Localized["untranslated"] = [];
   // Разбивка на шапку и сцены: у каждой — поля, речь оригинала и блоки переводов.
@@ -809,7 +823,10 @@ export function localize(folded: Array<{ n: number; line: string }>, want?: stri
       const k = !inProse ? LOCAL_KEY.exec(l.line) : null;
       if (k) {
         if (k[2] === target) local.set(k[1]!, { n: l.n, value: k[3]! });
-        else dropped.push({ n: l.n, key: k[1]!, scene });
+        else {
+          dropped.push({ n: l.n, key: k[1]!, scene });
+          reserve(scene,k[1]!,k[3]!);
+        }
         continue;
       }
       const f = !inProse ? FIELD.exec(l.line) : null;
@@ -848,6 +865,7 @@ export function localize(folded: Array<{ n: number; line: string }>, want?: stri
       const f = !inProse ? FIELD.exec(l.line) : null;
       if (f) {
         const t = local.get(f[1]!);
+        if (t) reserve(scene,f[1]!,f[2]!);
         if (target && !t && !(!p.head && f[1] === "lang")) untranslated.push({ n: l.n, key: f[1]!, scene });
         if (!p.head && f[1] === "lang" && target) out.push({ n: l.n, line: `lang: ${target}` });
         else out.push(t ? { n: t.n, line: `${f[1]}: ${t.value}` } : l);
@@ -863,7 +881,7 @@ export function localize(folded: Array<{ n: number; line: string }>, want?: stri
       out.push(l);
     }
   });
-  return { originalCounts, lines: out, langs, ...(target ? { variant: target } : {}), dropped, untranslated, errors };
+  return { originalCounts, lines: out, langs, ...(target ? { variant: target } : {}), dropped, alternateMaterials, untranslated, errors };
 }
 
 export interface SourceReadOptions {
@@ -888,8 +906,17 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
   let data: Record<string,unknown> | undefined;
   let page: string | undefined;
   const text = readFileSync(file, "utf8");
-  const lines = text.split("\n");
   const out: Source = { title: "", voice: null, scenes: [], dir: dirname(resolve(file)) };
+  const inputs: ResolvedInput[] = [];
+  const origins = new Map<string,string>();
+  const {read:readTakes,pending} = takeReader(out.dir, inputs);
+  const excluded = (id:string) => Boolean(opts.onlyScene && id !== opts.onlyScene) || opts.exceptScene === id;
+  let lines: string[];
+  try {
+    const parts = expandIncludes(text, file, inputs, origins);
+    lines = expandBoards(parts, out.dir, inputs, origins, id=>!!opts.recording || excluded(id)).split("\n");
+  } catch (error) { throw new SourceError((error as Error).message); }
+  if (origins.size) out.sceneOrigins = origins;
   let themeWritten: { line: number; input: ThemeInput } | undefined;
   let schemeLine: number | undefined;
   let lookLine = 1;
@@ -905,6 +932,10 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
 
   const closeScene = () => {
     if (!scene) return;
+    if (scene.fields.events?.startsWith("{{takes:")) {
+      try { scene.fields.events = readTakes(scene.fields.events); }
+      catch (error) { err(scene.__line!, (error as Error).message); }
+    }
     scene.beats = beatsOf(prose, scene.provider === "motion");
     if (scene.provider === "page" && scene.kind === "page") {
       if (page) scene.fields.page ??= page;
@@ -944,7 +975,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     }
     // The recorder and a frame preview of other scenes can be useful before a take exists.
     // Defer only its material lookup: authoring errors in this scene must still be checked.
-    const omitted = Boolean(opts.onlyScene && s.id !== opts.onlyScene) || opts.exceptScene === s.id;
+    const omitted = excluded(s.id);
     const deferMaterial = opts.recording || omitted;
     const needsAudio = (file: string) => {
       if (omitted || s.recordUnavailable) return false;
@@ -1128,7 +1159,15 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
       try {
         const cues = sceneSounds(s, out.dir, needsAudio) ?? [];
         for (const cue of cues) note(cue.at);
-        eventDuration = sourceEventDuration(out, s, cues, note, needsAudio);
+        eventDuration = sourceEventDuration(out, s, cues, note, file => {
+          const required = needsAudio(file);
+          if (required && pending.has(file)) {
+            const owners = parseEvents(s.fields.events!).filter(cue=>cue.file===file);
+            throw new Error("Missing recording for " + owners.map(c=>c.id).join(", ") +
+              ". Run agentic-screencast voices --plan " + JSON.stringify(pending.get(file)) + " and supply the local WAV.");
+          }
+          return required;
+        });
       } catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
     }
     if (s.fields.overlay) {
@@ -1252,6 +1291,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
   const loc = localize(foldLines(lines), opts.lang ?? (process.env.AGENTIC_SCREENCAST_FILM_LANG || undefined));
   for (const e of loc.errors) err(e.n, e.why);
   if (loc.langs.length > 1) out.langs = loc.langs;
+  if (loc.alternateMaterials.size) out.alternateMaterials = loc.alternateMaterials;
   if (loc.variant) { out.variant = loc.variant; out.untranslated = loc.untranslated; }
   for (const { n, line } of loc.lines) {
 
@@ -1389,10 +1429,13 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     }
 
     if (line.trim() === "") { if (prose.length) prose.push(""); continue; }
+    if (scene && /^events(?:\.[a-zA-Z-]+)?:\s*\{\{takes:/u.test(line.trim()))
+      err(n, "Place events: {{takes: cast.json}} before narration, with the other scene fields.");
     if (scene) prose.push(line.trim());
     else if (line.trim()) err(n, msg("source.textOutside"));
   }
   closeScene();
+  if (inputs.length) out.resolvedInputs = inputs;
   if (!out.scenes.length) err(1, msg("source.noScenes"));
   const directed = new Set(out.scenes.filter(s => s.provider === "motion"));
   try { bindDirection(out, direction); }

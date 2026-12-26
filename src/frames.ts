@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve, basename, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 import { renderScene, savePageFrame, DEFAULTS, type FrameSelection, type FrameObservation, type RenderScene } from "./render.js";
@@ -30,14 +31,15 @@ import { DEVICE_CSS } from "./device.js";
 import { anchorSeconds } from "./spotlight.js";
 import { eventFrame, filmFrameSeek, type SpeechTiming } from "./scene-timing.js";
 import { flatShare } from "./lint.js";
-import { verifyDeliveryReport } from "./delivery.js";
+import { declaredMaterials, verifyDeliveryReport } from "./delivery.js";
+import { stageFrames } from "./frame-output.js";
 import { specOf, type Pitch, type Source } from "./source.js";
 import { msg } from "./msg.js";
-import { clipDevice, frozenPage, lastVideoFrame, mediaDuration, prepareClip } from "./video-material.js";
+import { clipDevice, frozenPage, lastVideoFrame, prepareClip } from "./video-material.js";
 import { frameEventTime } from "./events.js";
 import type { PageEvent } from "./page.js";
 import { beatsWithin } from "./mix.js";
-import { planStrip, sourceAt, stripOptions } from "./strip.js";
+import { planStrip, sourceAt, stripAudio, stripOptions } from "./strip.js";
 import { scenePreviews, type Preview } from "./scene-preview.js";
 import { frameCache } from "./strip-cache.js";
 import { stripOutput, publishStrip, type StripFrame } from "./strip-sheet.js";
@@ -72,16 +74,22 @@ if (only && except) {
 // Ошибка сценария — словами, как у остальных команд, а не дампом стека.
 let g: ReturnType<typeof generateFrom> | undefined;
 let film: Source;
-let measured: {
+const inputs = new Set([resolve(source)]);
+const protect = (files: { path: string }[]) => {
+  for (const file of files) inputs.add(resolve(film.dir, file.path));
+};
+interface MeasuredFilm {
   beats: Array<{ scene: string; localStart: number; measuredDuration: number; moment?: string }>;
   marks?: Array<{ scene: string; mark: string; local: number }>;
   scenes: Array<{ id: string; start: number; frames: number; frameObservations?: FrameObservation[]; events?: PageEvent[] }>;
   audit: { expected: { fps: number } };
-} | undefined;
+}
+let measured: MeasuredFilm | undefined;
 try {
   const selection = { onlyScene: only, exceptScene: except };
   if (referenceFilm) {
-    const receipt = JSON.parse(readFileSync(referenceFilm.replace(/\.[^./]+$/, "") + ".report.json", "utf8"));
+    const report = referenceFilm.replace(/\.[^./]+$/, "") + ".report.json";
+    const receipt = JSON.parse(readFileSync(report, "utf8"));
     const verified = await verifyDeliveryReport(source, referenceFilm, receipt);
     const requestedLang = process.env.AGENTIC_SCREENCAST_FILM_LANG;
     const requestedFormat = process.env.AGENTIC_SCREENCAST_FILM_FORMAT;
@@ -90,10 +98,16 @@ try {
     }
     measured = receipt;
     film = verified.source;
+    inputs.add(resolve(referenceFilm)).add(resolve(report));
+    protect(receipt.sourceInputs);
+    for (const scene of receipt.scenes) protect(scene.inputs ?? []);
   } else {
     g = generateFrom(resolve(source), selection);
     film = g.src;
+    for (const file of g.sourceFiles) inputs.add(file);
   }
+  protect(declaredMaterials(film));
+  if (strip?.compare) inputs.add(resolve(strip.compare));
 } catch (e) {
   const err = e as { sourceError?: boolean; code?: string; message?: string };
   if (!referenceFilm && !err.sourceError && err.code !== "ENOENT") throw e;
@@ -129,6 +143,8 @@ if (!/\.png$/iu.test(out)) {
 }
 const dir = only && !strip ? dirname(out) : resolve(dirname(out), `${basename(out).replace(/\.png$/i, "")}-frames`);
 mkdirSync(dir, { recursive: true });
+const staged = stageFrames(out, inputs);
+const shotPath = (id: string) => resolve(staged.frameDir, id + ".png");
 
 const cinematic = pitch.cinematicFilm ?? film.cinematicFilm;
 const planned = cinematic && planCinematicFilm(cinematic, measured && cinematicMeasuredTiming(measured.beats));
@@ -171,7 +187,7 @@ const flatOf = (png: string): number => {
     { maxBuffer: 1 << 20 });
   return flatShare(raw, 48, 64);
 };
-if (measured && referenceFilm) {
+function extractFrames(measured: MeasuredFilm, referenceFilm: string) {
   const fps = measured.audit.expected.fps;
   for (const scene of measured.scenes) {
     if ((only && scene.id !== only) || scene.id === except) continue;
@@ -183,7 +199,7 @@ if (measured && referenceFilm) {
     const frame = Math.min(scene.frames - 1, Math.max(0, Math.round(at * fps)));
     // Transitions and film-wide effects are already present on the final timeline.
     const seek = filmFrameSeek(scene.start, frame, fps);
-    const file = only ? out : resolve(dir, `${scene.id}.png`);
+    const file = shotPath(scene.id);
     execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-ss", String(seek), "-i", referenceFilm,
       "-frames:v", "1", file]);
     const sample = Array.isArray(scene.frameObservations) ? scene.frameObservations.find(row => row.frame === frame && row.focus) : undefined;
@@ -216,7 +232,7 @@ function clipSecond(p: Preview, at: number) {
 }
 
 async function draw(p: Preview, stage: RenderScene, at: number, file: string, selection?: FrameSelection) {
-  const { page, whole, cut, capture, take, duration } = p;
+  const { page, cut, capture, take, duration } = p;
   const s = { ...p.scene };
   const theme = stage.theme as Record<string, string>;
   let source: number | undefined;
@@ -225,10 +241,6 @@ async function draw(p: Preview, stage: RenderScene, at: number, file: string, se
   let renderedFrame: number | undefined;
   if (s.video && s.freezeAt !== undefined) {
     const frozenClip = selection ? page : prepareClip(page, s, cache, fps);
-    if (!selection && s.freezeAt >= (frozenClip === page ? whole : mediaDuration(frozenClip))) {
-      console.error(msg("build.freezePast", { id: s.id }));
-      process.exit(2);
-    }
     sourceTimebase = s.speed?.length ? "retimed-clip" : undefined;
     source = Number((s.freezeAt + (sourceTimebase ? 0 : cut)).toFixed(2));
     const output = { ...stageFrame(pitch), at, fps };
@@ -314,7 +326,8 @@ async function draw(p: Preview, stage: RenderScene, at: number, file: string, se
     const preview = { at, fps };
     const opts = { ...stageFrame(pitch), ...preview };
     const materialFrame = { ...stageFrame(pitch, s), ...preview };
-    const { shots: got, focusState } = await savePageFrame({ ...s, ...stage }, materialFrame, opts, file, selection);
+    const { shots: got, focusState, renderInputs } = await savePageFrame({ ...s, ...stage }, materialFrame, opts, file, selection);
+    protect(renderInputs);
     observedFocus = focusState;
     renderedFrame = got[0]!.f;
   }
@@ -359,16 +372,18 @@ async function preview() {
       const s = p.scene;
       const mark = p.marks.find(m => m.id === atName)?.at;
       const at = previewTime(s.id, p.timing, p.duration, fps, mark, p.events);
-      const file = only ? out : resolve(dir, s.id + ".png");
+      const file = shotPath(s.id);
       const details = await draw(p, stageFor(p, p.start), at, file);
       shots.push({ scene: s.id, at: Number(at.toFixed(2)), file, ...details,
         timing: p.estimated.some(Boolean) ? "estimated" : s.beats.length || p.events.some(e => e.speaker && e.levels) ? "measured" : "silent" });
     }
     return;
   }
-  const plan = planStrip(scenes, pitch, SRC, strip, Boolean(only), g?.direction);
-  const output = stripOutput(out, strip.compare);
-  const browser = await chromium.launch().catch(error => { output.close(); throw error; });
+  const audio = stripAudio(SRC);
+  const plan = planStrip(scenes, pitch, SRC, strip, Boolean(only), g?.direction, audio.observe);
+  await audio.measure();
+  const output = stripOutput(out, staged, strip.compare);
+  const browser = await chromium.launch();
   const frames: StripFrame[] = [];
   try {
     for (const [i, p] of scenes.entries()) {
@@ -392,6 +407,8 @@ async function preview() {
             { ...pass, frames: fresh.slice(n, n + batch) });
       }
       for (const f of fresh) { grade(s.id, file(f)); reuse.save(f, file(f)); }
+      protect(pass.inputs);
+      for (const input of reuse.inputs()) inputs.add(input);
       const drawn = new Set(fresh);
       for (const f of samples) {
         const at = f / fps;
@@ -401,12 +418,17 @@ async function preview() {
       }
     }
     await publishStrip(browser, pitch, plan, frames, strip, out, output, only);
-  } finally { output.close(); await browser.close(); }
+  } finally { await browser.close(); }
 }
 
-try { await preview(); }
-catch (error) { console.error((error as Error).message); process.exit(2); }
-if (!strip) await finishFrames();
+try {
+  if (measured && referenceFilm) extractFrames(measured, referenceFilm);
+  else await preview();
+  if (!strip) await finishFrames();
+} catch (error) {
+  console.error((error as Error).message);
+  process.exitCode = 2;
+} finally { staged.close(); }
 
 async function finishFrames() {
   for (const shot of shots) {
@@ -422,6 +444,8 @@ async function finishFrames() {
   // Лист: кадры по сетке с подписью сцены и момента. Собирается страницей, а не
   // фильтром ffmpeg: подписи нужен шрифт, а у собранного ffmpeg его может не быть.
   let sheet: string | undefined;
+  const destination = (file: string) => only ? out : resolve(dir, basename(file));
+  const moves = shots.map(({ file }) => ({ source: file, target: destination(file) }));
   if (!only) {
     // Высокий кадр в ряду из шести выходил в четверть ширины листа, а лист — одной узкой полосой:
     // вертикальные кадры ложатся по четыре в ряд (по шесть, когда сцен больше восьми), рядами вниз.
@@ -432,21 +456,23 @@ async function finishFrames() {
     const vars = Object.entries(pitch.theme ?? {}).map(([k, v]) => `${k}:${v}`).join(";");
     const html = `<!doctype html><html><head><style>:root{${vars}}</style></head><body style="margin:0;background:var(--bg);font:600 18px var(--sans);color:var(--ink)">
   <div style="display:grid;grid-template-columns:repeat(${cols},${cellW - 16}px);gap:12px;padding:var(--space-s)">${shots.map((x) =>
-      `<figure style="margin:0"><img src="file://${x.file}" style="width:100%;display:block;border-radius:var(--radius-sm)">`
+      `<figure style="margin:0"><img src="${encodeURIComponent(basename(x.file))}" style="width:100%;display:block;border-radius:var(--radius-sm)">`
       + `<figcaption style="padding:var(--space-xs) 0">${x.scene} · ${x.at}s${x.source !== undefined ? ` (${msg("frames.sheetClip", { at: x.source })})` : ""}${x.timing === "estimated" ? ` (${msg("frames.sheetEstimated")})` : ""}</figcaption></figure>`).join("")}</div></body></html>`;
-    const tmp = resolve(dir, "sheet.html");
+    const tmp = resolve(staged.frameDir, "sheet.html");
     writeFileSync(tmp, html);
     const browser = await chromium.launch();
     try {
       // Высоту листа задаёт содержимое: окно в 900 точек дописывало под одним рядом пустое поле.
       const p = await browser.newPage({ viewport: { width: 1600, height: 100 } });
-      await p.goto(`file://${tmp}`, { waitUntil: "load" });
-      await p.screenshot({ path: out, fullPage: true });
+      await p.goto(pathToFileURL(tmp).href, { waitUntil: "load" });
+      await p.screenshot({ path: staged.temp(out), fullPage: true });
     } finally { await browser.close(); }
     sheet = out;
+    moves.push({ source: tmp, target: resolve(dir, "sheet.html") }, { source: staged.temp(out), target: out });
   }
-  if (!existsSync(out)) throw new Error(msg("frames.noFrame"));
-  const frameReport = shots.map(shot => ({ ...shot, estimated: shot.timing === "estimated" }));
+  if (!moves.length || moves.some(move => !existsSync(move.source))) throw new Error(msg("frames.noFrame"));
+  staged.publish(moves);
+  const frameReport = shots.map(shot => ({ ...shot, file: destination(shot.file), estimated: shot.timing === "estimated" }));
   console.log(JSON.stringify({ ...(sheet ? { sheet } : {}), frames: frameReport,
     ...(empty.length ? { empty } : {}) }, null, 1));
   for (const e of empty) console.error(msg("frames.emptyLine", { id: e.scene, message: e.message }));

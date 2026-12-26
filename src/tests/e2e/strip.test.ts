@@ -9,7 +9,8 @@ import { createRequire } from "node:module";
 import { childFailure, rawOf } from "../support.js";
 import type { StripFrame } from "../../strip-sheet.js";
 import type { StripCue } from "../../strip.js";
-import { parseSource, visualScript } from "../../compiler.js";
+import { cueChanges, locateFrame, parseSource, visualScript } from "../../compiler.js";
+import { inspectTrack } from "../../diagnostics.js";
 
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
 const cli = fileURLToPath(new URL("../../agentic-screencast.js", import.meta.url));
@@ -32,11 +33,25 @@ function project(t: import("node:test").TestContext) {
     const result = invoke(...args);
     assert.equal(result.status, 0, childFailure(result));
     return JSON.parse(result.stdout) as { sheet: string; manifest: string; cues: StripCue[];
-      frames: (StripFrame & { active: StripCue[]; warnings: string[]; previous?: { changed: boolean } })[];
+      frames: (StripFrame & { active: StripCue[]; warnings: string[]; previous?: { changed: boolean } | null; unmatched?: string })[];
       joins: { at: number; duration: number }[] };
   }
   return { dir, file, write, run, invoke };
 }
+
+test("the shared reading keeps the destination and contact on screen in both orientations",t=>{
+  const {write,run}=project(t);
+  for (const name of ["reading.md","dispatch.md","passages.md","route.html","ferry.svg"])
+    write(name==="reading.md"?"story.md":name,readFileSync("example/staging/"+name,"utf8"));
+  for (const vertical of [false,true]) {
+    const preview=run("--strip","--scene","route",...(vertical?["--format","vertical"]:[]));
+    const data=JSON.parse(readFileSync(preview.manifest,"utf8"));
+    assert.deepEqual(preview.frames.flatMap(f=>f.warnings),[]);
+    const result=inspectTrack(data,{scene:"route",object:"parcel",during:{kind:"event",id:"receipt"},
+      contact:{with:"target",here:vertical?[.5,1]:[1,.5],there:vertical?[.5,0]:[0,.5],tolerance:1.1}});
+    assert.deepEqual(result.findings,[]);
+  }
+});
 
 test("a local strip seeks only selected ticks, tracks both drawing surfaces and updates an imported resource", t => {
   const { file, write, run } = project(t);
@@ -84,7 +99,11 @@ window.renderAt = (time, api) => {
   assert.ok(first.frames[1]!.objects.some(o => o.kind === "caption" && o.text === "Catch!"));
   assert.equal(first.frames[0]!.active.find(c => c.kind === "sound")?.end, 3.3);
   assert.equal(first.frames[1]!.active.find(c => c.kind === "voice")?.end, 4.5);
-  const next = run(...args, "--inspect", "--out", "check.png");
+  const next = run(...args, "--inspect", "--compare", first.manifest, "--align", "events", "--out", "check.png");
+  // The movement and the line have distinct names but share a sample.
+  assert.equal(next.frames[1]!.previous, null);
+  assert.match(next.frames[1]!.unmatched ?? "", /locateFrame.*kind.*id/);
+  assert.equal(next.frames[2]!.previous?.changed, false);
   assert.ok(next.frames.every(f => f.cached));
   assert.deepEqual(balls(next.frames), balls(first.frames));
   assert.deepEqual(next.frames[1]!.warnings, first.frames[1]!.warnings);
@@ -97,6 +116,138 @@ window.renderAt = (time, api) => {
   assert.ok(pixel(first.frames[1]!)[0]! > pixel(after.frames[1]!)[0]! + 80);
   const single = run("--scene", "toss", "--at", "@say", "--out", "single.png");
   assert.deepEqual(pixel(single.frames[0]!), pixel(after.frames[1]!));
+});
+
+test("the last slowed picture can be frozen until, but not at, the edited endpoint",t=>{
+  const {dir,file,write,run,invoke}=project(t);
+  execFileSync(ffmpeg,["-v","error","-f","lavfi","-i","color=red:s=320x180:r=10:d=2",
+    "-vf","drawbox=color=blue:t=fill:enable='eq(n,9)'",file("take.mp4")]);
+  const source=(at:number)=>write("story.md",header+`
+audio: false
+
+## still · video
+file: take.mp4
+to: 1
+speed: [{"from":0,"to":1,"rate":0.5}]
+duration: 2
+freezeAt: ${at}
+fade: none`);
+  const build=(...args:string[])=>spawnSync(process.execPath,[cli,"build","story.md",...args],{
+    cwd:dir,encoding:"utf8",env:{...process.env,AGENTIC_SCREENCAST_HOME:file("cache")},
+  });
+  const strip=["--strip","--out","frozen.png"];
+  const one=["--scene","still","--out","single.png"];
+  source(1.95);
+  for (const flags of [strip,one]) {
+    const shot=run(...flags).frames[0];
+    assert.ok(rawOf(readFileSync(shot.file),"rgb24","scale=1:1")[2]>200);
+  }
+  const checked=build("--preflight");
+  assert.equal(checked.status,0,childFailure(checked));
+  const exported=build("--details","--out","out.mp4");
+  assert.equal(exported.status,0,childFailure(exported));
+  assert.equal(JSON.parse(exported.stdout).scenes[0].frames,20);
+  const pixel=execFileSync(ffmpeg,["-v","error","-ss","1.8","-i",file("out.mp4"),"-frames:v","1","-vf","scale=1:1","-pix_fmt","rgb24","-f","rawvideo","-"]);
+  assert.ok(pixel[2]>200);
+  source(2);
+  for(const result of [invoke(...strip),invoke(...one),build("--preflight"),build("--out","blocked.mp4")]){
+    assert.equal(result.status,2);
+    assert.match(result.stdout+result.stderr,/freezeAt/);
+  }
+});
+
+test("slowing the final source frame preserves the next chapter and caption on the strip clock",t=>{
+  const {file,write,run,dir}=project(t);
+  execFileSync(ffmpeg,["-v","error","-f","lavfi","-i","color=blue:s=320x180:r=10:d=2",file("take.mp4")]);
+  write("story.md",header+`
+tail: 0
+captions: {"style":"subtitle","srt":true,"everywhere":true}
+
+## first · video
+part: Opening
+file: take.mp4
+to: 1
+speed: [{"from":0,"to":1,"rate":0.5}]
+
+## last · video
+part: Result
+file: take.mp4
+transition: cut
+to: 1
+events: [{"id":"done","at":0.2,"text":"Done","duration":0.4}]
+`);
+  const plan=run("--strip");
+  const result=spawnSync(process.execPath,[cli,"build","story.md","--details","--out","posted.mp4"],{
+    cwd:dir,encoding:"utf8",env:{...process.env,AGENTIC_SCREENCAST_HOME:file("cache")},
+  });
+  assert.equal(result.status,0,childFailure(result));
+  const film=JSON.parse(result.stdout);
+  assert.equal(plan.joins[0].at,2.2);
+  assert.equal(film.chapters[1].start,plan.joins[0].at);
+  assert.equal(film.scenes[1].start+film.scenes[1].events[0].start,plan.cues.find(c=>c.kind==="caption")!.start);
+  assert.match(readFileSync(file("posted.srt"),"utf8"),/00:00:02,400 --> 00:00:02,800\nDone/);
+});
+
+test("a named b2 keeps its identity after an insertion even when a different beat is numbered b2", t=>{
+  const {write,run}=project(t);
+  const story=(lead:string)=>write("story.md", header+"\n## copy · slides.hero\ntitle: Signal\n\n"+lead+"@moment b2\nSend it.");
+  story("");
+  const first=run("--strip","--out","named.png");
+  story("First stop.\n\nSecond stop.\n\n");
+  const later=run("--strip","--out","later.png");
+  const origin=JSON.parse(readFileSync(first.manifest,"utf8"));
+  const current=JSON.parse(readFileSync(later.manifest,"utf8"));
+  const address={scene:"copy",frame:0,kind:"beat",id:"b2"};
+  const match=locateFrame(origin,current,address);
+  assert.equal(match.status,"matched");
+  if(match.status==="matched")assert.equal(match.frame.active.find(c=>c.kind==="beat")?.text,"Send it.");
+  const generated=later.frames.find(f=>f.active.some(c=>c.id==="b2" && c.named===false))!;
+  assert.equal(locateFrame(current,current,{...address,frame:generated.frame}).status,"unstable");
+  const changes=cueChanges(first.cues,later.cues).filter(c=>c.id==="b2");
+  assert.deepEqual(changes.find(c=>c.named)?.changes,["time"]);
+  assert.deepEqual(changes.find(c=>!c.named)?.changes,["added"]);
+  delete origin.frames[0].active[0].named;
+  delete origin.cues[0].named;
+  assert.equal(locateFrame(origin,current,address).status,"unstable");
+});
+
+test("two nested edits move an object address and change the recording without changing the corresponding PNG", t => {
+  const {file,write,run,invoke}=project(t);
+  const tone = (hz:number) => execFileSync(ffmpeg,["-v","error","-y","-f","lavfi","-i","sine=frequency="+hz+":duration=1",file("cue.wav")]);
+  write("story.md", header+"\n{{include: index.md}}");
+  write("index.md","{{include: opening.md}}\n{{include: dispatch.md}}");
+  const edit=(length:number, at:number)=>{
+    write("opening.md","## first · page\npage: first.html\nduration: "+length+"\ntail: 0\nfade: none");
+    write("dispatch.md","## send · page\npage: page.html\nduration: 4\nzoom: 1\nfade: none\ntransition: cut\nevents: "+
+      JSON.stringify([{id:"deliver",at,speaker:"keeper",text:"Private",caption:false,file:"cue.wav"}]));
+  };
+  write("first.html","<body>Start</body>");
+  write("page.html",'<html data-sc-page><body style="background:#456"><div data-sc-object="letter" style="width:48px;height:32px;background:#abc"></div></body></html>');
+  tone(410);
+  edit(1,1);
+  const args=["--strip","--every",".5"];
+  const original=run(...args,"--out","earlier.png");
+  tone(670);
+  edit(2,2);
+  const result=run(...args,"--out","later.png","--compare",original.manifest,"--align","events");
+  const now=JSON.parse(readFileSync(result.manifest,"utf8"));
+  const then=JSON.parse(readFileSync(original.manifest,"utf8"));
+  const address={scene:"send",kind:"voice",id:"deliver",object:"letter",frame:15};
+  const match=locateFrame(then,now,address);
+  assert.equal(match.status,"matched");
+  if (match.status!=="matched") return;
+  assert.equal(match.frame.frame,25);
+  assert.equal(match.frame.time,4.5);
+  assert.equal(match.error,0);
+  assert.deepEqual(now.cueChanges,[{scene:"send",kind:"voice",id:"deliver",changes:["time","audio"]}]);
+  const pair=now.frames.find((f:StripFrame)=>f.scene==="send" && f.frame===25).previous;
+  assert.equal(pair.time,2.5);
+  assert.equal(pair.changed,false);
+  assert.equal(locateFrame(then,now,{...address,id:"lost"}).status,"missing");
+  assert.equal(locateFrame(then,now,{...address,object:"missing"}).status,"missing");
+  assert.equal(locateFrame(then,{...now,cues:now.cues.concat(now.cues)},address).status,"ambiguous");
+  assert.equal(parseSource(file("story.md")).sceneOrigins?.get("send"),"dispatch.md");
+  assert.match(invoke("--strip","--align","events").stderr,/--compare/);
 });
 
 test("a strip can shrink and expand without replacing edits or following a frame directory symlink", t => {

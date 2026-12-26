@@ -33,7 +33,10 @@ function examples(root: string): string[] {
   if (!existsSync(root)) return [];
   return readdirSync(root,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en')).flatMap(e=>{
     const file=join(root,e.name);
-    return e.isDirectory() ? examples(file) : e.name.endsWith('.md') && /^# [^#]/mu.test(readFileSync(file,'utf8')) && /^## .+ · /mu.test(readFileSync(file,'utf8')) ? [relative(PRODUCT_ROOT,file).split('\\').join('/')] : [];
+    if (e.isDirectory()) return examples(file);
+    if (!e.name.endsWith('.md')) return [];
+    const body=readFileSync(file,'utf8');
+    return /^# [^#]/mu.test(body) && /^(?:## .+ · |\{\{(?:board|include):)/mu.test(body) ? [relative(PRODUCT_ROOT,file).split('\\').join('/')] : [];
   });
 }
 function overlayCatalog(): Record<string, string[]> {
@@ -113,6 +116,7 @@ export function atlasMarkdown(): string {
 }
 
 const FIXTURES: Record<string,Record<string,string>>={
+ passage:{title:'Dispatch confirmed',body:'The update reaches both screens as soon as the connection returns.',image:'screen.svg'},
  chapter:{body:'A clear relationship becomes visible'},compare:{left:'Before :: Shared value',right:'After :: Independent value'},chain:{nodes:'Input | Transform (acc) | Result',back:'A visible return'},number:{value:'120 · sample records',label:'Illustrative count'},quote:{parts:'Reviewer :: Show the cause and its result'},hero:{body:'The same material, a deliberate view',image:'screen.svg'},steps:{items:'Recognize :: The source | Follow :: The action | Read :: The result'},features:{items:'Source :: Stable identity | Action :: Visible change | Result :: A readable consequence'},timeline:{items:'Before :: Shared | Edit :: Independent | After :: Compared'},counter:{values:'120 :: sample records | 98% :: sample share',spark:'1 2 4 3 6 | 2 3 4 6 8'},beforeafter:{image:'screen.svg',after:'after.svg'},perspective:{image:'screen.svg',body:'Introduce depth, then settle to read'},parallax:{image:'screen.svg',panels:'0.05 0.1 0.25 0.7 @ 0.2 | 0.35 0.1 0.6 0.35 @ 0.8 | 0.35 0.5 0.6 0.3 @ 1'},chart:{data:'data.csv',type:'bar'},code:{code:'const local = copy(source);\nlocal.shadow = edited;\ncompare(source, local);',highlight:'2'},photo:{image:'screen.svg',body:'A result with a deliberate push'},shot:{image:'screen.svg',device:'frame',body:'Whole screen before its detail'},marquee:{items:'Input | Model | Event | Consumer | Result'},stack:{items:'Source :: Keep identity | Action :: Copy the value | Result :: Read the difference'},orbit:{items:'Input | Model | Queue | View'},chat:{items:'you :: What changed? | bot :: The edit created an independent value.'},carousel:{items:'Cause :: Shared value | Action :: First edit | Result :: Independent owner'},globe:{items:'Berlin :: 52.5 13.4 | Tokyo :: 35.7 139.7 | New York :: 40.7 -74'},wall:{images:'screen.svg | after.svg | screen.svg'},cloud:{items:'Model | Queue | View | Source | Result'},shell:{items:'$ build :: Built the page | $ check :: Checked the result'},layers:{image:'screen.svg',panels:'0.05 0.1 0.25 0.7 @ 0.2 | 0.35 0.1 0.6 0.35 @ 0.8 | 0.35 0.5 0.6 0.3 @ 1'},bento:{items:'Source :: Stable identity | Action :: Visible change | Result :: Readable evidence'},card:{title:'FIRST EDIT'},titlecard:{title:'A VISIBLE CHANGE',body:'Technique preview'},outro:{body:'Read the resulting state',cta:'Inspect the source',url:'Local preview',image:'after.svg'},
 };
 const OVERLAY_FIXTURES: Record<string,unknown>={pointer:[{at:0.4,x:.3,y:.4},{at:1.4,x:.7,y:.55,click:true}],cards:[{at:.4,title:'The result',body:'A readable consequence',hold:4.5,motion:'glide'}],camera:[{at:.4,target:'#result',hold:2,move:.8,return:.7}],titles:[{at:.4,text:'A visible change',style:'flap',hold:4.5}],lower:[{at:.4,title:'Result',subtitle:'Illustrative sample',hold:4.5}],callouts:[{at:.4,text:'Independent value',target:'#result',hold:4.5}],stickers:[{at:.4,text:'New',target:'#result',hold:4.5,motion:'pop'}],marks:[{at:.4,kind:'circle',target:'#result',hold:4.5}],glints:[{at:.4,target:'#result',hold:4.5}],bursts:[{at:.4,kind:'sparks',target:'#result',hold:4.5}],loupe:[{at:.4,target:'#result',hold:4.5}],boops:[{at:.4,kind:'jelly',target:'#result',hold:4.5}],pings:[{at:.4,target:'#result',hold:4.5}],toasts:[{at:.4,title:'Saved',body:'Independent value',hold:4.5}],actions:[{at:.4,kind:'toggle',target:'#switch',glide:'#switch'}],torch:[{at:.4,hold:4.5,size:.25}],thinking:[{at:.4,target:'#result',hold:4.5,text:'Resolving',lines:3}],ease:'expressive',
@@ -140,7 +144,8 @@ export function buildAtlas(out:string) {
  };
  const slide=(name:string,kind:string,fields:Record<string,string>,about:string)=>{
   const id=name.replaceAll(/[^\w-]/gu,'-');
-  const data={title:'A visible change',background:'none',...fields};
+  const supportsBackground=slidesProvider.kinds()[kind]!.fields.includes("background");
+  const data={title:'A visible change',...(supportsBackground && {background:'none'}),...fields};
   const file=slidesProvider.page!(raw(id,kind,data),preview,{dir,lang:'en',theme,frame:{width:1280,height:720,fps:30,scale:1}});
   animate(file,{duration:6,beats:3,starts:[.3,1.8,3.3],theme,effects:{zoom:{scale:1},cursor:{hidden:true},caption:{from:9999},spot:{from:9999},fade:{in:0,out:0}}});
   entries.push({name,file:'previews/'+id+'.html',source:`## preview · slides.${kind}\n`+Object.entries(data).map(([k,v])=>`${k}: ${v.includes('\n')?'|\n  '+v.replaceAll('\n','\n  '):v}`).join('\n')+'\nduration: 6\n',about});

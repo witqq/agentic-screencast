@@ -12,7 +12,7 @@ import { appliedFocusFailure, observeIslands, observePage } from "./frame-observ
 import type { RenderInput } from "./render-inputs.js";
 import { motionSampleTimes, mountScenePage, sceneClip, seekScenePage, sampleObjects, type SampleObject } from "./scene-browser.js";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, realpathSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
@@ -515,19 +515,22 @@ async function averageFrames(frames: Buffer[]): Promise<Buffer> {
 /** Кадры → сегмент. `filter` — граф поверх кадров (лупа), в том же проходе кодирования. */
 export async function encode(shots: Shot[], out: string, o: RenderOpts, filter: string[] = []): Promise<string> {
   const e = o.encode ?? ENCODE;
-  const dir = `${out}.frames`;
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
+  // Compare every captured image. A static-looking scene can still contain
+  // one blink, a timed caption, an animated asset or a post-capture effect.
+  const still = shots.length > 1 && !filter.length && shots.every(shot=>shot.buf.equals(shots[0]!.buf));
+  const dir = mkdtempSync(out + ".frames-");
   // Кадры на диске — только на время кодирования, и при его ошибке тоже убираются.
   try {
-    shots.forEach((s, i) =>
+    (still ? [shots[0]!] : shots).forEach((s, i) =>
       writeFileSync(`${dir}/${String(i).padStart(5, "0")}.png`, s.buf),
     );
     await ffAsync(FFMPEG, [
       "-nostdin", "-y", "-loglevel", "error",
-      "-framerate", String(o.fps), "-i", `${dir}/%05d.png`, ...filter,
+      "-framerate", String(o.fps), ...(still
+        ? ["-loop", "1", "-i", `${dir}/00000.png`, "-frames:v", String(shots.length)]
+        : ["-i", `${dir}/%05d.png`, ...filter]),
       "-c:v", "libx264", "-preset", e.preset, "-crf", String(e.crf),
-      "-pix_fmt", e.pix, "-g", String(o.fps * 2), out,
+      "-pix_fmt", e.pix, "-g", String(o.fps * (still ? 10 : 2)), out,
     ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });

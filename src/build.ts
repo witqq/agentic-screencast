@@ -72,7 +72,7 @@ import { measureNarration, narrationMode } from "./narration.js";
 import { directionFailures } from "./direction-check.js";
 import { editEdges, measuredDirection, focusFailure, inspectMeasuredFocus, preflightScenes, type FocusCheck, type MeasuredFocusCheck } from "./focus-check.js";
 import { appliedFocusFailure } from "./frame-observation.js";
-import { beatFrameRange, beatSampleFrames, estimatedSpeech, eventFrame, filmFrameSeek, naturalClipDuration, tailForTransition, timedOverlay, visibleMarkSecond, type SpeechTiming } from "./scene-timing.js";
+import { beatFrameRange, beatSampleFrames, clipLength, estimatedSpeech, eventFrame, filmFrameSeek, naturalClipDuration, playbackSeconds, tailForTransition, timedOverlay, visibleMarkSecond, type SpeechTiming } from "./scene-timing.js";
 import { sceneDuration, snapFrames, stageFrame, stageScene } from "./scene-stage.js";
 import { needsTakeGeometry, cameraTake, clipDevice, clipMarks, frozenPage, mediaDuration as dur, prepareClip } from "./video-material.js";
 import { buildAudioEnabled, buildLanguage, prepareBuildSpeech, readBuildFlag, readVoiceOverride, readVoiceRetry, resolveBuildVoice, selectBuildScenes, unsupportedVoiceOption } from "./build-options.js";
@@ -465,12 +465,12 @@ async function main() {
         const duration = dur(clip);
         if (!(duration > 0)) throw new Error("Missing video duration");
         if(pending){
-          if(timing.requiredClipTime!==undefined)requireClipTime(timing.requiredClipTime,duration);
-          if(scene.freezeMark&&scene.freezeAt!==undefined&&scene.freezeAt>=duration)
-            throw new Error(msg("build.freezePast",{id:scene.id}));
+          const piece = clipLength(dur(path),scene.trim);
+          if(timing.requiredClipTime!==undefined)requireClipTime(timing.requiredClipTime,piece);
+          if(scene.freezeMark) playbackSeconds(piece,edit);
           continue;
         }
-        if (stop !== undefined && stop >= duration) throw new Error(msg("build.freezePast",{id:scene.id}));
+        if (stop !== undefined) playbackSeconds(clipLength(dur(path),scene.trim),{...edit,freezeAt:stop});
         preparedClips.set(editKey(edit),clip);
       } catch (error) {
         const reason = (error as Error).message.split("\n")[0]!;
@@ -824,15 +824,13 @@ async function main() {
         if (live.recorded) process.stderr.write(msg("build.liveCamera", { id: s.id, file: live.page }) + "\n");
       } else if ("failed" in live) liveCameraFailed.push({ id: s.id, why: live.failed });
     }
-    // Клип берётся уже переигранным: и длина сцены, и кадры считаются
-    // по тому материалу, который попадёт в ролик.
+    // The intermediate stream contains the pictures. Its final timestamp
+    // can be shorter than the last picture's required hold after a slowdown.
     const clip = s.video ? preparedClips.get(editKey(s)) ?? prepareClip(resolve(SRC, s.page), s, CACHE, opts.fps) : "";
-    if (!s.beats.length && s.video && s.freezeAt === undefined && s.duration === undefined) {
-      // Длину задаёт сам материал: иначе сцена длилась бы только хвост
-      // тишины, то есть мелькала бы. Названная `duration` сильнее файла: клип
-      // длиннее неё обрезается, короче — достаивается последним кадром.
-      spoken = dur(clip);
-    }
+    const natural = naturalClipDuration(s, () => dur(resolve(SRC, s.page)));
+    if (natural) spoken = playbackSeconds(natural,s);
+    if (s.video && s.freezeAt !== undefined)
+      playbackSeconds(clipLength(dur(resolve(SRC,s.page)),s.trim),s);
     // Пауза на стыке сцен. Без неё длительность сцены равна длине реплики,
     // и следующая начинается ровно на последнем слоге предыдущей: граница
     // сцены попадает в речь, а не в тишину. Хвост задаётся данными
@@ -1242,7 +1240,6 @@ async function main() {
         process.stderr.write(msg("build.sceneRender", { at, of, id: s.id, frames }) + "\n");
         const src = clip;
         if (!existsSync(src)) throw new Error(msg("build.noPage", { path: src }));
-        if (s.freezeAt >= dur(src)) throw new Error(msg("build.freezePast", { id: s.id }));
         const still = `${CACHE}/${key}.freeze.png`;
         const html = `${CACHE}/${key}.freeze.html`;
         const frozen = await frozenPage(material, src, s.freezeAt, { still, html }, pageFrame, s.fit, dev);

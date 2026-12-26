@@ -86,6 +86,69 @@ test("the exported mix, page, grouped subtitles and delivery follow distinct loc
   assert.equal(JSON.parse(keys.stdout).keys[0].cached, false);
 });
 
+test("editing a nested opener moves the chapter, JS response, grouped caption and sound together, and reuses its neighbour", async t => {
+  const {dir,run,tone}=fixture(t);
+  const save = (file:string,body:string)=>writeFileSync(join(dir,file),body);
+  const text="{{include: lines.md#call}}";
+  save("lines.md","<!-- fragment: call -->\nNow!\n<!-- /fragment -->");
+  const cues=[
+    {id:"north",at:.2,speaker:"North",text,from:.1,length:.4,caption:{group:"reply"}},
+    {id:"south",at:"@north",speaker:"South",text,from:.2,length:.5,caption:{group:"reply"}},
+    {id:"aside",at:"@south.end",speaker:"South",text:"Secret",length:.2,caption:false},
+  ];
+  const roles={North:"host",South:"guest"};
+  save("cast.json",JSON.stringify({roles,cues}));
+  const plan=run("voices","--plan","cast.json");
+  assert.equal(plan.status,0,plan.stderr);
+  const takes=JSON.parse(plan.stdout);
+  const recordings:Record<string,string>={};
+  for (const [i,hz] of [400,1200,1900].entries()) {
+    recordings[takes[i].key]=i+".wav";
+    tone(i+".wav",hz);
+  }
+  save("cast.json",JSON.stringify({roles,cues,recordings}));
+  tone("hit.wav",2600);
+  save("CREDITS.md","0.wav 1.wav 2.wav hit.wav — local signals");
+  save("story.md",['# Dispatch','lang: en','frame: {"width":640,"height":360,"fps":10,"scale":1}',
+    'captions: {"style":"subtitle","everywhere":true,"srt":true}','voice: {"engine":"stub"}','tail: 0','',
+    '{{include: reel.md}}'].join("\n"));
+  save("reel.md","{{include: intro.md}}\n{{include: reply.md}}");
+  save("reply.md",["## answer · page","page: scene.html","part: Reply","fade: none","spotFrom: none","zoom: 1",
+    "transition: cut","duration: 1.5","events: {{takes: cast.json}}",'sfx: [{"at":"@aside","file":"hit.wav","length":0.2}]'].join("\n"));
+  const intro=(duration:number)=>save("intro.md","## start · page\npage: scene.html\npart: Setup\nfade: none\nduration: "+duration);
+  const build=(name:string)=>{
+    const result=run("build","story.md","--out",name+".mp4","--details");
+    assert.equal(result.status,0,result.stdout+result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  intro(1);
+  const first=build("first");
+  intro(2);
+  const stale=run("review","first.mp4");
+  assert.notEqual(stale.status,0);
+  assert.match(stale.stderr,/intro\.md/);
+  const path=join(dir,"story.md");
+  const script=await visualScript(path,parseSource(path));
+  const planned=script.scenes[1]!.timeline!.events;
+  const keys=run("build","story.md","--keys-only");
+  assert.equal(keys.status,0,keys.stdout+keys.stderr);
+  assert.deepEqual(JSON.parse(keys.stdout).keys.map((s:{cached:boolean})=>s.cached),[false,true]);
+  const final=build("second");
+  assert.equal(first.chapters[1].start,1);
+  assert.equal(final.chapters[1].start,2);
+  assert.equal(final.audit.measured.chapters[1].start,2);
+  assert.match(readFileSync(final.chaptersFile,"utf8"),/00:00:02\.000 --> .*\nReply/);
+  assert.deepEqual(final.scenes[1].events.map((e:{start:number})=>e.start),planned.map(e=>e.start));
+  assert.equal(readFileSync(final.srt,"utf8").trim(),"1\n00:00:02,200 --> 00:00:02,700\nNow!");
+  const audience=readFileSync(final.result.audience,"utf8");
+  assert.match(audience,/North 20 \/ South 25/);
+  assert.doesNotMatch(audience,/Secret/);
+  const audio=pcm(join(dir,"second.mp4"));
+  for (const [hz,at] of [[400,2.35],[1200,2.35],[1900,2.75],[2600,2.75]]) {
+    assert.ok(amplitude(audio,hz,at)>.005 && amplitude(audio,hz,at-1)<.001,"shifted "+hz);
+  }
+});
+
 test("a bad local edit blocks a network voice before authorization or synthesis", t => {
   const { dir, run, tone } = fixture(t);
   tone("tone.wav", 440);

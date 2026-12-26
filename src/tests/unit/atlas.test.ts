@@ -14,6 +14,8 @@ test("the atlas finds re-exports, motion kinds and methods supplied directly to 
   for (const [name, group] of [
     ["observeSubject", "agentic-screencast/capture"], ["followSubject", "agentic-screencast/footage"],
     ["eventSchema", "agentic-screencast/compiler"], ["createPageTimeline", "agentic-screencast/page"],
+    ["planTakes", "agentic-screencast/compiler"], ["locateFrame", "agentic-screencast/compiler"],
+    ["inspectTrack","agentic-screencast/diagnostics"], ["sequence","timeline"],
     ["checkFrames", "agentic-screencast/diagnostics"], ["transfer", "timeline"], ["motion.reveal", "motion"],
   ]) {
     assert.ok(findAtlas(name).some(item => item.name === name && item.group === group), name);
@@ -33,5 +35,6 @@ test("atlas discovers every registered kind and exact overlay keys; unknown keys
  assert.throws(()=>parseOverlay(JSON.stringify({titles:[{at:1,text:'Result',invented:'fade'}]})),/invented/u);
  for(const kind of c.kinds)assert.ok(atlasMarkdown().includes('`'+kind.name+'`'));
  assert.ok(c.examples.includes('example/story.md'));
+ assert.ok(c.examples.includes('example/staging/reading.md'));
  assert.equal(c.templates.length,6);
 });

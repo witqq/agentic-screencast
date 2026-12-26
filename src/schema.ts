@@ -29,6 +29,7 @@ import { AIMED, CUT, DIRECTED, DIRECTIONS, KIND_NAMES, MORPH } from "./transitio
 import { CINEMATIC_MOTIONS } from "./cinematic.js";
 import { MARK_REFERENCE } from "./marks.js";
 import { eventSchema } from "./events.js";
+import { takeSheetSchema } from "./cast.js";
 
 /**
  * Все виды всех поставщиков — поставляемых и объявленных роликом.
@@ -210,6 +211,9 @@ export function sceneSchema(declared: Record<string, string> = {}): JsonSchema {
     // имена оформления агенту нужны до сборки. Они берутся из тех же списков,
     // по которым разбор отвергает незнакомое имя.
     "x-film": {
+      sources: { forms: ["{{include: part.md}}","{{include: words.md#key}}","{{board: words.md#key}}","events: {{takes: cast.json}}"],
+        note: "Standalone lines. Mark a passage with <!-- fragment: key --> and <!-- /fragment -->. Check the cast with voices --plan cast.json.",
+        takes: takeSheetSchema },
       theme: { names: THEME_NAMES, note: "theme: <name> or {\"preset\":<name>,\"scheme\":\"light\"|\"dark\",\"--var\":…}; agentic-screencast theme --from logo.png builds one from brand colours" },
       scheme: { names: SCHEMES, defaults: DEFAULT_SCHEME, note: "scheme: light | dark in the header picks that scheme of every named theme in the film; without it each theme wears its default scheme; blockbuster has only dark" },
       background: { names: BACKGROUNDS, note: "slide field background, or the theme variable --bg-motion" },
@@ -242,7 +246,7 @@ export function sceneSchema(declared: Record<string, string> = {}): JsonSchema {
  * теста: новое поле не выходит без описания того, как его писать.
  */
 export const FIELD_FORMATS: Record<string, string> = {
-  events: '[{"id":"arrive","at":1,"duration":0.4},{"id":"reply","at":"@arrive.end","file":"reply.wav","speaker":"Ada","text":"Yes"}] (regular scenes, see docs/staging.md)',
+  events: '[{"id":"arrive","at":1,"duration":0.4},{"id":"reply","at":"@arrive.end","file":"reply.wav","speaker":"Ada","text":"Yes"}] or {{takes: cast.json}} (regular scenes, see docs/staging.md)',
   state: "page state passed to window.screencast.state at load time",
   title: "text", kicker: "text over the title", body: "text", note: "a line under the slide (compare, chain, quote) or the source of its figures (number, counter, chart); other kinds refuse it", cta: "button text", url: "text",
   items: "Title :: text | Title :: text | …  (features: 🚀 Title :: text)",
@@ -325,6 +329,7 @@ export function pronunciationSchema(): Record<string, unknown> {
  * `film` — поля шапки ролика. Незнакомый вид — ошибка со списком известных.
  */
 export function kindBrief(name: string, declared: Record<string, string> = {}): string {
+  if (name === "takes") return JSON.stringify(takeSheetSchema, null, 1);
   if (name === "pronounce") return JSON.stringify(pronunciationSchema(), null, 1);
   if (name === "film") {
     return ["film header fields (lines before the first scene):", ...Object.entries(FILM_FORMATS).map(([k, v]) => `  ${k}: ${v}`)].join("\n");
