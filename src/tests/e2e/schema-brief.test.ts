@@ -28,7 +28,11 @@ test("schema slides.steps prints the kind's fields briefly, and schema film the 
   assert.match(steps.out, /\n {2}items: Title :: text/);
   assert.match(steps.out, /\n {2}stills: /, "the fields of every scene are listed too");
   assert.match(steps.out, /\n {2}focusRoot: CSS selector for @focus and @hold targets/);
-  assert.ok(steps.out.trimEnd().split("\n").length < 40, "it is short");
+  const spec = allKinds().find(e => e.provider === "slides" && e.kind === "steps")!.spec;
+  const lines = steps.out.trimEnd().split("\n");
+  const fields = lines.flatMap(line => /^  (\w+): \S/.exec(line)?.[1] ?? []);
+  assert.deepEqual(fields.sort(), [...spec.fields, ...COMMON].sort(), "one short entry per applicable field");
+  assert.ok(lines.length - fields.length <= 6, "only the summary, requirements, two headings and two references");
   assert.match(run("film").out, /\n {2}progress: \{"position":"top\|bottom","parts":true,"label":"edge\|zone"\}/);
   const bad = run("slides.nope");
   assert.equal(bad.status, 2);
