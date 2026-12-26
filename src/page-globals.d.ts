@@ -24,6 +24,7 @@ interface StageFocusState {
 }
 
 interface Window {
+  __scObjects?: Array<{ id: string; readonly box: import("./page.js").PageRect }>;
   __reportIslands?: import("./observe-subject.js").IslandBridge;
   // Часы внедряются `addInitScript` во все кадры страницы, поэтому здесь
   // они обязательны. Осторожное `?.` в обходе вложенных кадров остаётся:

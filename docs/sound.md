@@ -4,13 +4,13 @@ Decide what the listener should notice. Use silence when the picture carries the
 
 ## How the tool mixes
 
-The fields — `music` in the header and on a scene, `sfx`, `transition.sound` and `snap`,
-`speechAt`, `loudness` — and what the build does with them are described once, in
-`references/sound.md` and `references/transitions.md`. Two numbers there come from broadcast
+Read the [mix settings](../skills/agentic-screencast/references/sound.md) for music, accents,
+speech and loudness, and [transitions](../skills/agentic-screencast/references/transitions.md)
+for a sound or a music beat at a cut. Two numbers there come from broadcast
 practice: music sits 18–25 dB under the voice and louder in the pauses, and a film for the web is
 normalised to −14 LUFS with a −1 dBTP ceiling [77]. The build applies normalization when the signal
 can be measured and needs adjustment, including films with narration alone.
-Check `audio.music`, `audio.sfx[].underSpeech` and `audio.loudness`
+Check `audio.music`, `audio.voices`, `audio.sfx[].underSpeech` and `audio.loudness`
 in the build report. In [local review](workflows.md#read-the-cut-as-text), compare recording intervals with quiet passages in the mixed soundtrack. Music can continue through a voice pause. Neither signal strength nor a transcript can establish how a word sounded.
 The build measures the finished AAC after encoding; `audio.encoded.truePeak` is
 its decoded peak in dBTP and `audio.encoded.corrected` says whether an audio-only
@@ -31,6 +31,12 @@ Decide which thought is still developing and which word changes the meaning. Spe
 **Let sound lead or follow.** A sound from the next place can arrive under the old view. A sentence can also finish over a new image. These are familiar [split edits](https://helpx.adobe.com/premiere/desktop/edit-projects/trim-clips/perform-j-cuts-and-l-cuts.html). Use `transition.sound` for an advance cue or a timed `sfx` for an accent. To carry a sentence across a picture change, keep the sentence together and change the picture inside its scene. Separate narration files stay within their scenes. For a quiet explanation a clean pause may do more than another sound.
 
 **Work with the voice.** Keep a natural phrase in one beat when splitting it would reset the intonation. Use timed subtitles for reading, `~` for an explicit spoken variant and `@moment` when an action needs its own beat. The built-in SpeechKit engine sends text. It does not infer a delivery style from the scene or interpret SSML as markup. A global speed or pitch adjustment cannot choose which word matters. For a specific performance, use an authorised recording or an engine that supports it. Reuse unchanged recordings when only picture timing needs work.
+
+## Mix voices around an action
+
+Keep a narrator's paragraphs in order. Use [separate local recordings](staging.md#overlap-voices) when an interruption, reply or chorus has its own timing. Start the reply at the end of the first line for a clean exchange, or move it earlier by a small offset for an interruption. Both voices stay audible in the mix unless other sounds mask them. Adjust the quieter part's `gain` or move a competing sound before changing the overall loudness.
+
+If two people answer together, give them a common caption. If the second voice changes the answer, let viewers identify each line. To mark a physical contact, attach a scene `sfx` to the end of the movement. In the [strip](staging.md#inspect-the-strip), check which frame first shows contact and whether the planned sound falls in a speech interval. A cue on the sheet gives no evidence of its volume or intelligibility. Check the mixed result separately.
 
 ## Technical narration
 

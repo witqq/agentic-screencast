@@ -7,7 +7,7 @@ import { codeStyleFindings, stillFindings } from "./handover.js";
 import { isAdvisory, type Finding } from "./rules.js";
 import { narrationFindings, type NarrationMode } from "./narration.js";
 
-type Issue = Finding & {scene?:string};
+type Issue = Finding & {scene?:string; location?:string};
 type Export = Report & {
   layout?:string[]; only?: string; out:string; duration:number; report:string; outputMd5:string;
   codeStyle:boolean; warnings:Issue[]; narration?:NarrationMode; storySha256:string
@@ -19,7 +19,7 @@ export function grouped(findings: Issue[]) {
     const message = item.scene ? item.message.replace("scene " + item.scene + ": ","").replace("сцена " + item.scene + ": ","") : item.message;
     const key = item.id + "\n" + message;
     const row = groups.get(key) ?? {id:item.id, message, hint:item.hint, locations:[] as string[]};
-    const where = item.scene ?? "(film)";
+    const where = item.location ?? item.scene ?? "(film)";
     if (!row.locations.includes(where)) row.locations.push(where);
     groups.set(key,row);
   }

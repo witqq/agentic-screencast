@@ -215,7 +215,12 @@ await check("в ядре нет ни имён видов сцен, ни поро
   // Совпадения, которые не решают ничего о виде сцены или приёмке кадра, названы поимённо —
   // файл и кусок строки, с причиной. Новое совпадение по-прежнему краснеет, пока его не
   // разберут здесь же: так исключение видно, а не растворено в ослабленном правиле.
-  const ALLOWED: Array<[string, string]> = [
+  const ALLOWED: Array<[string, string | RegExp]> = [
+    // Тип поля ввода в браузере и параметр сравнения листов кадров в frames --strip.
+    ["browser/stage.ts", 'n instanceof HTMLInputElement && n.type === "number"'],
+    ["agentic-screencast.ts", '"every","compare","at"'],
+    // Ширина полосы эквалайзера в профиле голоса.
+    ["voice/live-profile.ts", "equalizer=f=5800:t=q:w=1.15:g="],
     // «card» — ещё и поле фокуса (карточка у предмета), а не вид сцены `slides.card`.
     ["spotlight.ts", `"slow", "card"`], ["schema.ts", `"slow", "card"]`],
     // Сила вспышки и запас увеличения тряски — числа эффекта, а не пороги приёмки кадра.
@@ -225,6 +230,7 @@ await check("в ядре нет ни имён видов сцен, ни поро
     ["capband.ts", "r.height >= frame.height * 0.85"],
     // Допуск округления времени главы в WebVTT (миллисекунды записи), а не порог качества кадра.
     ["film-audit.ts", "Math.abs(cue.start - r.start) > 0.002"],
+    ["film-audit.ts", "Math.abs(cue.end - r.end) > 0.002"],
     // Время проверяется с учётом округления отчёта до миллисекунд.
     ["delivery.ts", "frameTime + 0.002"], ["delivery.ts", "Math.abs(scenes[0]!.start) > 0.002"],
     ["delivery.ts", "frames * frameTime) <= 0.002"], ["delivery.ts", "previous.end + 0.002"],
@@ -241,15 +247,18 @@ await check("в ядре нет ни имён видов сцен, ни поро
     ["voice/setup-page.tsx", "line-height: 1.15;"],
     ["cinematic-compiler.ts", 'event.name !== "outro"'], ["cinematic-compiler.ts", "camera: { scale: 1.15"],
     ["report-motion.ts", '"replace", "compare", "camera"'],
-    // Атлас задаёт примеры для просмотра возможностей уже выбранного поставщика.
-    ["atlas.ts", "for(const [group,names,key,kind] of "],
+    // Атлас описывает аргумент renderAt и задаёт примеры уже выбранного поставщика.
+    ["atlas.ts", "code('timeline')"],
+    ["atlas.ts", /for\(const \[group,names,key,kind\] of \[\[.*?\]\] as const\)/],
   ];
   const hits: string[] = [];
   for (const [file, body] of core) {
     for (const line of body.split("\n")) {
-      if (ALLOWED.some(([f, piece]) => f === file && line.includes(piece))) continue;
+      // Остаток той же строки всё ещё может содержать ветку по виду или порог приёмки.
+      let code = line;
+      for (const [f, piece] of ALLOWED) if (f === file) code = code.replace(piece, "");
       // Комментарии не в счёт: они объясняют устройство, а не решают.
-      const code = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "")
+      code = code.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "")
         .replace(/\btype:\s*["']number["']/gu, ""); // Числовой тип в JSON Schema.
       if (!code.trim() || code.trim().startsWith("*")) continue;
       // Строки с проверкой типа не в счёт: «number» там — имя типа языка.

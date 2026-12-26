@@ -28,6 +28,10 @@ const required = [
   "example/motion/mechanism-data.md",
   "example/technical-views/policy-story.md",
   "example/storytelling/night.html",
+  "example/staging/route.html",
+  "example/staging/crossing.html",
+  "example/staging/story.md",
+  "example/shorts/README.md",
   "docs/knowledge.md",
   "docs/directed-scenes.md",
   "example/pages/linked.html",
@@ -147,7 +151,9 @@ function checkInstallation(consumer, tarball, candidate) {
   { cwd: consumer, encoding: "utf8" }).trim();
   if (capture !== "function function") throw new Error("installed capture API is unavailable");
   writeFileSync(resolve(consumer, "page.mts"), `import { createPageTimeline, type AuthoredPageTimeline } from "agentic-screencast/page";
-const page: AuthoredPageTimeline = createPageTimeline(8);
+const page: AuthoredPageTimeline = createPageTimeline(8, undefined, [{id:"travel",start:1,end:3}]);
+const parcel = page.transfer(2, "travel", {x:0,y:0}, {x:10,y:0}, {arc:4});
+if (parcel.x !== 5 || parcel.y !== -4 || parcel.owner !== "flight") throw Error("Page transfer unavailable");
 if (page.progress(4, 2, 6) !== 0.5) throw Error("Page timing unavailable");
 const phase = page.direct(2, [{ id: "hold", at: 0, state: 1, rate: 0 }]);
 const position = page.take(phase.source, {
@@ -163,6 +169,9 @@ if (position.time !== 1) throw Error("Directed replay unavailable");`);
     {cwd:consumer,encoding:"utf8"}));
   const checked = JSON.parse(execFileSync(binary, ["build",resolve(installed,"example/storytelling/story.md"),"--check"],{cwd:consumer,encoding:"utf8"}));
   if (checked.audio || checked.scenes[0]?.id !== "reply") throw new Error("Installed wordless page example is unavailable");
+  const staged = JSON.parse(execFileSync(binary, ["build",resolve(installed,"example/staging/story.md"),"--check"],{cwd:consumer,encoding:"utf8"}));
+  if (staged.audio || staged.scenes.length !== 2 || staged.scenes.some(s => s.events !== 2))
+    throw new Error("Installed event example is unavailable");
   execFileSync(binary, ["new", "pitch", "--cinematic", "--no-defaults"], { cwd: consumer });
   const starter = JSON.parse(execFileSync(binary, ["build","story.md","--check"], { cwd: consumer, encoding: "utf8" }));
   if (starter.voice.engine !== "stub") throw new Error("Installed starter selected a real voice");

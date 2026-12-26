@@ -23,16 +23,16 @@ proof is text, source or a documented check. A section need not repeat an entire
 | 1 | First screen: one scenario becomes the film | the promise on a real app | 1 | Silent `c00-cold` excerpt, slot `showcase` |
 | 2 | A real product, clicked for real | live capture with a living cursor | 3 | Silent `c03-auto` excerpt, slot `live` |
 | 3 | The camera knows where to look | spotlight, pan, loupe, marks, time inside the shot | 4 | Silent `c04-chain` excerpt, slot `focus` |
-| 4 | Slides that never stand still | 31 kinds, kinetic text, live backgrounds | 2 | Three cards of slide roles in text |
+| 4 | Slides that never stand still | 31 kinds, kinetic text and custom movement | 2 | Three cards of slide roles and links to the parcel example and staging guide |
 | 5 | Words stay readable | subtitles that move off the subject, titles, callouts, stickers | 5 | Caption placement contract in text |
-| 6 | Cuts, sound and a voice | transitions, ducking, music by parts and chosen voices | 6, 7, 8 | Three-step account of the sound path |
+| 6 | Cuts, sound and a voice | transitions, ducking, music by parts, voice choices and overlapping dialogue | 6, 7, 8 | Sound choices, event timing and a flagged take |
 | 7 | A trailer, too | trailer cards, a title card, hard cuts and dips, hits | 2 (card, titlecard), 4 (flash, shake), 6 (cut, dip) | Link to the overview scenario |
 | 8 | A look that belongs to the film | themes, type, brand colours and the visual-design guide | 9 | Named themes and source guide |
 | 9 | Made for a phone | vertical reflow, safe zones, legibility checks | 10 | Silent `c11-phone` excerpt, slot `reel` |
-| 10 | Checked before you watch | lint, frames, stills, the build report | 11 | Three concrete checks in text |
+| 10 | Checked before you watch | lint, a pre-export strip and the build report | 11 | Three concrete checks and their limits |
 | 11 | The agent knows the craft | the brief, the skill's path, the knowledge base, the topic index | 13 and `knowledge.md` | Links to the four primary guides and index |
 | 12 | Ready to ship | web package, GIF, chapters, subtitles, languages | 12, 1 (translations) | Output contract in text |
-| 13 | Your agent's first film | the request, a skeleton, a free draft | 13 (skeletons) | Install and first-draft commands |
+| 13 | Your agent's first film | the request, a title slide, sampled frames and a free draft | 13 (starters), 11 | Commands from installation to export |
 | 14 | Boundaries | what the tool does not promise, local key setup and where credentials belong | 8 | Two disclosures |
 
 ## Copy source for the sections
@@ -68,10 +68,14 @@ ru: Одна строка — `spotlight: #total @ b2` — наезжает, к�
 **4. Slides that never stand still.**
 en: 31 kinds — steps, timeline, chart from a CSV, code that types itself, before and after, a
 screen in perspective — on live backgrounds, with 19 ways to assemble a phrase. Every frame
-is a function of time, so a rebuilt frame is the same frame.
+is a function of time, so a rebuilt frame is the same frame. In [Night mail](../../example/staging/story.md),
+an HTML diagram and a Canvas animation use the same transfer between contact points.
+See the [staging guide](../../docs/staging.md) for timing and placement.
 ru: 31 вид — шаги, линия времени, график из CSV, набираемый код, до и после, экран в
 перспективе — на живых фонах, с 19 способами собрать фразу. Каждый кадр — функция
-времени, поэтому пересобранный кадр совпадает с прежним.
+времени, поэтому пересобранный кадр совпадает с прежним. В [«Ночной почте»](../../example/staging/story.md)
+схема на HTML и анимация на Canvas используют одну операцию передачи между точками касания.
+Время и расположение описаны в [руководстве по постановке](../../docs/staging.md).
 
 **5. Words on screen.**
 en: Karaoke subtitles read on any footage and step out of the way — to the top, the middle, or the
@@ -87,12 +91,16 @@ under every beat of speech, changes by part and stops before a punchline; the mi
 −14 LUFS and the final AAC is checked against a −1 dBTP true-peak ceiling.
 Browse voices offline with `voices --all`. Choose a recording, a local engine, OpenAI
 (GPT-Live or Realtime) or Yandex SpeechKit. Use `stub` for a free silent draft.
+Use `events` to overlap two WAV voices under one caption and `sfx` to move a sound with an action.
+Listen to usable OpenAI takes flagged for missing or mismatched transcripts.
 ru: 17 переходов WebGL и морф, переносящий элемент в следующую сцену. Музыка приседает под
 каждым тактом речи, меняется по частям и обрывается перед панчлайном; микс нацелен на −14 LUFS,
 а готовый AAC проверяется по потолку истинного пика −1 dBTP.
 Команда `voices --all` покажет голоса без обращения к сети. Выберите свою запись, локальный
 движок, OpenAI (GPT-Live или Realtime) или Yandex SpeechKit. Для бесплатного немого черновика
 используйте `stub`.
+В `events` запустите две записи WAV с общим титром одновременно, а в `sfx` привяжите звук к действию.
+Прослушайте пригодные дубли OpenAI с предупреждением об отсутствии или несовпадении расшифровки.
 
 **7. A trailer, too.**
 en: Words that slam in with a flash and a shake, hard cuts, a dip to black before the title, a
@@ -120,11 +128,13 @@ ru: `format: vertical` делает ролик 1080×1920 в 30 кадров п�
 
 **10. Checked before you watch.**
 en: The scenario linter catches two texts at once, a still page or a clip enlarged past sharpness
-before the build. A sheet shows every scene without a build, control frames land beside the film,
-and the build report names a cut line, an overflowing slide or small text.
+before the build. Use `frames --strip` to inspect a film, scene or interval in PNG and JSON before export.
+Joins show separate scenes. Samples and cue times cannot establish smoothness or the final mix.
+The build report names a cut line, an overflowing slide or small text.
 ru: Анализ сценария до сборки ловит два текста сразу, стоящую страницу или клип,
-увеличенный дальше резкости. Лист показывает каждую сцену без сборки, контрольные кадры ложатся
-рядом с роликом, а отчёт сборки называет обрезанную строку, переполненный слайд или мелкий текст.
+увеличенный до потери резкости. Команда `frames --strip` даёт ленту PNG и данные JSON для фильма,
+сцены или отрывка до экспорта. Стороны стыка показаны отдельно. По кадрам и меткам нельзя оценить
+плавность и итоговое звучание. Отчёт сборки называет обрезанную строку, переполненный слайд или мелкий текст.
 
 **11. The agent knows the craft.**
 en: Choose guidance for the audience and the question. Use one scenario and read the resulting timeline for transitions and pacing.
@@ -138,10 +148,12 @@ ru: AV1, VP9 и H.264 с постером, главами и миниатюра�
 README, субтитры и главы рядом с роликом — и тот же ролик на другом языке из того же файла.
 
 **13. Your agent's first film.**
-en: Ask your agent to install the skill from `skills/agentic-screencast` and make a film about your
-product. It starts from a genre skeleton and a free silent draft.
-ru: Попросите агента поставить скилл из `skills/agentic-screencast` и снять ролик о вашем продукте.
-Он начнёт с жанровой заготовки и бесплатного немого черновика.
+en: Give the agent the viewer's question and material. Start with `new --title "Night mail" --no-defaults`.
+Edit `story.md`, inspect `strip.png` from `frames --strip` and run `build --out draft.mp4`.
+Genre examples are optional. Agree on the voice and budget before paid synthesis.
+ru: Дайте агенту вопрос зрителя и материал. Начните с `new --lang ru --title "Ночная почта" --no-defaults`.
+Измените `story.md`, проверьте `strip.png` после `frames --strip` и выполните `build --out draft.mp4`.
+Жанровые примеры можно взять по желанию. До платного синтеза согласуйте голос и бюджет.
 
 **14. Boundaries.**
 en: On macOS and Linux, `voices --setup openai` or `voices --setup speechkit` gives you a local

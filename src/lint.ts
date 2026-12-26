@@ -20,6 +20,7 @@ import { loupeLayout } from "./loupe.js";
 import { FORMATS } from "./format.js";
 import { SUB_MAX, subtitleMax } from "./film.js";
 import { estimateBeats } from "./spotlight.js";
+import { eventEnd, resolveEvents } from "./events.js";
 import { timedOverlay } from "./scene-timing.js";
 import { stepEnd } from "./speed.js";
 import { marksOf } from "./marks.js";
@@ -195,6 +196,7 @@ export function lint(file: string | import("./source.js").Source, info?: { secon
       const sc = src.scenes[u.scene]!;
       const shown = [...SHOWN_COMMON, ...(specOf(sc, src.providers ?? {}).shown ?? [])];
       if (!shown.includes(u.key)) continue;
+      if (u.key === "events" && !pitch.scenes[u.scene]?.eventCues?.some(c => c.text || c.caption || c.speaker)) continue;
       // Накладка и фокус видны переводу только текстом: пометки, лупа и всплески без
       // единой надписи одинаковы на любом языке.
       if ((u.key === "overlay" || u.key === "spotlight") && !/"(text|title|subtitle|body)"\s*:/u.test(sc.fields[u.key] ?? "")) continue;
@@ -215,6 +217,7 @@ export function lint(file: string | import("./source.js").Source, info?: { secon
     for (const s of pitch.scenes) {
       addSound((s as { music?: { file?: string } }).music?.file, s.id);
       for (const c of (s as { sfx?: Array<{ file: string }> }).sfx ?? []) addSound(c.file, s.id);
+      for (const cue of s.eventCues ?? []) addSound(cue.file, s.id);
       addSound((s.transition as { sound?: string } | undefined)?.sound, s.id);
     }
     for (const [file, scene] of sounds) {
@@ -234,8 +237,11 @@ export function lint(file: string | import("./source.js").Source, info?: { secon
     const n = i + 1;
     const add = (id: string, message: string): void => { out.push({ scene: s.id, index: n, ...finding(id, message) }); };
     const spec = specOf(s, src.providers ?? {});
-    const spoken = (s.beats.length ? s.speechAt ?? 0 : 0) + s.beats.reduce((t, b) => t + Math.max(0.6, (b.speech ?? b.text).length / cps), 0);
-    const duration = Math.max(s.duration ?? 0, spoken + (s.tail ?? pitch.tail ?? 0.4));
+    const estimated = estimateBeats(s.beats, s.speechAt ?? 0, cps);
+    const forecast = new Set<string>();
+    const events = resolveEvents(s, estimated, src.dir, forecast);
+    const tail = s.tail ?? pitch.tail ?? 0.4;
+    const duration = Math.max(s.duration ?? 0, (estimated.ends.at(-1) ?? 0) + tail, eventEnd(events, tail, s.sfx, forecast));
     const tr = s.transition as { kind?: string; duration?: number } | undefined;
     estimate += duration - (i > 0 && tr && tr.kind !== "cut" && tr.kind !== "leak" ? tr.duration ?? 0.6 : 0);
 
@@ -250,8 +256,8 @@ export function lint(file: string | import("./source.js").Source, info?: { secon
     // законна; субтитры на удержании остаются — это речь для смотрящих без звука,
     // карточка стоит у предмета, а субтитр уступает ей, если она легла поверх.
     const captionFrom = (s.effects?.caption as { from?: unknown } | undefined)?.from ?? 1.4;
-    const captionShown = !captionsDisabled && s.beats.length > 0 && (captions?.everywhere
-      || Number.parseFloat(String(captionFrom)) < duration);
+    const enabled = !captionsDisabled && (captions?.everywhere || Number.parseFloat(String(captionFrom)) < duration);
+    const captionShown = enabled && s.beats.length > 0;
     // Only the static bar displays the entire scene at once. Timed captions
     // and SRT already wrap one recording into as many cues as needed.
     if (captionShown && (captions?.style ?? "bar") === "bar" && s.caption.length > line * 2) {
@@ -262,13 +268,14 @@ export function lint(file: string | import("./source.js").Source, info?: { secon
       const long = b.text.split(/\s+/u).find((w) => w.length > limit);
       if (long) add("long-word", msg("lint.longWord", { beat: k + 1, word: long, limit }));
     });
-    if (!captionsDisabled && s.beats.length && !captionShown && captions?.everywhere !== false && !src.captions?.srt) unsubtitled.push(s.id);
+    if (!captionsDisabled && (s.beats.length || events.some(e => e.caption && e.speaker)) &&
+      !enabled && captions?.everywhere !== false && !src.captions?.srt) unsubtitled.push(s.id);
     const camera = (s.overlay?.camera ?? []).map((c) => [c.at, cameraEnd(c)] as const);
     const spotlit = (s.spotlight ?? []).length > 0;
     for (const card of s.overlay?.cards ?? []) {
       const from = card.at, to = card.at + (card.hold ?? cardHold(card));
       const covered = spotlit || camera.some(([a, b]) => a <= from + 0.2 && b >= to - 0.2);
-      if (captionShown && !covered) {
+      if ((captionShown || (enabled && events.some(e => e.caption && e.caption.start < to && e.caption.end > from))) && !covered) {
         add("two-text-layers", msg("lint.cardCaption", { title: card.title, at: from.toFixed(1) }));
       }
     }
@@ -433,7 +440,6 @@ export function lint(file: string | import("./source.js").Source, info?: { secon
     // движение идёт по времени сцены так же, как слой композиции. Один `data-at` ничего не двигает:
     // слой лишь переводит якорь в секунды.
     const pageFile = !s.video ? resolve(src.dir, String(s.page)) : "";
-    const estimated = estimateBeats(s.beats, s.speechAt ?? 0, cps);
     const directed = s.provider === "report" && reportMotion(
       resolve(src.dir, src.scenes[i]?.fields.report ?? ""), src.scenes[i]?.fields.target,
       duration, estimated.starts.length ? estimated.starts : [0], estimated.ends.length ? estimated.ends : [duration]);
@@ -541,7 +547,8 @@ export function lint(file: string | import("./source.js").Source, info?: { secon
   const silentHits = pitch.scenes.filter((s) => {
     const x = s as { flash?: unknown[]; shake?: unknown[]; rgb?: unknown[]; music?: unknown; sfx?: unknown[] };
     const hits = (x.flash?.length ?? 0) + (x.shake?.length ?? 0) + (x.rgb?.length ?? 0);
-    const sound = filmMusic || Boolean(x.music) || (x.sfx?.length ?? 0) > 0 || Boolean((s.transition as { sound?: string } | undefined)?.sound);
+    const sound = filmMusic || Boolean(x.music) || (x.sfx?.length ?? 0) > 0 || s.eventCues?.some(c => c.file && !c.speaker)
+      || Boolean((s.transition as { sound?: string } | undefined)?.sound);
     return hits > 0 && !sound;
   });
   for (const {id} of silentHits) out.push({scene:id,index:pitch.scenes.findIndex(s=>s.id===id)+1,

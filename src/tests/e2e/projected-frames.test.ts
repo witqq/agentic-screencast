@@ -37,27 +37,26 @@ captions: {"style":"none"}
 page: price.html
 fade: none
 speechAt: 0.02
+events: [{"id":"answer","at":0.2,"duration":0.4}]
 
 Twenty little words.
 
-@moment answer
+@moment answer-now
 The answer is green.
 `);
-  put("price.html", '<!doctype html><html data-sc-page><style>body{margin:0;background:red}html[data-sc-moment=answer] body{background:lime}</style><body></body></html>');
+  put("price.html", '<!doctype html><html data-sc-page><style>body{margin:0;background:red}html[data-sc-moment=answer-now] body{background:lime}</style><body></body></html>');
   const rendered = run(cli, "build","--details", "--out", "film.mp4");
   assert.equal(rendered.status, 0, rendered.stderr);
   assert.equal(JSON.parse(rendered.stdout).beats[1].localStart, 1.02);
-  const results = [];
   for (const timing of [[], ["--timing-from", "film.mp4"]]) {
-    for (const at of ["@answer", "b2"]) {
+    for (const [at, expected] of [["@answer-now", 11], ["b2", 11], ["@answer", 2], ["@answer.end-0.1", 5]] as const) {
       const result = run(cli, "frames", "--scene", "price", "--at", at, "--out", "price.png", ...timing);
       assert.equal(result.status, 0, result.stderr);
       const frame = JSON.parse(result.stdout).frames[0].frame;
       const [red, green] = pixel("price.png", 220, 90);
-      results.push({ frame, green: green > red });
+      assert.deepEqual({ frame, green: green > red }, { frame: expected, green: expected === 11 }, at);
     }
   }
-  assert.deepEqual(results, Array(4).fill({ frame: 11, green: true }));
 });
 
 test("take marks retain the first owned frame after a fractional intro and retiming", t => {
@@ -65,7 +64,7 @@ test("take marks retain the first owned frame after a fractional intro and retim
   execFileSync(ffmpeg, ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=6",
     "-pix_fmt", "yuv420p", join(dir, "take.mp4")]);
   put("card.html", '<!doctype html><body style="font:40px system-ui;background:#ddefef">Is it saved?</body>');
-  put("take.mp4.marks.json", JSON.stringify({ marks: { saved: 4, later: 4.0001 }, clicks: [] }));
+  put("take.mp4.marks.json", JSON.stringify({ marks: { saved: 4, later: 4.0001, "save-done": 4, "save-1": 4 }, clicks: [] }));
   put("story.md", `# A receipt has its own clock
 lang: en
 voice: {"engine":"stub","cps":10}
@@ -80,6 +79,7 @@ fade: none
 ## v · video
 file: take.mp4
 from: 1
+events: [{"id":"save","at":1.5,"duration":0.3}]
 stills: @saved :: «green» | @later
 speed: [{"from":0,"to":3,"rate":1.5}]
 fade: none
@@ -104,6 +104,17 @@ The receipt turns green.
   };
   const frames = ["@answer", "b2", "@saved", "@later"].map(frameAt);
   assert.deepEqual(frames, [50, 50, 50, 51]);
+  for (const timing of [[], ["--timing-from", "film.mp4"]]) {
+    const select = (at: string) => run(cli, "frames", "--scene", "v", "--at", at, "--out", "mark.png", ...timing);
+    const mark = select("@save-done");
+    assert.equal(mark.status, 0, mark.stderr);
+    assert.equal(JSON.parse(mark.stdout).frames[0].at, 2);
+    for (const at of ["@save-1", "@save-missing"]) {
+      const rejected = select(at);
+      assert.equal(rejected.status, 2, at);
+      assert.match(rejected.stderr, /Missing or ambiguous event/);
+    }
+  }
 
   // The renderer compares the frame clock against the actual accumulated beat start.
   const source = readFileSync(join(dir, "story.md"), "utf8");

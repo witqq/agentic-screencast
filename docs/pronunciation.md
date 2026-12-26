@@ -50,6 +50,10 @@ Read `scenes[].beats[]` in order. Each beat includes its `anchor`, original `tex
 prepared `speech`, `preparation` and `spokenCharacters`. This preview runs without
 calling the engine or writing an audio cache.
 
+For [recorded dialogue](staging.md#overlap-voices), inspect the scene's `events` with
+`visualScript`. The WAV files already contain the words. Dictionary edits and
+spoken variants apply only to narration beats.
+
 Precedence is explicit beat `speech`, then rules named by `voice.rules`, then the film's
 `pronounce`. Voice rules replace film rules rather than merging them. Without rules the
 original text goes to synthesis. Missing dictionary files fail; paths are resolved from
@@ -72,8 +76,10 @@ in the environment. Reuse the same cache; never delete paid audio for a pronunci
 check. `build --keys-only` still synthesizes missing audio, so use explicit `stub` for
 free implementation checks.
 
-Lint, the recording length guide and `frames` without `--timing-from` use estimated
-speech timing. A preview's character count does not promise a duration. Karaoke distributes a beat's
+Treat text-based timings as estimates. In scenes with events, source previews
+can measure available `recorded` beats. Use `frames --strip` to distinguish those
+from estimates and `frames --timing-from film.mp4` for a verified export.
+Karaoke distributes a beat's
 measured duration across the written words by length, without word-level recognition.
 When the spoken expansion has different words or counts, prefer `subtitle` to a karaoke
 highlight claiming exact alignment. Screen annotations should explain the operation

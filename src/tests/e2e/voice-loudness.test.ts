@@ -28,7 +28,7 @@ console.log(JSON.stringify({ file: out, duration: d, engine: "tone", voice: {} }
 `);
   const build = (voice: string): { stdout: string; film: string } => {
     writeFileSync(join(dir, "story.md"), `# L\nvoice: ${voice}\n\n## a · slides.chapter\ntitle: A\nbody: B\n\nThe first beat of the narration runs for a while.\n\nThe second beat follows it.\n`);
-    const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
+    const r = spawnSync("node", [ENTRY, "build", "story.md", "--details", "--out", "f.mp4"], { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
     assert.equal(r.status, 0, r.stderr.slice(-600));
     return { stdout: r.stdout, film: join(dir, "f.mp4") };
   };

@@ -18,10 +18,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { extname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { renderScene } from "./render.js";
+import { renderScene, type RenderOpts, type RenderScene } from "./render.js";
+import { previewScene } from "./scene-preview.js";
+import { stageFrame, stageScene } from "./scene-stage.js";
+import { assetsForScene } from "./stage-assets.js";
 import { validSceneId } from "./scene-id.js";
 import { generate } from "./generate.js";
-import { materialFileOf, parseSource, sceneTheme, specOf, type RawScene, type Source } from "./source.js";
+import { parseSource, specOf, type Pitch, type RawScene, type Source } from "./source.js";
 import { speechFor } from "./speech.js";
 import { durationOf, ff } from "./voice/audio.js";
 import { recordingPath, slotFor, storeDir } from "./voice/recorded.js";
@@ -157,9 +160,35 @@ export interface Server {
   close: () => Promise<void>;
 }
 
+/** A prompt for the narrator uses the last displayed frame, without a fade or a second copy of the script. */
+export function recordingPicture(pitch: Pitch, index: number, dir: string, voice: VoiceData, cache: string):
+    { scene: RenderScene; options: RenderOpts & { at: number } } {
+  const selected = pitch.scenes[index]!;
+  const spec = specOf(selected, pitch.providers);
+  // An untimed generated slide may still be typing or counting at the estimated end of a short line.
+  // Keep the recorder's ten-second prompt window for it. Explicit scene clocks take precedence.
+  const prompt = !spec.fileField && selected.duration === undefined && !selected.eventCues?.length
+    ? { ...pitch, scenes: pitch.scenes.with(index, { ...selected, duration: 10 }) } : pitch;
+  const { scene, timing, events, duration, frames } = previewScene(prompt, index, dir, 0, true,
+    { ...voice, engine: "recorded" });
+  const { emoji, stickers } = assetsForScene(scene, dir, pitch, cache);
+  const stage = stageScene(scene, pitch, dir, { ...timing, duration, events }, { emoji, __stickers: stickers });
+  // Keep the layout at capture size and downsample only the picture shown by the recorder.
+  const frame = stageFrame(pitch, scene, { ...stageFrame(pitch), scale: .5 });
+  return {
+    scene: {
+      ...scene, ...stage, __frames: frames, offline: spec.offline ?? true,
+      captionStyle: "none",
+      effects: { ...scene.effects, cursor: { hidden: true }, spot: { hidden: true }, fade: { in: 0, out: 0 } },
+    },
+    options: { ...frame, at: (frames - 1) / frame.fps },
+  };
+}
+
 export async function serve(opts: ServerOpts): Promise<Server> {
   const source = parseSource(opts.source, { recording: true });
-  const { src, slidesDir, pitchFile, skipped } = generate(source, { recording: true });
+  const { src, pitchFile, skipped } = generate(source, { recording: true });
+  const pitch: Pitch = JSON.parse(readFileSync(pitchFile, "utf8"));
   useLang(src.lang);
   const store = storeDir(opts.voice);
   mkdirSync(store, { recursive: true });
@@ -172,38 +201,20 @@ export async function serve(opts: ServerOpts): Promise<Server> {
   // между двумя интерфейсами, и второй показывал бы картинки первого —
   // при том, что сценарий у него может быть другой.
   const pics = mkdtempSync(join(tmpdir(), "slidecast-pictures-"));
+  const pictureTimes = new Map<string, string>();
 
   async function pictureOf(id: string): Promise<Buffer | null> {
+    const index = pitch.scenes.findIndex(s => s.id === id);
+    if (index < 0) return null;
     const cached = join(pics, `${id}.png`);
-    if (existsSync(cached)) return readFileSync(cached);
-    const scene = src.scenes.find((s) => s.id === id);
-    if (!scene) return null;
-    // Кадр берётся ТЕМ ЖЕ ядром, что рисует ролик, в конце условной
-    // десятисекундной сцены. Речь ещё не записана, и пункты без названных
-    // моментов расходятся ровным шагом по первым 60 % сцены, а набор текста
-    // кончается за 0,6 с до её конца: кадр, снятый раньше, поймал бы пункт
-    // на входе. На 9,5 с слайд заведомо собран.
-    // Чем сцена нарисована, говорит поставщик: готовый файл назван полем,
-    // порождённая страница лежит в каталоге порождённого. Имени вида
-    // сервер не знает — это знание уехало к поставщикам.
-    const spec = specOf(scene, src.providers ?? {});
-    const page = spec.fileField
-      ? materialFileOf(src, scene, spec).file
-      : `${slidesDir}/${scene.id}.html`;
-    const { shots } = await renderScene(
-      { page, duration: 10, offline: spec.offline ?? true, __src: src.dir,
-        theme: scene.fields.theme ? sceneTheme(scene.fields.theme, src.theme) : src.theme,
-        effects: { zoom: { from: 0, to: 0, scale: 1 }, cursor: { hidden: true, from: 0, to: 0.01, start: [-500, -500] },
-          spot: { from: 9999 }, caption: { from: 9999 }, fade: { in: 0, out: 0 } },
-        ...(scene.kind === "screen" ? { target: scene.fields.target, mustRead: scene.fields.mustRead } : {}) },
-      // Кадр снимается В ПОЛНЫЙ размер ролика и уменьшается множителем,
-      // а не окном поменьше: страница свёрстана под кадр и в узком окне
-      // не сжимается, а обрезается — содержимое уезжает за нижний край.
-      { at: 9.5, width: Number(src.frame?.width ?? 1920),
-        height: Number(src.frame?.height ?? 1080), scale: 0.5 },
-    );
+    const { scene, options } = recordingPicture(pitch, index, src.dir, opts.voice, pics);
+    // A new take can move a named event without changing the page or its scene id.
+    const times = JSON.stringify([scene.duration, scene.starts, scene.spoken, scene.events]);
+    if (pictureTimes.get(id) === times && existsSync(cached)) return readFileSync(cached);
+    const { shots } = await renderScene(scene, options);
     const buf = shots[0]!.buf;
     writeFileSync(cached, buf);
+    pictureTimes.set(id, times);
     return buf;
   }
 
@@ -230,7 +241,7 @@ export async function serve(opts: ServerOpts): Promise<Server> {
       if (request?.[1] === "picture") {
         const buf = await pictureOf(id);
         if (!buf) return json(res, 404, { error: msg("record.noScene", { id }) });
-        res.writeHead(200, { "content-type": "image/png" });
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
         return res.end(buf);
       }
 

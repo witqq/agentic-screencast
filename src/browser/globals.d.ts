@@ -67,6 +67,16 @@ interface StageAction { at: number; target: string; kind: "toggle" | "tab" | "op
 interface StageTorch { at: number; hold: number; size?: number }
 interface StageThinking extends StageAnchor { at: number; hold: number; text?: string; lines?: number }
 
+interface StageEvent {
+  id: string;
+  start: number;
+  end: number;
+  speaker?: string;
+  text?: string;
+  levels?: number[];
+  caption?: { start: number; end: number; text: string };
+}
+
 interface StageScene {
   id?: string;
   page?: string;
@@ -75,6 +85,9 @@ interface StageScene {
   mustRead?: string;
   caption?: string;
   duration: number;
+  /** Percentage anchors on an event-driven page precede any extra hold for its overlays. */
+  contentDuration?: number;
+  events?: StageEvent[];
   /** сколько тактов в речи сцены — для якорей вида `b2` */
   beats?: number;
   /** начала тактов в секундах, измеренные сборкой по звуку */
@@ -210,9 +223,11 @@ interface AuthoredPageTimeline {
   readonly duration: number;
   moment(name: string): { start: number; end: number };
 }
-declare function createPageTimeline(duration: number, resolve: AuthoredPageTimeline["moment"]): AuthoredPageTimeline;
+declare function createPageTimeline(duration: number, resolve: (name: string) => { start: number; end: number } | undefined,
+  events?: StageEvent[]): AuthoredPageTimeline;
 
 interface Window {
+  __scObjects?: Array<{ id: string; readonly box: StageClip }>;
   __scDirection?: {position?:()=>void};
   __scOverviewPhase?: (time: number, duration: number, firstFocus?: number) => number;
   __clock?: ClockApi;

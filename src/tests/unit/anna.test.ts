@@ -144,14 +144,20 @@ test("profile transport, cache identity and full transcript use the ordinary pai
   assert.equal(sent().findLast(row=>row.session).session.model,"gpt-live-1.2");
   w.save({...profile,model:"gpt-live-1.2"});
   assert.equal(w.run("disconnect",...args).status,0);
-  for(const mode of ["wrong-voice","answer","extra","disconnect","missing"]){
+  for(const mode of ["answer","extra","missing"]){
+    w.save({...profile,instructions:mode});
+    const saved=w.run(mode,...args);
+    assert.equal(saved.status,0,saved.stderr);
+    assert.equal(JSON.parse(saved.stdout).warnings[0].id,mode==="missing"?"voice-transcript-missing":"voice-transcript-mismatch");
+  }
+  for(const mode of ["wrong-voice","disconnect"]){
     w.save({...profile,instructions:mode});
     const failed=w.run(mode,...args);
     assert.notEqual(failed.status,0);
     const count=sent().length;
     assert.match(w.run(mode,...args).stderr,/outcome unknown/);
     assert.equal(sent().length,count);
-    assert.equal(entries().length,5);
+    assert.equal(entries().length,8);
   }
 });
 
@@ -171,13 +177,14 @@ test("the entire utterance matters, including integer signs, fractions and units
   assert.ok(!sameSpeech("два слова","два"));
 });
 
-test("a missing decimal point cannot enter the cache",posix,t=>{
+test("a missing decimal point always warns on the cached take",posix,t=>{
   const w=workspace(t);
   w.source('voice: {"engine":"openai","name":"marin","model":"gpt-realtime-2.1-mini"}');
   writeFileSync(w.story,readFileSync(w.story,"utf8").replace("Как дела?","пять"));
   const run=w.run("fraction","build","--keys-only","--allow-paid");
-  assert.match(run.stderr,/Transcript missing or different/);
-  assert.ok(!readdirSync(w.cache).some(name=>name.endsWith(".wav")));
+  assert.equal(run.status,0,run.stderr);
+  assert.match(run.stderr,/voice-transcript-mismatch/);
+  assert.ok(readdirSync(w.cache).some(name=>name.endsWith(".wav")));
 });
 
 for(const live of [true,false])test("implicit and explicit Live "+(live?"profile":"built-in")+" requests share audio and uncertain receipts",posix,t=>{

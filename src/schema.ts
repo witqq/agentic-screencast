@@ -13,10 +13,7 @@
 // инструмента. Способ против него принят: описание извлекается оттуда,
 // где предмет живёт.
 //
-// Описывается СЦЕНА В ТОЙ ФОРМЕ, В КАКОЙ ЕЁ ОТДАЁТ РАЗБОР, — та самая,
-// что печатает `agentic-screencast scenes`. Форма, которой нет ни у одного артефакта,
-// проверять было бы нечем: документ выглядел бы описанием, а подать ему
-// на вход было бы нечего.
+// Проверяем отдельные элементы parseSource(path).scenes, включая разрешённые стыки.
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
 import { COMMON } from "./source.js";
@@ -28,6 +25,10 @@ import { DEVICE_KINDS } from "./device.js";
 import { LOUPE_PLACES } from "./overlay.js";
 import { SPOTLIGHT_KEYS } from "./spotlight.js";
 import { msg } from "./msg.js";
+import { AIMED, CUT, DIRECTED, DIRECTIONS, KIND_NAMES, MORPH } from "./transition.js";
+import { CINEMATIC_MOTIONS } from "./cinematic.js";
+import { MARK_REFERENCE } from "./marks.js";
+import { eventSchema } from "./events.js";
 
 /**
  * Все виды всех поставщиков — поставляемых и объявленных роликом.
@@ -90,7 +91,9 @@ function fieldsOf(kind: string, spec: KindSpec): Record<string, unknown> {
     type: "object",
     properties: Object.fromEntries(
       [...spec.fields, ...COMMON].map((f) => [f, {
-        type: "string", ...(f === "focusRoot" ? { description: FIELD_FORMATS.focusRoot } : {}),
+        type: "string", ...(FIELD_FORMATS[f] ? { description: FIELD_FORMATS[f] } : {}),
+        ...(f === "events" ? { contentMediaType:"application/json",
+          contentSchema:{type:"array",items:eventSchema} } : {}),
       }]),
     ),
     ...requiredOf(spec),
@@ -105,26 +108,42 @@ function fieldsOf(kind: string, spec: KindSpec): Record<string, unknown> {
  * с размеченными полями, и схемой её не выразить. Проверять по схеме
  * имеет смысл то, что у сцены объявлено: вид, набор полей и реплика.
  *
- * Вид выбирает набор полей через `allOf` из пар «если вид такой — то поля
- * такие». Складывать описания видов в `$defs`, ни на что не ссылаясь,
- * нельзя: `$defs` — хранилище, применяемое только по ссылке, и документ
- * с пустым `properties` при `additionalProperties: false` оказался бы
- * годен ровно для пустого объекта, то есть отвергал бы любую сцену.
+ * Для каждой разрешённой пары поставщика и вида применяем её схему полей.
+ * Совпадение одного только имени вида недостаточно.
  */
 export function sceneSchema(declared: Record<string, string> = {}): JsonSchema {
   const entries = allKinds(declared);
+  const fraction = {type:"number",minimum:0,maximum:1};
+  // This is the resolved join. A written cut omits duration, the parser supplies zero.
+  const edge = { readOnly:true, anyOf:[...KIND_NAMES, MORPH, CUT].map(kind => ({
+    type:"object", additionalProperties:false,
+    required:["kind","duration", ...(kind === MORPH ? ["element"] : [])],
+    properties:{
+      kind:{const:kind}, duration:kind === CUT ? {const:0} : {type:"number",minimum:0.2,maximum:2},
+      sound:{type:"string",pattern:"\\S"}, snap:{const:"music"},
+      ...(DIRECTED.includes(kind) ? {direction:{enum:DIRECTIONS}} : {}),
+      ...(kind === "dip" ? {color:{type:"string",pattern:"^#[0-9a-fA-F]{6}$"}} : {}),
+      ...(kind === MORPH || AIMED.includes(kind) ? {element:{type:"string",pattern:"\\S"}} : {}),
+      ...(AIMED.includes(kind) ? {at:{type:"array",items:fraction,minItems:2,maxItems:2}} : {}),
+    },
+  })) };
 
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     title: "A scene of an Agentic Screencast scenario",
     description:
-      "A scene as the scenario parser returns it and `agentic-screencast scenes` prints it. " +
-      "An unknown field is a parse error, not silence: a misspelt name would otherwise drop " +
-      "the slide's content quietly. The fields and which of them are required come from the " +
-      "same tables the parser rejects a wrong scene by.",
+      "Structure of one parseSource(path).scenes entry from agentic-screencast/compiler. " +
+      "Use motionSchema() for the directed film before projection. Use build --check for field values and combinations.",
     type: "object",
     properties: {
-      id: { type: "string", description: "the scene's name, also the name of its generated slide" },
+      id: { type: "string", pattern:"^(?!\\.{1,2}$)(?=.*\\S)[^/\\\\\\u0000]+$", description: "the scene's name, also the name of its generated slide" },
+      incoming:edge, outgoing:edge,
+      joinedIn:{type:"boolean",readOnly:true}, joinedOut:{type:"boolean",readOnly:true},
+      __line:{type:"integer",minimum:1,readOnly:true},
+      recordUnavailable:{type:"object",readOnly:true,required:["kind","file"],additionalProperties:false,
+        properties:{kind:{enum:["video","marks","image","data","file","page"]},file:{type:"string"}}},
+      pageInput:{type:"object",readOnly:true,required:["state","data"],additionalProperties:false,
+        properties:{state:{type:"string"},data:{type:"object"}}},
       provider: { enum: [...new Set(entries.map((e) => e.provider))],
         description: "the material provider: the part of the scene header before the dot" },
       kind: { enum: [...new Set(entries.map((e) => e.kind))],
@@ -133,7 +152,7 @@ export function sceneSchema(declared: Record<string, string> = {}): JsonSchema {
         type: "array",
         description:
           "the beats of narration in order: a paragraph forms one beat unless split by @moment name. Each has its own " +
-          "take, length and cache key; the scene lasts their sum plus its tail. An empty list is " +
+          "take, length and cache key. Longer events and explicit holds can extend the scene. An empty list is " +
           "allowed only for kinds whose provider declares silentOk. A line starting with ~ in a " +
           "paragraph gives the spoken variant of the beat.",
         items: {
@@ -150,6 +169,8 @@ export function sceneSchema(declared: Record<string, string> = {}): JsonSchema {
               allOf:[{anyOf:[{not:{required:["alsoVisible"]}}, {properties:{hold:{const:true}}}]},
                 {anyOf:[{not:{required:["minSeconds"]}}, {required:["alsoVisible"]}]}] },
             speech: { type: "string", description: "complete explicit spoken variant (~ lines); bypasses pronounce and voice.rules for this beat" },
+            target: {type:"string",pattern:"\\S"}, motion:{enum:CINEMATIC_MOTIONS},
+            mark: {type:"string",pattern:`^${MARK_REFERENCE}$`},
           },
           required: ["text"],
           additionalProperties: false,
@@ -163,6 +184,17 @@ export function sceneSchema(declared: Record<string, string> = {}): JsonSchema {
     // Пара «поставщик плюс вид» выбирает набор полей: одно имя вида
     // у двух поставщиков — обычное дело, и по нему одному поля не выбрать.
     allOf: [{
+      anyOf: entries.map(e => ({
+        properties: {
+          provider:{const:e.provider}, kind:{const:e.kind},
+          fields:{ $ref: `#/$defs/${nameOf(e)}` },
+          ...(e.provider === "page" ? {} : {pageInput:false}),
+          ...(e.provider === "video" ? {} : {joinedIn:false,joinedOut:false}),
+          ...(["page","video"].includes(e.provider) ? {} :
+            {beats:{items:{properties:{mark:false,target:false,motion:false}}}}),
+        },
+      })),
+    }, {
       // Речь нужна по умолчанию; исключения приходят из того же договора,
       // по которому parseSource допускает молчаливую сцену.
       anyOf: [
@@ -172,15 +204,7 @@ export function sceneSchema(declared: Record<string, string> = {}): JsonSchema {
             ...(e.spec.video ? {} : { fields: { required: ["duration"] } }) },
         })),
       ],
-    }, ...entries.map((e) => ({
-      if: { properties: { provider: { const: e.provider }, kind: { const: e.kind } },
-        required: ["provider", "kind"] },
-      // `then` здесь — ключевое слово JSON Schema, а не обещание: линтер
-      // предупреждает о значении, которое случайно попадёт в `await`,
-      // а этот объект уходит в поток вывода строкой.
-      // oxlint-disable-next-line unicorn/no-thenable
-      then: { properties: { fields: { $ref: `#/$defs/${nameOf(e)}` } } },
-    }))],
+    }],
     $defs: Object.fromEntries(entries.map((e) => [nameOf(e), fieldsOf(nameOf(e), e.spec)])),
     // Шапка ролика в эту схему не входит — она описывает сцену, — но допустимые
     // имена оформления агенту нужны до сборки. Они берутся из тех же списков,
@@ -218,6 +242,7 @@ export function sceneSchema(declared: Record<string, string> = {}): JsonSchema {
  * теста: новое поле не выходит без описания того, как его писать.
  */
 export const FIELD_FORMATS: Record<string, string> = {
+  events: '[{"id":"arrive","at":1,"duration":0.4},{"id":"reply","at":"@arrive.end","file":"reply.wav","speaker":"Ada","text":"Yes"}] (regular scenes, see docs/staging.md)',
   state: "page state passed to window.screencast.state at load time",
   title: "text", kicker: "text over the title", body: "text", note: "a line under the slide (compare, chain, quote) or the source of its figures (number, counter, chart); other kinds refuse it", cta: "button text", url: "text",
   items: "Title :: text | Title :: text | …  (features: 🚀 Title :: text)",
@@ -260,7 +285,8 @@ export const FIELD_FORMATS: Record<string, string> = {
   shake: "anchors «b2 | 1.5s | m16» or [{\"at\",\"length\",\"strength\"}]: the frame jolts and settles  (references/overlay.md)",
   rgb: "anchors «b2 | 1.5s | m16» or [{\"at\",\"length\",\"strength\"}]: the colour channels split and come back together  (references/overlay.md)",
   music: "stop [anchor] or {\"file\",\"at\",\"from\",\"level\",\"duck\",\"fadeIn\",\"fadeOut\"}: a new bed or a music stop from this scene  (references/sound.md)",
-  sfx: "[{\"at\":\"b2\",\"file\":\"click.wav\",\"gain\":-6,\"from\":0.2,\"length\":1,\"fadeOut\":0.2,\"duck\":12,\"duckAll\":false}]  (references/sound.md)", spotlight: "selector @ b2 [.. b2.end] | … or JSON with area, card, slow, scale (1: no push-in), ring, dim  (references/overlay.md)",
+  sfx: '[{"at":"b2","file":"click.wav","gain":-6,"from":0.2,"length":1,"fadeOut":0.2,"duck":12,"duckAll":false}]  Scene seconds, bN or @event.end+0.1 (references/sound.md)',
+  spotlight: "selector @ b2 [.. b2.end] | … or JSON with area, card, slow, scale (1: no push-in), ring, dim  (references/overlay.md)",
   theme: "name or {\"preset\":name,\"scheme\":\"light|dark\",\"--var\":value}", stills: "b2+0.3 :: what to check | 80% | @done",
 };
 

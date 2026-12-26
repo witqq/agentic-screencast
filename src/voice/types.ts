@@ -21,6 +21,9 @@ export interface SynthResult {
   engine: string;
   /** имя голоса */
   voice: string;
+  /** Public codes only. The transcript belongs in private diagnostics. */
+  warning?: "voice-transcript-missing" | "voice-transcript-mismatch";
+  traceId?: string;
 }
 
 /**
@@ -52,6 +55,8 @@ export interface VoiceEngine {
 
   /** Bind private local inputs once for the build without returning their contents. */
   bind?(voice:VoiceData):VoiceData;
+  /** Check local prerequisites before claiming an uncached paid request. */
+  prepareRequest?():void;
   /** Only equivalent identities may share recordings or retry tokens.
    * A previous default can block a new charge but cannot supply the audio. */
   cacheIdentities?(voice:VoiceData):{

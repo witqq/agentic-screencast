@@ -76,23 +76,74 @@ test("a forecast cannot veto a spotlight that fits the recorded beat",t=>{
   assert.match(short.stdout,/measured audio.*until 0.40s/);
 });
 
-test("an external probe stays out of forecasts and cached speech resolves the move",t=>{
-  const {dir,run}=fixture(t),voice={engine:"node probe.mjs"};
+function externalCache(dir:string,voice:{engine:string}) {
   writeFileSync(join(dir,"probe.mjs"),`import {appendFileSync} from "node:fs";
     appendFileSync("called",process.argv[2]+"\\n");
     if(process.argv[2]!=="probe")throw Error("no synthesis");
     console.log(JSON.stringify({fingerprint:"known"}));`);
-  const flags=["--voice-json",JSON.stringify(voice)];
   const cache=join(dir,"home","cache");
   mkdirSync(cache,{recursive:true});
-  for(const text of ["Go.","Done."]){
+  const save=(text:string)=>{
     const wav=join(cache,voiceKey(text,voice,"known")+".wav");
     copyFileSync(recordingPath(text,{dir}),wav);
     writeFileSync(wav+".json",JSON.stringify({engine:voice.engine}));
+  };
+  return {cache,save};
+}
+
+test("a build checks events and percentage titles against the take identified by the external probe",t=>{
+  const {dir,run,take}=fixture(t),voice={engine:"node probe.mjs",cps:15};
+  const {save}=externalCache(dir,voice);
+  const called=join(dir,"called");
+  const titles=[{at:"50%",text:"Hi",hold:2.2},{at:6.5,text:"Bye",hold:2.2}];
+  for(const [name,text,at,duration,invalid,reason] of [
+    ["offset","Go.","b1.end-1",1,0.6,/show.*scene time/],
+    ["titles","Someone said something that will last about four seconds now.","b1.end",6,4,/overlay\.titles/],
+  ] as const){
+    const flags=["--out",name+".mp4","--details"];
+    writeFileSync(join(dir,"story.md"),["# Events","lang: en","tail: 0","voice: "+JSON.stringify(voice),
+      'frame: {"width":480,"height":270,"fps":5,"scale":1}',"", "## station · page", "page: page.html",
+      "fade: none","zoom: 1","spotFrom: none","events: "+JSON.stringify([{id:"show",at,duration}]),
+      ...(name==="titles"?["overlay: "+JSON.stringify({titles})]:[]),"",text].join("\n"));
+    take(text,2);
+    save(text);
+    writeFileSync(called,"");
+    assert.equal(run("--check").status,0);
+    assert.match(run("--preflight").stdout,reason);
+    assert.equal(readFileSync(called,"utf8"),"");
+    const keys=run("--keys-only");
+    assert.equal(keys.status,0,keys.stdout+keys.stderr);
+    const build=run(...flags);
+    assert.equal(build.status,0,build.stdout+build.stderr);
+    const receipt=JSON.parse(build.stdout);
+    for(const scene of [JSON.parse(keys.stdout).keys[0],receipt.scenes[0]]){
+      assert.equal(scene.events[0].start,name==="offset"?1:2);
+      assert.equal(scene.events[0].end,name==="offset"?2:8);
+    }
+    if(name==="titles")assert.match(readFileSync(receipt.result.timeline,"utf8"),/0:04\.00 planned \| titles Hi/);
+    assert.equal(readFileSync(called,"utf8"),"probe\nprobe\n");
+    take(text,invalid);
+    save(text);
+    for(const args of [["--keys-only"],flags]){
+      const bad=run(...args);
+      assert.notEqual(bad.status,0,bad.stdout);
+      assert.match(bad.stdout,reason);
+    }
+    assert.equal(readFileSync(called,"utf8"),"probe\n".repeat(4));
   }
+});
+
+test("an external probe stays out of forecasts and cached speech resolves the move",t=>{
+  const {dir,run}=fixture(t),voice={engine:"node probe.mjs"};
+  const {cache,save}=externalCache(dir,voice);
+  for(const text of ["Go.","Done."])save(text);
+  const flags=["--voice-json",JSON.stringify(voice)];
   assert.match(run("--preflight",...flags).stdout,/until 0.60s/);
   assert.ok(!existsSync(join(dir,"called")));
   const story=join(dir,"story.md"),original=readFileSync(story,"utf8");
+  writeFileSync(story,original.replace(/^spotlight: .*$/m,'spotlight: {"target":"#missing","at":0}'));
+  assert.match(run("--out","missing.mp4",...flags).stdout,/camera-target-missing/);
+  assert.ok(!existsSync(join(dir,"called")));
   ff(["-f","lavfi","-i","color=c=gray:s=640x360:r=10:d=9","-pix_fmt","yuv420p",join(dir,"clip.mp4")]);
   writeFileSync(join(dir,"clip.mp4.marks.json"),JSON.stringify({trimmed:0,clicks:[],marks:{saved:4}}));
   const area=[0.2,0.2,0.3,0.3];

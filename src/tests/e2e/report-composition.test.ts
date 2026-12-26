@@ -70,6 +70,57 @@ test("a selected composition frames its whole stage and excludes surrounding rep
 });
 
 
+test("closed details cannot pull the following heading into a shot that includes an overhanging badge", async t => {
+ const browser = await chromium.launch();
+ t.after(() => browser.close());
+ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+ await page.setContent(`<!doctype html>
+  <style>
+   body, h2 { margin: 0 }
+   section { position: relative; width: 620px; margin: 40px; font: 24px/40px sans-serif }
+   #badge { position: absolute; top: 50px; left: 600px; width: 80px; height: 36px; overflow: hidden }
+   #badge span { display: block; width: 150px; height: 520px }
+   #extra { height: 90px; font: 10px/20px sans-serif }
+   h2 { font: 26px/40px sans-serif; margin-left: 50px }
+  </style>
+  <section id="selected" data-semantic="composition">
+    <div style="height:240px">Selected composition</div>
+    <div id="badge"><span>Badge</span></div>
+    <details><summary>Read more</summary><div id="extra" data-scene-target="detail">Explanation</div></details>
+  </section>
+  <h2>Next composition</h2>`);
+ await page.addScriptTag({ content: readFileSync(resolve(HERE, "../../browser/stage.js"), "utf8") + "\n" + REPORT_COMPOSITION_BRIDGE });
+ const states = await page.evaluate(() => {
+  Object.assign(window, { __reportComposition: { anchors: () => [], bind: () => {} } });
+  window.__stage.mount({
+   target: "#selected", duration: 8, starts: [0], spoken: 8, beats: 1, beatFocus: [{ target: "detail", hold: true }],
+   captionStyle: "subtitle", captionEverywhere: true, beatTexts: ["Narration"],
+   effects: { spot: { hidden: true }, fade: { in: 0, out: 0 } },
+   overlay: { actions: [{ at: 3, target: "details", kind: "open" }] },
+  });
+  const hit = (selector: string) => {
+   const node = document.querySelector(selector)!;
+   const r = node.getBoundingClientRect();
+   const x = r.left + 50, y = r.top + 9;
+   if (x >= innerWidth || y >= innerHeight || x >= r.right || y >= r.bottom) throw Error("Invalid probe: " + selector);
+   return document.elementsFromPoint(x, y).some(el => node.contains(el));
+  };
+  return [1, 5, 1].map(at => {
+   window.__stage.renderAt(at);
+   return {
+    next: hit("h2"), badge: hit("#badge"), detail: hit("#extra"),
+    focus: window.__stage.observeFocus().focus?.visible, text: window.__stage.visibleText(),
+   };
+  });
+ });
+ assert.deepEqual(states.map(s => s.next), [false, false, false]);
+ assert.deepEqual(states.map(s => s.badge), [true, true, true]);
+ assert.deepEqual(states.map(s => s.detail), [false, true, false]);
+ assert.deepEqual(states.map(s => s.focus), [false, true, false]);
+ assert.deepEqual(states.map(s => s.text), ["Selected composition Badge Read more Narration",
+  "Selected composition Badge Read more Explanation Narration", "Selected composition Badge Read more Narration"]);
+});
+
 test("a real multi-stage report binds only the selected composition and excludes sibling content in both frame shapes", async () => {
  const { buildReport, getSourceContract } = await import("agentic-report");
  assert.ok("composition" in getSourceContract().directives, "The pinned Report compiler must expose composition directives.");

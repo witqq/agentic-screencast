@@ -32,6 +32,8 @@ export interface FilmScene {
   /** начало сцены во времени ролика; без него сцены считаются встык */
   at?: number;
   beats: Array<{ text: string; spoken: number }>;
+  /** Local display intervals resolved independently of the narrator. */
+  captions?: Cue[];
   starts: number[];
   chapter?: string;
   /** тема сцены, если у неё своя: слои ролика над ней рисуются в этой теме */
@@ -182,11 +184,16 @@ export function cuesOf(scenes: FilmScene[], max = SUB_MAX): Cue[] {
   let offset = 0;
   for (const s of scenes) {
     if (s.at !== undefined) offset = s.at;
-    s.beats.forEach((b, i) => {
-      const from = offset + (s.starts[i] ?? 0);
+    const lines = s.beats.map((b, i) => ({ ...b, start: s.starts[i] ?? 0 }));
+    for (const { start, end, text } of s.captions ?? []) lines.push({ text, start, spoken: end - start });
+    for (const b of lines) {
+      const from = offset + b.start;
       // A word boundary can leave the second row longer than 42 even if
       // the whole cue fits 84. Rebalance only that cue, preserving one take.
-      const parts = chunks(b.text, Math.min(max, SUB_MAX)).flatMap(part => {
+      const rows = b.text.split(/\r?\n/).map(row => row.trim());
+      const explicit = rows.length === 2 && rows.every(row => row && row.length <= SUB_MAX / 2)
+        && rows.join("\n").length <= max;
+      const parts = explicit ? [rows.join("\n")] : chunks(b.text, Math.min(max, SUB_MAX)).flatMap(part => {
         let pieces = [part];
         for (let limit = part.length - 1; limit >= SUB_MAX / 2 && pieces.some(p => subtitleRows(p).length > 2); limit--) {
           pieces = chunks(part, limit);
@@ -200,10 +207,10 @@ export function cuesOf(scenes: FilmScene[], max = SUB_MAX): Cue[] {
         cues.push({ start: at, end: at + span, text: p });
         at += span;
       }
-    });
+    }
     offset += s.duration;
   }
-  return cues;
+  return cues.sort((a, b) => a.start - b.start);
 }
 
 const stamp = (t: number): string => {
@@ -230,7 +237,7 @@ function subtitleRows(text: string): string[] {
 /** Текст файла SRT. Две строки по 42 знака — норма субтитров. */
 export function srtOf(cues: Cue[]): string {
   return cues.map((c, i) => {
-    const lines = subtitleRows(c.text);
+    const lines = c.text.split("\n").flatMap(subtitleRows);
     return `${i + 1}\n${stamp(c.start)} --> ${stamp(c.end)}\n${lines.join("\n")}\n`;
   }).join("\n");
 }

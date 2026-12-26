@@ -6,7 +6,7 @@
 // (`shown` и `staging` в описании вида), потому что ядро видов не знает.
 
 /** Общие поля, текст которых виден в кадре: название части, титры и карточки. */
-export const SHOWN_COMMON = ["part", "overlay", "spotlight"] as const;
+export const SHOWN_COMMON = ["part", "overlay", "spotlight", "events"] as const;
 
 /** Общие поля показа: длительность, хвост, переход, звуки. */
 export const STAGING_COMMON = ["tail", "duration", "transition", "fade", "sfx", "music", "flash", "shake", "rgb", "speechAt", "captions", "theme", "stills", "focusRoot"] as const;

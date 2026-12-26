@@ -160,11 +160,12 @@ test("bad inputs never send speech and a late failure preserves the prior export
    assert.notEqual(bad.status,0,bad.stdout);
    assert.ok(!existsSync(file("requests")),bad.stdout);
  }
- // The fake transport supplies an almost silent constant sample. Speech evidence fails after encoding.
+ // Both takes contain audio, but the louder second one leaves the first too quiet after mixing.
  const spoken=head+voice+page+"\nOne.\n\nTwo.";
  const count=()=>readFileSync(file("requests"),"utf8").trim().split("\n").length/2;
  const failed=build(spoken);
- assert.equal(JSON.parse(failed.stdout).status,"blocked");
+ assert.equal(JSON.parse(failed.stdout).status,"blocked",failed.stdout);
+ assert.match(failed.stdout,/Unverified narration at beat 1/);
  assert.equal(count(),2);
  assert.equal(build(spoken.replace('"engine":"openai","name":"marin"','"name":"marin","engine":"openai"')).status,2);
  assert.equal(count(),2);

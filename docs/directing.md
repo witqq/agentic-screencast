@@ -80,7 +80,7 @@ Take the last thing viewers noticed and the first thing they need next. A cut ca
 
 For a concrete edit, suppose an arrival board predicts a late train. Cut to the platform clock as the announcement continues. That keeps the passenger’s problem alive. If the next passage concerns the whole network, establish how many lines share the delay before opening the map. One train alone cannot support a claim about the network. Borrow the reasoning only when it fits the material.
 
-Use `review film.mp4 --around id` to see neighbouring shots and the timing available on either side. Read the [playback ranges](reference.md#review-a-join) against the exported film. The command cannot see where a person looks or judge whether the link works.
+Before exporting, open the [strip](staging.md#inspect-the-strip) around the join. Look for the last recognisable state of the outgoing shot and what picks it up in the next one. Each scene appears separately through a transition. Use `review film.mp4 --around id` to check neighbouring shots and the [playback ranges](reference.md#review-a-join) of the export. The command cannot see where a person looks or judge whether the link works.
 
 ## Let time carry the explanation
 
@@ -91,6 +91,8 @@ Reading holds are part of motion design. During a hold, reduce movements that di
 ## Test an explanation in two passes
 
 When an argument should make sense by ear, import `audienceParagraphs`, `speechPlan` and `parseSource` from `agentic-screencast/compiler` and start with `audienceParagraphs(speechPlan(parseSource(path)))`. Read the prepared words in order without titles, the brief or the author's intended answer. Where could a listener still predict the next consequence? Where did you supply an unstated fact? If someone reads independently, keep their first answer before opening the visual material. If a number, spatial relation or gesture is easier to show, let the audience see it and explain what follows before that conclusion is needed again. For a silent piece use the visible sequence from the start. A line in a stub plan need never be heard.
+
+For [dialogue](staging.md#overlap-voices), include the local recordings in this reading. `speechPlan` covers the narrator. A gap between narration beats may still contain a reply, a caption or a sound that changes the meaning.
 
 Try [the crossing](../example/storytelling/reading-time.md). One minute remains. Give the viewer time to notice the footbridge and predict the result. The next line connects the detour to the rule at closing. In the [reading interval](reference.md#reading-intervals) for `crossing`, the beat-free shot lasts three seconds. The overlap uses the first 0.4 seconds. At 25 fps the next transition uses three of its five frames here. That leaves 2.48 seconds from 0.40 to 2.88 in the shot. Try moving the explanation earlier and decide whether the viewer still gets to reason about the outcome. The example uses a timing stub.
 

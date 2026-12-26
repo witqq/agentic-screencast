@@ -30,6 +30,9 @@ For a custom map, interactive model or animation, use **page** and the [scene cl
 | Creative question | Read | What you get |
 | --- | --- | --- |
 | Am I planning a film, producing for a caller, revising a source or checking an export? | [Production routes](workflows.md) | Applicable steps, media and voice permissions, build and handoff |
+| Can I check the cut before encoding? | [Frame strip](staging.md#inspect-the-strip), [silent edit](staging.md#cut-two-clips) | Read sampled frames in order, locate sound cues and joins, compare edits and inspect layout risks. |
+| How can two voices overlap or a sound follow an action? | [Scene events](staging.md#schedule-events), [local dialogue](staging.md#overlap-voices) | Give each recording its own interval and decide which words share a subtitle. |
+| How do I keep a moving object attached, even on rewind? | [Shared geometry](staging.md#move-one-object), [poses, acting and depth](staging.md#reuse-the-drawing), [HTML and Canvas examples](../example/staging/story.md) | Sample both points of contact on the scene clock. Reuse that clock for reactions and camera moves. |
 | What should I say first, and why should anyone care? | [Write for a listener](scenario-playbook.md#write-for-a-listener), **opening**, **hook** | Distinguish what attracts attention from what lets the viewer follow the story. The same moment can do both. |
 | The prose sounds synthetic or the reasoning jumps | [Write the argument](scenario-playbook.md#build-the-argument-before-the-shots), **language**, **coherence** | Read the continuous narration. Include both neighbours for a local edit. Name the missing premise or replace the presenter’s announcement with the actual subject. |
 | Should the page introduce a story or show a process? | [Page handoff](workflows.md#video-for-a-page), [silent short](../example/storytelling/story.md) | Choose a film by what the viewer needs from it. Supply a portable result. |

@@ -4,7 +4,9 @@ Use this guide if a scene ends early, the streams disagree or assembly fails. Lo
 
 ## One integer timeline
 
-The builder assigns each scene an integer frame count from measured speech, authored duration, overlays and transition timing. The renderer consumes that count directly. Seconds are derived as `frames / fps`; do not apply another ceiling to those seconds. For example, JavaScript evaluates `(498 / 25) * 25` slightly above 498, so a second `Math.ceil` adds an unintended frame.
+The builder assigns each scene an integer frame count from the material, measured speech, authored duration, [parallel events](staging.md#schedule-events), overlays and transition timing. If a cut moved, inspect the last event, caption and attached sound in the report. Any of them can extend the shot. Compare scene-local event times with the start of the scene in the film, allowing for transition overlap.
+
+The renderer consumes that frame count directly. Derive seconds as `frames / fps`. Applying another ceiling can add an unintended frame because JavaScript evaluates `(498 / 25) * 25` slightly above 498.
 
 Assembly uses those planned frame boundaries for cuts, plain joins and transitions. An MP4 segment's indexed sample count allows an exact segment to be copied without decoding. A segment containing surplus frames is trimmed to the planned range and re-encoded into a separate cached part; the original remains unchanged. A segment shorter than its planned frame count fails rather than receiving invented frames.
 

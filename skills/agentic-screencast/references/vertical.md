@@ -40,8 +40,11 @@ path; establish an unmarked UI recording with contain/device or an explicit
 whole-screen opening. Captions, titles and cards are laid out again inside
 the vertical safe zone; a card near focus moves to the top. Letterbox bars
 from look are left out and the report says so; a device clip is re-laid.
-Source-based frames uses the final portrait viewport or window for converted
-pages, frozen clips and capture with estimated beat timing. With --timing-from it reads the
+The `frames` command uses the final portrait viewport or window for converted
+pages, frozen clips and capture. Inspect a portrait edit before export with
+`agentic-screencast frames story.md --format vertical --strip --inspect`.
+Check the marked subjects and captions against the safe zone during both
+the overview and the move. With --timing-from the command reads the
 corresponding frame of the verified export. Explicit scale multiplies that window rather
 than fitting its target; omit it for the target-fit default, or use pan/loupe.
 See docs/directed-scenes.md and example/interface-overview for whole → travel → detail
@@ -61,24 +64,33 @@ Use `--lang`, `--format`, `--zone`, `--captions-json` or `--voice-json` to repla
 
 ## Helpers that save a full build
 
+  agentic-screencast new --title "Night mail" --format vertical --zone platform
+      one title scene with no genre. Add --cinematic for a staged HTML title.
   agentic-screencast new reel [--format vertical] [--out story.md]
       a genre skeleton (pitch, product-demo, trailer, explainer, release,
       reel) with its pages. With no personal settings, the voice is the free
       stub. With --format vertical or square the template sets zone: platform (the
       brief decides where the film is watched) and the phone pace, cps 13
+  agentic-screencast frames story.md --strip [--scene id | --except id]
+      [--from 1 --to 3 --every 0.2] [--inspect] [--compare before.json] [--out after.png]
+      [Scene samples and cues](../../../docs/staging.md#inspect-the-strip)
+      before export. Window times are film seconds or scene seconds with --scene.
+      Use --at or --timing-from separately. --strip shows the two sides of a
+      transition separately and lists sound cues without playing audio.
   agentic-screencast frames --source story.md [--at 0.8|80%|2.4s|b2+0.5|@name|intro|action|result|outro] [--scene id | --except id]
       [--timing-from film.mp4]
       one frame per scene on a labelled sheet, or one still with --scene;
       --except omits one scene from the sheet. The two flags cannot be combined.
       A bare number in --at is a share of the scene (0.8 = 80%), seconds take
       an s (2.4s). A bare number in stills: is seconds.
-      @name selects a single named moment or take mark. In a cinematic
+      @name selects a single named moment, event or take mark. Use
+      @flight.end for the end of a scene event. In a cinematic
       scene, intro, action, result and outro select planned events.
       --timing-from uses measured times for either form.
-      For a preview from the source, the command estimates beat timing from
-      the text and renders the selected frame locally. For a moving clip,
-      the preview applies from/to, speed and spotlight.slow. Speech-based
-      timing is still an estimate. Use --timing-from for the exported frame.
+      For a preview from the source, the command measures WAV events and
+      available recorded narration beats in scenes with events. Other beats
+      use text estimates. For a moving clip, the preview applies from/to,
+      speed and spotlight.slow. Use --timing-from for the exported frame.
       For freezeAt, build and frames use the same rules to prepare the
       clip and camera window. A named freeze follows a moment in the take.
       A numeric freeze selects a second in the prepared clip. With speech

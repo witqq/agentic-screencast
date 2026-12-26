@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FFMPEG } from "../../voice/audio.js";
 import { recordingPath } from "../../voice/recorded.js";
+import { childFailure } from "../support.js";
 
 const entry = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "agentic-screencast.js");
 
@@ -15,22 +16,24 @@ test("build reports decoded final streams, authored chapters and AAC true peak",
   const recordings = join(dir, "recordings");
   mkdirSync(recordings);
   const lines = ["The opening is narrated.", "The details are narrated."];
-  for (const line of lines) execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-    "anoisesrc=d=1.5:c=white:a=0.8", "-af", "highpass=f=1100,lowpass=f=2800,volume=-12dB",
+  for (const [index, line] of lines.entries()) execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+    `anoisesrc=d=1.5:c=white:a=0.8:seed=${index + 1}`, "-af", "highpass=f=1100,lowpass=f=2800,volume=-12dB",
     "-ar", "48000", "-ac", "1", recordingPath(line, { engine: "recorded", dir: recordings })]);
   execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-    "sine=frequency=440:duration=5", join(dir, "bed.wav")]);
+    "sine=frequency=440:duration=8", join(dir, "bed.wav")]);
+  writeFileSync(join(dir, "CREDITS.md"), "bed.wav — 440 Hz tone, generated locally with FFmpeg, CC0\n");
   const story = `# Final film
 lang: en
 voice: {"engine":"recorded","dir":"${recordings}"}
 frame: {"width":320,"height":180,"fps":10,"scale":1}
+captions: {"style":"subtitle","everywhere":true}
 music: {"file":"bed.wav","bpm":120}
 
 ## first · slides.chapter
 part: Opening
 title: Opening
 body: First part.
-duration: 2
+duration: 3.5
 
 ${lines[0]}
 
@@ -38,14 +41,14 @@ ${lines[0]}
 part: Details
 title: Details
 body: Second part.
-duration: 2
+duration: 3.5
 
 ${lines[1]}
 `;
   writeFileSync(join(dir, "story.md"), story);
   const run = spawnSync("node", [entry, "build","--details", "--source", "story.md", "--out", "film.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
-  assert.equal(run.status, 0, run.stderr.slice(-1500));
+  assert.equal(run.status, 0, childFailure(run));
   const report = JSON.parse(run.stdout) as {
     audio: { encoded: { truePeak: number; integrated: number; corrected: boolean };
       loudness: { measured: number } };
@@ -70,7 +73,7 @@ ${lines[1]}
   writeFileSync(join(dir, "story.md"), story.replace('music: {"file":"bed.wav","bpm":120}', "audio: false"));
   const silent = spawnSync("node", [entry, "build","--details", "--source", "story.md", "--only", "second", "--out", "silent.mp4"],
     { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
-  assert.equal(silent.status, 0, silent.stderr.slice(-1500));
+  assert.equal(silent.status, 0, childFailure(silent));
   const silentReport = JSON.parse(silent.stdout) as { audit: { expected: { audio: boolean; partNames: string[] };
     measured: { audioStreams: number }; issues: Array<{ code: string }> } };
   assert.equal(silentReport.audit.expected.audio, false);

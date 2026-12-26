@@ -1,4 +1,5 @@
 import type { Browser, Page } from "playwright";
+import type { PageRect } from "./page.js";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,6 +14,36 @@ import type { RenderOpts, RenderScene } from "./render.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLOCK = readFileSync(resolve(HERE, "browser", "clock.js"), "utf8");
 const STAGE = UI_OVERVIEW_BRIDGE + "\n" + readFileSync(resolve(HERE, "browser", "stage.js"), "utf8") + "\n" + REPORT_COMPOSITION_BRIDGE;
+
+export interface SampleObject extends PageRect {
+  id: string;
+  kind: "dom" | "canvas" | "caption";
+  text?: string;
+}
+
+/** Runs on the capture tick. Keep the full box, including the portion outside the crop. */
+export function sampleObjects({ left, scale }: { left: number; scale: number }): SampleObject[] {
+  const objects: SampleObject[] = [];
+  const add = (id: string, kind: SampleObject["kind"], box: PageRect, text?: string) => {
+    const { x, y, width, height } = box;
+    if ([x, y, width, height].every(Number.isFinite) && width > 0 && height > 0)
+      objects.push({ id, kind, text, x: (x - left) * scale, y: y * scale, width: width * scale, height: height * scale });
+  };
+  for (const {id, box} of window.__scObjects ?? []) add(id, "canvas", box);
+  for (const el of document.querySelectorAll("[data-sc-object], #__st #__captext, #__st #__sub")) {
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const name = el.getAttribute("data-sc-object");
+    if (name) add(name, "dom", el.getBoundingClientRect());
+    else if (el.id === "__captext" || el.id === "__sub") {
+      const lines = [...el.querySelectorAll(".__line")];
+      for (const [i, line] of (lines.length ? lines : [el]).entries()) {
+        const text = line.textContent?.trim();
+        if (text) add(el.id + (i ? "-" + i : ""), "caption", line.getBoundingClientRect(), text);
+      }
+    }
+  }
+  return objects;
+}
 
 function watchAuthoredMotion() {
   const host = window as Window & { __scHasAuthoredMotion?: () => boolean };
@@ -156,9 +187,12 @@ export async function mountScenePage(browser: Browser, scene: RenderScene,
       // Continue independent checks after recording a definitive camera error.
       staged = { ...staged, target: undefined, focusRoot: staged.focusRoot ?? invalidTarget };
     }
+    // The stage receives the resolved display intervals only. Audio paths belong to the mixer.
+    const { eventCues: _cues, __render: _material, __layer: _screen, __wav: _voice,
+      music: _music, sfx: _sounds, transition: _transition, ...display } = staged;
     const issue = await page.evaluate(({ material, inspection }) => window.__stage.mount(material, inspection), {
       inspection: invalidTarget ? "camera-invalid" as const : options.inspect,
-      material: { ...staged, __fontCss: fontFaceCss(scene.theme as Record<string, string> | undefined),
+      material: { ...display, __fontCss: fontFaceCss(scene.theme as Record<string, string> | undefined),
         ...(o.crop ? { __cropWidth: o.crop.width, ...(o.crop.overview ? { __uiOverview: true } : {}) } : {}) },
     });
     if (families.length) {

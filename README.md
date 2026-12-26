@@ -33,6 +33,12 @@ From a source checkout, `npm install` builds `dist/` and `npm link` puts the `ag
 
 Agentic Screencast builds one local film from one Markdown file. The author chooses the story, assets, pace and style. The compiler resolves cues, prepares pages, checks targets, caches speech and matching scenes, encodes the film and reads the export.
 
+Start with your own script or run `agentic-screencast new --title "First scene" --no-defaults` in an empty directory. For a silent cut, [put two clips in order](docs/staging.md#cut-two-clips). For a drawing, try the [same action in HTML and Canvas](example/staging/story.md).
+
+Before encoding, inspect the sequence with `agentic-screencast frames story.md --strip`. Open `strip.png` and use `strip.json` to locate a cue, frame or join. The [strip guide](docs/staging.md#inspect-the-strip) covers sampling a short window, comparing edits and reading estimated times. No speech is synthesized. The sound labels describe the plan. Run only trusted material and keep the output private.
+
+When the cut has been reviewed and production is authorized, build the film.
+
 ```sh
 agentic-screencast build story.md --out video.mp4
 ```
@@ -76,7 +82,7 @@ Selling a fifth loaf brings in two extra coins. Only one loaf goes unsold.
 
 Use `@moment break-even` to name a beat. On an authored page, `@hold price` followed by `@with quantity for 1.5s` in the same paragraph asks the build to verify that both objects stay visible together. [The reference](docs/reference.md#code-tour-frames-and-narration) explains how to address them.
 
-On `<html data-sc-page>`, use `window.renderAt(t, timeline)` for a seekable drawing. The optional [page helpers](docs/directed-scenes.md#javascript-on-the-scene-clock) compute progress and a shared crop. TypeScript authors can import `AuthoredPageTimeline` from `agentic-screencast/page`.
+On `<html data-sc-page>`, use `window.renderAt(t, timeline)` for a seekable drawing. The optional [page helpers](docs/directed-scenes.md#javascript-on-the-scene-clock) compute progress and a shared crop. [Named events](docs/staging.md#schedule-events) can overlap a paragraph or one another. Use them to move an object, cue a sound, or combine local voices under one subtitle. TypeScript authors can import `AuthoredPageTimeline` from `agentic-screencast/page`.
 
 For an explanation, [try the words alone and then the action](docs/directing.md#test-an-explanation-in-two-passes). The [reading intervals](docs/reference.md#reading-intervals) in the build timeline show how much of a hold remains outside transitions.
 

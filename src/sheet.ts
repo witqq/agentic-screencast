@@ -14,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { resolveTheme } from "./theme.js";
 import { msg } from "./msg.js";
+import { lastVideoFrame } from "./video-material.js";
 
 const require = createRequire(import.meta.url);
 const FFMPEG = require("ffmpeg-static") as string;
@@ -45,9 +46,10 @@ if (!/\.png$/iu.test(out)) { console.error(msg("sheet.png")); process.exit(2); }
 const work = resolve(dirname(out), `.${basename(out)}.frames`);
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
+const last = lastVideoFrame(file, to);
 const frames = times.map((t, k) => {
   const png = resolve(work, `${String(k).padStart(3, "0")}.png`);
-  execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-ss", String(t), "-i", file, "-frames:v", "1", "-vf", "scale=480:-2", png]);
+  execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-ss", String(Math.min(t, last)), "-i", file, "-frames:v", "1", "-vf", "scale=480:-2", png]);
   return { at: t, file: png };
 });
 // Лист — в теме по умолчанию: фон, шрифт и текст из её токенов.

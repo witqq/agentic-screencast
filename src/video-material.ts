@@ -19,16 +19,34 @@ const run = promisify(execFile);
 
 function mediaTiming(file: string) {
   const probe = JSON.parse(execFileSync(ffprobe, ["-v", "error", "-select_streams", "v:0", "-show_entries",
-    "format=duration:stream=avg_frame_rate,r_frame_rate", "-of", "json", file], { encoding: "utf8" }));
+    "format=duration,start_time:stream=avg_frame_rate,r_frame_rate", "-of", "json", file], { encoding: "utf8" }));
   const stream = probe.streams?.[0];
   const [n, d] = String(stream?.avg_frame_rate).split("/").map(Number);
   // У переменной частоты среднее не задаёт сетку кадров. Тогда берём частоту фильма.
   const fps = n && d && stream.avg_frame_rate === stream.r_frame_rate ? n / d : undefined;
-  return { duration: Number(probe.format.duration), fps };
+  return { duration: Number(probe.format.duration), start: Number(probe.format.start_time ?? 0), fps };
 }
 
 export function mediaDuration(file: string): number {
   return mediaTiming(file).duration;
+}
+
+/** An accurate input seek returns the first picture at or after the requested
+ * time. The last output tick can be later than every source picture. Read
+ * presentation timestamps near the cut, including packets reordered past it. */
+export function lastVideoFrame(file: string, until?: number): number {
+  const { duration, start } = mediaTiming(file);
+  const end = start + Math.min(until ?? duration, duration);
+  const interval = Math.max(start, end - 0.001) + "%" + (end + 1);
+  const times = execFileSync(ffprobe, ["-v", "error", "-select_streams", "v:0",
+    "-read_intervals", interval, "-show_entries", "packet=pts_time", "-of", "csv=p=0", file], { encoding: "utf8" });
+  let last = -Infinity;
+  for (const line of times.split("\n")) {
+    const pts = parseFloat(line);
+    if (pts < end - 0.0000005 && pts > last) last = pts;
+  }
+  if (!Number.isFinite(last)) throw new Error("No video frame before " + (end - start) + "s in " + file);
+  return Math.max(0, Number((last - start).toFixed(6)));
 }
 
 function clipKey(settings: object, file: string): string {
@@ -170,9 +188,9 @@ export function clipDevice(file: string, device: Device | undefined, frame: { wi
 /** Mount a stopped clip as a page so the browser uses the same camera and geometry as other pages. */
 export async function frozenPage(scene: RenderScene, clip: string, at: number,
   files: { still: string; html: string }, frame: RenderOpts,
-  fit: Fit | undefined, device: ReturnType<typeof clipDevice>): Promise<RenderScene> {
+  fit: Fit | undefined, device: ReturnType<typeof clipDevice>, last = lastVideoFrame(clip)): Promise<RenderScene> {
   const scale = frame.crop ? ["-vf", `scale=-2:${Math.round(frame.height * frame.scale)}:flags=lanczos`] : [];
-  await run(ffmpeg, ["-nostdin", "-y", "-loglevel", "error", "-i", clip, "-ss", String(at), "-frames:v", "1",
+  await run(ffmpeg, ["-nostdin", "-y", "-loglevel", "error", "-ss", String(Math.min(at, last)), "-i", clip, "-frames:v", "1",
     ...scale, files.still], { maxBuffer: 64 * 1024 * 1024 });
   const image = readFileSync(files.still).toString("base64");
   const img = `<img src="data:image/png;base64,${image}">`;

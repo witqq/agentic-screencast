@@ -38,8 +38,7 @@ becomes the landing example, is listed in `clips.md`.
 
 ## 2. Scene kinds
 
-All slides are drawn on the scene's clock: any frame taken alone equals the same frame of the full
-build.
+Slides draw on the scene clock. A preview can use estimated narration timing. For a frame from a verified export use `frames --timing-from film.mp4`.
 
 | Kind | What it shows | How to show | Landing |
 |---|---|---|---|
@@ -76,7 +75,15 @@ build.
 | `slides.bento` | cells of different sizes assemble into one grid | capabilities with one large leading cell | no |
 | `page` | any HTML page: saved, generated, or your own with its animations on the scene clock; `target`, `mustRead`, `zoom`, `spotFrom`, `focus` | a diagram page drawn beat by beat | yes |
 | `report` | a report, presentation or landing built by agentic-report from `report`, rebuilt for every scene; the camera frames its sections by id | the landing's own source filmed section by section | no |
-| `page` drawing by the narration | `window.renderAt(t)` and `data-at` anchors | a diagram whose boxes appear as they are named | no |
+| Directed shots from HTML or a clip | `motion.reveal`, `motion.transformation`, `motion.assembly`, `motion.proof`, `motion.mechanism`, `motion.contrast` | follow a named subject through a change of state | outside audit |
+| A page draws the state at a requested time | `data-sc-page`, `window.renderAt(t, timeline)`, `data-at` | a diagram whose boxes appear as they are named | no |
+| Overlapping intervals on the scene clock in ordinary scenes, outside `motion.*` | `events`, `timeline.active(t)`, `timeline.moment`, `timeline.progress` | pause the source with `rate: 0` while an explanation keeps moving | outside audit |
+| Ordered phases with page checks or a calculation independent of the document | `timeline.direct` or `timeline.phase`, `createPageTimeline` from `agentic-screencast/page` | seek backwards and check the same contact again | outside audit |
+| Local anchors, paths and a single object changing hands in HTML and Canvas | `anchor`, `path`, `transfer`, `place`, `layer` on the timeline | the [same parcel](../../example/staging/story.md) passes between stations or birds | outside audit |
+| Reusable poses and optional masks | `pose`, `draw`, sprite `crop`, local `mask` | change the pose while its contact point stays on the handle | outside audit |
+| Optional breath, reactions, trailing movement, gaze and blinks | `act`, `inertia`, `eyes` | the recipient watches the parcel and nods on receipt | outside audit |
+| Mouth opening from a WAV event’s level or a manual value | `mouth` | draw an independent mouth layer for each voice. The author supplies the shapes | outside audit |
+| Layer camera, parallax and radial light | `camera`, `followSubject`, `light` | let the background move less than the subject and keep a label at depth zero | outside audit |
 | Syntax-highlighted HTML from selected source lines | `codeFragment(source, "4-9")` | show lines 4–9 in the editor beside the fragment rendered on a page | outside audit |
 | `video` | a finished clip or a live take: `from`/`to` piece, `fit` contain or cover, `freezeAt`, `duration` | a live take in several scenes | yes |
 | Slide options on the kinds that accept them (`docs/atlas.md`) | `text`, `enter`, `move` drift/push/still/dolly/pan/orbit3d/handheld, `background`, `align`, `at`, `count`, `note` | one slide rebuilt with three entrance and camera choices | text |
@@ -165,6 +172,9 @@ build.
 | A track per part and a music stop before a punchline | scene `music:`, `music: stop b1.end` | a stop-down before the title | no |
 | The beat of the music is found by the build | automatic; `bpm`, `offset`, `m16` anchors | — | text |
 | Accents that give way only under words | `sfx` (`gain`, `from`, `length`, `fadeOut`, `duck`, `duckAll`) | a hit in a pause at full level | no |
+| A sound follows an action even after a timing edit | scene `sfx` with `"at":"@flight.end"` | move a flight and check where the landing sound starts | outside audit |
+| Overlapping local WAV takes with separate trims, levels and fades | `events` with `file`, `from`, `length`, `gain`, `fadeOut`. Add `speaker` for a voice | two voices start together over a sound effect | outside audit |
+| Shared or hidden event captions with independent timing | `caption` with `group`, `text`, `start`, `end` or `"caption":false` | hold one subtitle across two replies and leave an aside audible | outside audit |
 | Narration that starts after a hit | `speechAt` | — | no |
 | Loudness: every film with sound at −14 LUFS, true peak under −1 dBTP | automatic; `loudness` | the report's `audio.loudness` | stale |
 | A film without a sound track | `audio: false` | — | no |
@@ -173,9 +183,11 @@ build.
 
 | Feature | Switched on by | How to show | Landing |
 |---|---|---|---|
-| Free silent drafts of the right length | `engine: stub` | the draft and the final side by side | yes |
+| Free estimates of narration timing | `engine: stub` | compare with the measured take | yes |
 | Yandex SpeechKit synthesis | `engine: speechkit` | the engine's voice list and an optional voiced film | no |
 | OpenAI narration (`gpt-live-1.2` by default) | `voice: {"engine":"openai","name":"marin"}` | `build --check` for settings and `speechPlan` for the text | outside audit |
+| A usable OpenAI take stays cached with an advisory if its transcript is absent or differs | voice-transcript-missing, voice-transcript-mismatch | find the flagged beat and listen before delivery | outside audit |
+| Private OpenAI diagnostics on macOS and Linux, off by default | `AGENTIC_SCREENCAST_VOICE_TRACE=1` in the process environment | show a phase and counters only. Keep the text, transcript and raw audio private | outside audit |
 | Offline catalogue of built-in voices by engine | `voices --all` | compare voice names, network use and setup options | outside audit |
 | Local API key entry on macOS and Linux | `voices --setup openai` or `voices --setup speechkit` | the empty form with instructions, leaving the one-time URL out of frame | outside audit |
 | A person reads the beats in a browser UI | `record`, `engine: recorded` | the recording page | yes |
@@ -217,6 +229,8 @@ build.
 | Shared page and data across shots | `page`, `state`, `data`, `sound`, `effects` | change a value in one place | outside audit |
 | A drawn frame with an empty third is named | `frames` (`empty`) | — | no |
 | A frame of every scene without a build, at any moment including a beat | `frames [--at b2+0.5]` | the labelled sheet | yes |
+| Sample the film or one scene before encoding. Get clean PNGs and a labelled sheet. JSON distinguishes estimates, measurements and scheduled cues | `frames story.md --strip`, optionally `--scene crossing --from 1 --to 3 --every 0.2` | compare the two sides of a join separately. Audio cues describe timing only | outside audit |
+| Compare matching scene times and inspect marked bounds, paths and safe zones | `--strip --inspect --compare strip.json --out revision.png`, `data-sc-object`, `timeline.track` | move a receiver and inspect the path. A rectangle overlap flags a risk before clipping and occlusion | outside audit |
 | Short video preview of a cinematic scene’s action and its joins with neighbouring scenes | `animatic --source story.md --scene reveal` | play the cut into the reveal, the action and the cut out with speech timing estimated by `stub` | outside audit |
 | Check visible code blocks for distinct syntax colours and contrast | `await checkCodePage("page.html")` | show the page and its reported minimum contrast before and after darkening a pale token on white | outside audit |
 | A contact sheet of a raw clip or the finished film, a frame a second | `sheet` | picking a piece of a take | no |
@@ -224,7 +238,8 @@ build.
 | Page readability and order | `checkFrames`, `checkOrder` from `agentic-screencast/diagnostics` | compare the reported target with the source | text |
 | Build report checks: `overflow`, `cut`, `legibility`, `small`, `pushes`, `loupes`, `captionPlaces`, caption-lines, safe-zone, empty-area, still-stretch, flashing, silent-action, still-in-fade, still-note, loop-start | automatic | the report naming a cut line | no |
 | Commands print their help (`<command> --help`) | automatic | — | no |
-| Source inspection | `parseSource`, `speechPlan`, `visualScript`, `sceneSchema` | `agentic-screencast/compiler` | no |
+| Source inspection | `parseSource`, `speechPlan`, `visualScript`, `sceneSchema()` | `agentic-screencast/compiler` | no |
+| Schemas for a parsed scene, a directed film and a single event | `sceneSchema()`, `motionSchema()`, `eventSchema` in `agentic-screencast/compiler` | check the structure, then run `build --check` for field combinations | outside audit |
 
 ## 12. Delivery
 
@@ -242,9 +257,11 @@ build.
 | The skill guides agents to material, sound and permissions | `skills/agentic-screencast/SKILL.md` | follow a decision from the brief to the export | text |
 | A guide to a film that does not look generated: clichés and their cure, type and colour norms | `docs/visual-design.md` | a cliché frame beside its cure | no |
 | Genre skeletons: pitch, product-demo, trailer, explainer, release, reel | `new <genre> [--lang] [--format]` | a skeleton built in one command | yes |
+| Start without choosing a genre | `new --title "Night mail" --no-defaults`, optionally `--cinematic` | edit a title slide or an HTML opening | outside audit |
 | Optional author notes | `templates/checklist.md` | retain a decision | no |
 | Find the relevant rule | `references/topics.md` | search for a transition | no |
 | Look up a field or technique | `docs/atlas.md` | find the loupe settings | no |
+| Find a JavaScript export or timeline method | [atlas](../../docs/atlas.md) and [staging](../../docs/staging.md) | find a transfer and check how it follows an event | outside audit |
 | Build status and local reading | `build` | check `ready`, `draft` or `blocked` | no |
 | Material and delivery diagnostics | cinematic-material, page-retired, mux, faststart, live-camera | locate the cause | no |
 | Motion principles, effect vocabulary and composition recipes for genres and scene kinds | `docs/motion-design.md`; the playbook's Motion paragraph | a recipe's devices working together with one lead movement | no |

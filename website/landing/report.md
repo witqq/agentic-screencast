@@ -63,6 +63,8 @@ Code types in place and a chain draws the hand-off from scenario to MP4; before-
 ::::
 
 19 ways to assemble a phrase are available when the phrase itself is the subject. The other words stay still long enough to read.
+
+For a custom scene, the [Night mail example](https://github.com/witqq/agentic-screencast/blob/main/example/staging/story.md) sends one parcel between stations on an HTML page and between two birds on a canvas. Both use the same JavaScript call to move it between contact points. The [staging guide](https://github.com/witqq/agentic-screencast/blob/main/docs/staging.md) shows how to move the receiver or retime the flight.
 ::::::
 
 ::::::section{title="Words stay readable" id="text" nav="Text"}
@@ -79,6 +81,10 @@ The examples on this page play silently; their captions carry the point without 
 3. **Choose the voice.** Use your own recording, a local engine, OpenAI (GPT-Live or Realtime) or Yandex SpeechKit. Run `npx agentic-screencast voices --all` to browse voices by engine offline. The free `stub` estimates timing for a silent draft.
 
 :::
+
+For dialogue, `events` can start two local WAV recordings together and hold a single subtitle across both lines. A sound effect can follow the end of an action when you move it.
+
+If an OpenAI transcript is missing or differs from the script, the build flags the beat and keeps the usable recording. Listen to that beat before delivery.
 ::::::
 
 ::::::section{title="A trailer, too" id="trailer" nav="Trailer"}
@@ -105,10 +111,10 @@ The frame can reserve space for a feed's controls or use even margins in a messe
 The checks are tied to the film's actual material:
 
 1. A scenario linter names risks such as overlapping text, a static page or a cropped focus before rendering.
-2. A labelled frame sheet and authored control moments make specific scenes inspectable.
+2. Before export, `npx agentic-screencast frames --strip` samples the film. Inspect a scene or a shorter interval in a labelled sheet and check the timing in JSON. A join shows each side separately. Sound cues tell you when audio should play.
 3. The build report compares scene timing, encoded video and audio, chapter cues and measured sound; it names overflow, cut text and small portrait labels.
 
-These checks give evidence. A person's judgment of whether a film communicates well remains a separate decision.
+Sampled frames cannot establish smooth motion or the final mix. A viewer can judge whether the story comes through.
 ::::::
 
 ::::::section{title="The agent knows the craft" id="craft" nav="Craft"}
@@ -130,7 +136,7 @@ A completed film can be packaged for a page as AV1, VP9 and H.264, with a poster
 
 ::::::section{title="Your agent's first film" id="start" nav="Start"}
 :::lead
-Ask your agent to explain one product to one audience. Begin with a genre skeleton and a free silent draft; decide on the final voice with the owner before paid synthesis.
+Tell the agent what the viewer should understand and give it your material. In a fresh directory, start with a single title slide. Edit the Markdown scenario, check the frames and build a silent draft. Genre examples are optional. Agree on a voice and budget before paid synthesis.
 :::
 
 ```sh
@@ -138,9 +144,14 @@ Ask your agent to explain one product to one audience. Begin with a genre skelet
 npm i -D agentic-screencast
 npx playwright install \
   chromium
-# a skeleton and a draft
+# one shot, no profile
 npx agentic-screencast \
-  new product-demo
+  new --no-defaults \
+  --title "Night mail"
+# edit story.md
+npx agentic-screencast \
+  frames --strip
+# inspect strip.png
 npx agentic-screencast \
   build --out draft.mp4
 ```
