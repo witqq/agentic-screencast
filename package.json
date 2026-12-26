@@ -68,7 +68,7 @@
     "deploy:prepare": "node scripts/build-site.mjs --require-clean",
     "deploy:config": "infra-tools config .deploy-config.json --server witqq.ru",
     "deploy:prod": "npm run deploy:prepare && infra-tools auto --server witqq.ru --config .deploy-config.json --no-log",
-    "ci:verify": "npm test && npm run pack:check && npm run site:static",
+    "ci:verify": "npm test && node scripts/check-package.mjs && npm run site:static",
     "nightly:verify": "npm run ci:verify && npm run e2e:tests && npm run suite && node scripts/check-site.mjs",
     "release:check": "npm run history:check && npm run ci:verify"
   },
