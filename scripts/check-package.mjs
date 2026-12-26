@@ -28,7 +28,7 @@ const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const packedOutput = execFileSync(
   npm,
   ["pack", "--ignore-scripts", "--json", "--pack-destination", output],
-  { cwd: root, encoding: "utf8", env: { ...process.env, npm_config_cache: resolve(root, "agent_temp_files_local/npm-cache") } },
+  { cwd: root, encoding: "utf8" },
 );
 const packed = JSON.parse(packedOutput);
 if (!Array.isArray(packed) || packed.length !== 1) throw new Error("npm pack did not return one candidate");
