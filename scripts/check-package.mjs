@@ -3,14 +3,11 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
-  mkdirSync,
-  mkdtempSync,
   readFileSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { checkPackage } from "./package-check-workspace.mjs";
 import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 
 const root = realpathSync(".");
@@ -21,25 +18,6 @@ if (!outputRelative || outputRelative === ".." || outputRelative.startsWith(`..$
   throw new Error("package candidate output must be a child of the repository root");
 }
 
-rmSync(output, { recursive: true, force: true });
-mkdirSync(output, { recursive: true });
-
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-const packedOutput = execFileSync(
-  npm,
-  ["pack", "--ignore-scripts", "--json", "--pack-destination", output],
-  { cwd: root, encoding: "utf8" },
-);
-const packed = JSON.parse(packedOutput);
-if (!Array.isArray(packed) || packed.length !== 1) throw new Error("npm pack did not return one candidate");
-const candidate = packed[0];
-if (candidate?.name !== "agentic-screencast" || candidate?.version !== readManifest(root).version) {
-  throw new Error("packed package identity does not match package.json");
-}
-
-const files = candidate.files.map(({ path, mode }) => ({ path, mode }));
-const paths = files.map(({ path }) => path);
-if (paths.includes("src/page.js")) throw new Error("Page helper emitted outside dist");
 const required = [
   "package.json",
   "README.md",
@@ -84,28 +62,65 @@ const required = [
   "skills/agentic-screencast/agentic-screencast-video.json",
   "assets/palettes/shared-palettes.json",
 ];
-for (const path of required) {
-  if (!paths.includes(path)) throw new Error(`package candidate is missing ${path}`);
+
+const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+const evidence = checkPackage(output, verify);
+process.stdout.write(`${JSON.stringify(evidence)}\n`);
+
+function verify(work, consumer) {
+  const packedOutput = execFileSync(
+    npm,
+    ["pack", "--ignore-scripts", "--json", "--pack-destination", work],
+    { cwd: root, encoding: "utf8" },
+  );
+  const packed = JSON.parse(packedOutput);
+  if (!Array.isArray(packed) || packed.length !== 1) throw new Error("npm pack did not return one candidate");
+  const candidate = packed[0];
+  if (candidate?.name !== "agentic-screencast" || candidate?.version !== readManifest(root).version) {
+    throw new Error("packed package identity does not match package.json");
+  }
+
+  const files = candidate.files.map(({ path, mode }) => ({ path, mode }));
+  const paths = files.map(({ path }) => path);
+  if (paths.includes("src/page.js")) throw new Error("Page helper emitted outside dist");
+  for (const path of required) {
+    if (!paths.includes(path)) throw new Error(`package candidate is missing ${path}`);
+  }
+
+  const forbidden = paths.filter((path) =>
+    /(?:^|\/)(?:\.agentic-screencast|agent_temp_files_local|moira-ws)(?:\/|$)|^example\/(?:slides\/|\.generated-)|^(?:dist|src)\/tests\/|^dist\/slidecast\.js$|\.(?:mp4|wav)$|(?:^|\/)\.env(?:\.|$)/u.test(path),
+  );
+  if (forbidden.length > 0) throw new Error(`package candidate contains forbidden paths: ${forbidden.join(", ")}`);
+
+  const entry = files.find(({ path }) => path === "dist/agentic-screencast.js");
+  if (entry?.mode !== 0o755) throw new Error("package CLI entry is not executable");
+
+  if (basename(candidate.filename) !== candidate.filename || !candidate.filename.endsWith(".tgz")) {
+    throw new Error("unexpected package filename");
+  }
+  const tarball = resolve(work, candidate.filename);
+  const archivePaths = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" })
+    .trim()
+    .split("\n");
+  if (archivePaths.some((path) => path.includes("../") || path.startsWith("/") || !path.startsWith("package/"))) {
+    throw new Error("package archive contains an unsafe path");
+  }
+
+  checkInstallation(consumer, tarball, candidate);
+  const bytes = readFileSync(tarball);
+  return {
+    package: `${candidate.name}@${candidate.version}`,
+    tarball: {
+      filename: basename(tarball),
+      bytes: bytes.byteLength,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    },
+    entries: paths.length,
+    consumer: "installed CLI usage, compiler and stub-only build passed",
+  };
 }
 
-const forbidden = paths.filter((path) =>
-  /(?:^|\/)(?:\.agentic-screencast|agent_temp_files_local|moira-ws)(?:\/|$)|^example\/(?:slides\/|\.generated-)|^(?:dist|src)\/tests\/|^dist\/slidecast\.js$|\.(?:mp4|wav)$|(?:^|\/)\.env(?:\.|$)/u.test(path),
-);
-if (forbidden.length > 0) throw new Error(`package candidate contains forbidden paths: ${forbidden.join(", ")}`);
-
-const entry = files.find(({ path }) => path === "dist/agentic-screencast.js");
-if (entry?.mode !== 0o755) throw new Error("package CLI entry is not executable");
-
-const tarball = resolve(output, candidate.filename);
-const archivePaths = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" })
-  .trim()
-  .split("\n");
-if (archivePaths.some((path) => path.includes("../") || path.startsWith("/") || !path.startsWith("package/"))) {
-  throw new Error("package archive contains an unsafe path");
-}
-
-const consumer = mkdtempSync(resolve(tmpdir(), "agentic-screencast-consumer-"));
-try {
+function checkInstallation(consumer, tarball, candidate) {
   const consumerCache = resolve(consumer, "npm-cache");
   execFileSync(npm, ["install", "--no-package-lock", "--no-audit", "--no-fund", tarball], {
     cwd: consumer,
@@ -175,24 +190,7 @@ if (position.time !== 1) throw Error("Directed replay unavailable");`);
   if (!Array.isArray(keys.keys) || keys.keys.length !== scenes.length) {
     throw new Error("installed stub build did not report every example scene");
   }
-} finally {
-  rmSync(consumer, { recursive: true, force: true });
 }
-
-const bytes = readFileSync(tarball);
-const evidence = {
-  package: `${candidate.name}@${candidate.version}`,
-  tarball: {
-    path: tarball,
-    filename: basename(tarball),
-    bytes: bytes.byteLength,
-    sha256: createHash("sha256").update(bytes).digest("hex"),
-  },
-  entries: paths.length,
-  consumer: "installed CLI usage, compiler and stub-only build passed",
-};
-writeFileSync(resolve(output, "candidate-evidence.json"), `${JSON.stringify(evidence, null, 2)}\n`);
-process.stdout.write(`${JSON.stringify(evidence)}\n`);
 
 function readManifest(directory) {
   return JSON.parse(readFileSync(resolve(directory, "package.json"), "utf8"));
