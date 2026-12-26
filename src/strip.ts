@@ -1,7 +1,9 @@
 import { basename, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { fileDigest } from "./delivery.js";
 import { timeline, transitionWindow } from "./assemble.js";
 import type { CinematicScenePlan } from "./cinematic.js";
-import { musicBeat, musicSpans, type MusicCue } from "./mix.js";
+import { musicBeat, musicSpans, type Music, type MusicCue, type Sfx } from "./mix.js";
 import type { Pitch, PitchScene, SfxCue } from "./source.js";
 import type { PageEvent } from "./page.js";
 import { sfxTime } from "./events.js";
@@ -18,11 +20,12 @@ export interface StripOptions {
   every?: number;
   inspect: boolean;
   compare?: string;
+  align?: "events";
 }
 
 export function stripOptions(args: string[]): StripOptions | undefined {
   if (!args.includes("--strip")) {
-    const bad = args.find(arg => ["--from", "--to", "--every", "--inspect", "--compare"].includes(arg));
+    const bad = args.find(arg => ["--from", "--to", "--every", "--inspect", "--compare", "--align"].includes(arg));
     if (bad) throw new Error(bad + " requires --strip");
     return;
   }
@@ -44,7 +47,10 @@ export function stripOptions(args: string[]): StripOptions | undefined {
   };
   const from = seconds("--from") ?? 0, to = seconds("--to");
   if (to !== undefined && to <= from) throw new Error("--to must be later than --from");
-  return { from, to, every: seconds("--every"), inspect: args.includes("--inspect"), compare: value("--compare") };
+  const align = value("--align"), compare = value("--compare");
+  if (align !== undefined && (align !== "events" || !compare))
+    throw new Error("Use --align events with --compare earlier.json.");
+  return { from, to, every: seconds("--every"), inspect: args.includes("--inspect"), compare, ...(align && {align}) };
 }
 
 /** Invert the same monotonic clock that places marks. Its jumps are holds. */
@@ -67,21 +73,46 @@ export interface StripCue {
   end: number;
   text?: string;
   speaker?: string;
+  named?: boolean;
+  audio?: string;
   timing: "estimated" | "measured" | "scheduled";
 }
 
-function eventTracks(scene: PitchScene, event: PageEvent, offset: number): StripCue[] {
+type Recording = Music & Omit<Sfx,"at">;
+type ObserveRecording = (cue:StripCue, recording:Recording) => void;
+
+/** Fingerprint the source and edit, independently of the placement. No decoding or synthesis. */
+export function stripAudio(root:string) {
+  const inputs = new Map<StripCue,Recording>();
+  const observe:ObserveRecording = (cue,take) => inputs.set(cue,take);
+  return {observe, async measure() {
+    const digests = new Map<string,string>();
+    for (const [cue,take] of inputs) {
+      const path = resolve(root,take.file);
+      if (!digests.has(path)) digests.set(path,await fileDigest(path));
+      cue.audio = createHash("sha256").update(JSON.stringify([digests.get(path),take.from ?? 0,
+        take.length,take.gain ?? 0,take.fadeOut ?? 0,take.fadeIn ?? 0,take.level,take.duck,take.duckAll ?? false])).digest("hex");
+    }
+  }};
+}
+
+function eventTracks(scene: PitchScene, event: PageEvent, offset: number, observe?: ObserveRecording): StripCue[] {
   const { id, speaker, text, caption } = event;
-  const audio = scene.eventCues?.find(cue => cue.id === id)?.file;
+  const take = scene.eventCues?.find(cue => cue.id === id);
+  const audio = take?.file;
   const track: StripCue = { kind: audio ? speaker ? "voice" : "sound" : "event", scene: scene.id,
     id, speaker, text, start: offset + event.start, end: offset + event.end, timing: audio ? "measured" : "scheduled" };
+  if (take?.file !== undefined) {
+    if (track.kind === "sound") track.named = true;
+    observe?.(track, take);
+  }
   return caption ? [track, { kind: "caption", scene: scene.id, id, text: caption.text, timing: "scheduled",
     start: offset + caption.start, end: offset + caption.end }] : [track];
 }
 
 /** Keep every interval in the selection clock. Only seek the frames inside the requested window. */
 export function planStrip(scenes: Preview[], pitch: Pitch, root: string, options: StripOptions,
-  isolated: boolean, directed: CinematicScenePlan[] = []) {
+  isolated: boolean, directed: CinematicScenePlan[] = [], observe?: ObserveRecording) {
   const { fps } = stageFrame(pitch);
   const { total, starts } = timeline(scenes, fps);
   const { from, every } = options, to = Math.min(options.to ?? total, total);
@@ -94,6 +125,7 @@ export function planStrip(scenes: Preview[], pitch: Pitch, root: string, options
     const length = Math.min(cue.length ?? Infinity, lengths.get(cue.file)! - (cue.from ?? 0));
     if (!(length > 0)) throw new Error("No sound at this offset in " + basename(cue.file));
     cues.push({ kind: "sound", id: basename(cue.file), start, end: start + length, scene, timing: "measured" });
+    observe?.(cues.at(-1)!,cue);
   }
   const joins = scenes.slice(1).map(({ scene, transition }, i) => {
     const time = starts[i + 1]!;
@@ -104,8 +136,9 @@ export function planStrip(scenes: Preview[], pitch: Pitch, root: string, options
   scenes.forEach(({ scene, timing, duration, events, marks, estimated }, index) => {
     const offset = starts[index]!, id = scene.id;
     for (const [i, beat] of scene.beats.entries()) cues.push({ kind: "beat", id: beat.moment ?? "b" + (i + 1), scene: id,
+      named: beat.moment !== undefined,
       start: offset + timing.starts[i]!, end: offset + timing.ends[i]!, text: beat.text, timing: estimated[i] ? "estimated" : "measured" });
-    for (const event of events) cues.push(...eventTracks(scene, event, offset));
+    for (const event of events) cues.push(...eventTracks(scene, event, offset, observe));
     for (const mark of marks) cues.push({ kind: "mark", id: mark.id, scene: id,
       start: offset + mark.at, end: offset + mark.at, timing: "scheduled" });
     for (const e of directed.find(s => s.id === id)?.events ?? []) cues.push({ kind: "event", id: e.name, scene: id,
@@ -124,8 +157,10 @@ export function planStrip(scenes: Preview[], pitch: Pitch, root: string, options
       sound(cue, cue.at.startsWith("m") ? musicBeat(Number(cue.at.slice(1)), pitch.music!.bpm!, pitch.music!.offset ?? 0)
         : parseFloat(cue.at));
     }
-    for (const { music, start, end } of musicSpans(pitch.music, changes, total))
+    for (const { music, start, end, fadeIn, fadeOut } of musicSpans(pitch.music, changes, total)) {
       cues.push({ kind: "music", id: basename(music.file), start, end, timing: "scheduled" });
+      observe?.(cues.at(-1)!,{...music,fadeIn,fadeOut});
+    }
   }
   cues.sort((a, b) => a.start - b.start);
   const selections = scenes.map(({ frames, scene, duration, estimated }, index) => {

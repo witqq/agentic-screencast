@@ -58,6 +58,7 @@ const VERSION = String((JSON.parse(readFileSync(resolve(HERE, "..", "package.jso
 }).version);
 const VOICES_USAGE = `  agentic-screencast voices [--engine <name> | --voice-json '{...}']
   agentic-screencast voices --all
+  agentic-screencast voices --plan cast.json  (check local role recordings without synthesis)
   agentic-screencast voices --setup <openai|speechkit> [--port 3727]`;
 const usage = {
   build:"build [story.md] [--out film.mp4] [--check | --preflight] [--only id] [--lang ru] [--format vertical|square|landscape] [--narration spoken|silent] [--voice-json '{...}'] [--allow-paid] [--retry token] [--accept scene/issue] [--code-style] [--details] [--keys-only]",
@@ -67,7 +68,7 @@ const usage = {
   snapshot:"snapshot config.json [directory]",
   voices:VOICES_USAGE.trim().replace("agentic-screencast ",""),
   new:'new [genre] [--title "Heading"] [--cinematic] [--out story.md] [--lang ru] [--format vertical|square|landscape] [--zone plain|platform] [--captions-json \'{...}\'] [--voice-json \'{...}\'] [--no-defaults]\nUse --title alone for one shot. Optional examples: '+CINEMATIC_GENRES.join(", "),
-  frames:"frames [story.md] [--scene id | --except id] [--at 80%|2.4s|b2|@moment] [--out sheet.png] [--timing-from film.mp4]\n  agentic-screencast frames story.md --strip [--scene id | --except id] [--from s] [--to s] [--every s] [--inspect] [--compare earlier.json] [--out sheet.png]\nBoth accept --lang and --format. Use seconds from the start of the film or selected scene. Use --at or --timing-from separately. A strip writes clean frames, timed PNG sheets and a JSON manifest. Joins show both scenes separately. Audio cues show the plan.",
+  frames:"frames [story.md] [--scene id | --except id] [--at 80%|2.4s|b2|@moment] [--out sheet.png] [--timing-from film.mp4]\n  agentic-screencast frames story.md --strip [--scene id | --except id] [--from s] [--to s] [--every s] [--inspect] [--compare earlier.json [--align events]] [--out sheet.png]\nBoth accept --lang and --format. Use seconds from the start of the film or selected scene. Use --at or --timing-from separately. A strip writes clean frames, timed PNG sheets and a JSON manifest. Joins show both scenes separately. Audio cues show the plan. Compare by local time or use --align events for named intervals. Resolve review addresses with locateFrame from agentic-screencast/compiler.",
   sheet:"sheet clip [--count 12 | --every 2] [--from s --to s] [--out sheet.png]",
   animatic:"animatic story.md [--scene id] [--narration silent|spoken] [--allow-paid] [--retry token]\nRequires a motion scene. For source frames without encoding use frames --strip.",
   theme:"theme --from logo.png [--base neutral] | --colors '#a,#b'",
@@ -75,10 +76,12 @@ const usage = {
 const HELP = "Agentic Screencast " + VERSION + "\nBuild reproducible videos from Markdown.\n  agentic-screencast build story.md --out film.mp4\n  agentic-screencast review film.mp4\n\nOther operations: " +
   Object.keys(usage).slice(2).join(", ") + "\nRun agentic-screencast <operation> --help for options." +
   "\nStart without a genre: new --title \"My film\"\nInspect before export: frames story.md --strip\n" +
+  "Shared Markdown: {{include: part.md}} or {{include: notes.md#key}}. Illustrated reading: {{board: notes.md#key}}.\n" +
+  "Local cast: voices --plan cast.json, then events: {{takes: cast.json}}.\n" +
   "Choose by task and material: " + resolve(HERE, "../docs/knowledge.md") +
   "\nScene events, camera and animation: " + resolve(HERE, "../docs/staging.md") +
   "\nFields, examples and JavaScript exports: " + resolve(HERE, "../docs/atlas.md") +
-  "\nSchemas: sceneSchema(), motionSchema() and eventSchema from agentic-screencast/compiler.";
+  "\nSchemas: sceneSchema(), motionSchema(), eventSchema and takeSheetSchema from agentic-screencast/compiler.";
 if (rest.includes("--help") || rest.includes("-h")) {
   if (!cmd || !Object.hasOwn(usage,cmd)) { console.error(HELP); process.exit(2); }
   console.log("agentic-screencast " + usage[cmd as keyof typeof usage]);
@@ -95,6 +98,8 @@ function arg(k: string, d?: string): string | undefined {
 function voiceCommand(args: readonly string[]) {
   if (!args.length) return { kind: "list", engine: "speechkit" } as const;
   if (args.length === 1 && args[0] === "--all") return { kind: "catalog" } as const;
+  if (args.length === 2 && args[0] === "--plan" && args[1] && !args[1].startsWith("-"))
+    return { kind: "plan", path: args[1] } as const;
   const setup = readBuildFlag(args, "setup");
   if (setup !== undefined) {
     const port = readBuildFlag(args, "port");
@@ -495,7 +500,7 @@ switch(cmd) {
     if (rest.includes("--strip")) {
       try {
         const parsed = parseArgs({args:rest,allowPositionals:true,strict:true,tokens:true,options:{
-          ...Object.fromEntries(["out","scene","except","from","to","every","compare","at","timing-from"]
+          ...Object.fromEntries(["out","scene","except","from","to","every","compare","at","timing-from","align"]
             .map(name => [name,{type:"string" as const}])),
           source:{type:"string"}, strip:{type:"boolean"}, inspect:{type:"boolean"},
         }});
@@ -549,7 +554,10 @@ switch(cmd) {
     try { action = voiceCommand(rest); }
     catch (error) { console.error((error as Error).message); process.exit(2); }
     try {
-      if (action.kind === "setup") {
+      if (action.kind === "plan") {
+        const { planTakes } = await import("./cast.js");
+        console.log(JSON.stringify(planTakes(action.path), null, 1));
+      } else if (action.kind === "setup") {
         const { setupVoice } = await import("./voice/setup.js");
         await setupVoice(action.engine, action.port);
       } else {

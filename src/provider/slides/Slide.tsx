@@ -8,7 +8,7 @@
 import type { JSX, ReactNode } from "react";
 import type { Column, Slide } from "../../source.js";
 import { deviceLayout, deviceMarkup, type Box } from "../../device.js";
-import { MARK, ROTATE, plainTitle } from "./markup.js";
+import { MARK, PASSAGE_LEAD, ROTATE, plainTitle } from "./markup.js";
 
 /**
  * Момент появления элемента номер i — ЯКОРЬ, а не секунда.
@@ -722,6 +722,21 @@ function Code({ s, grid }: Props): JSX.Element {
   );
 }
 
+/** Hold the entire passage in the measured slide area, including its illustration. */
+function Passage({ s }: Props): JSX.Element {
+  const body = s.body ?? "";
+  const lead = PASSAGE_LEAD.exec(body);
+  return (
+    <Stage s={s} cls={s.image ? "k-passage illustrated" : "k-passage"}>
+      {s.image ? <img src={s.image.src} alt="" data-sc-object="image" /> : null}
+      <article className="passage">
+        {s.title ? <h1 data-sc-object="title" dir="auto">{s.title}</h1> : null}
+        <p data-sc-object="body" dir="auto">{lead ? <><strong>{lead[1]}</strong>{body.slice(lead[0].length)}</> : body}</p>
+      </article>
+    </Stage>
+  );
+}
+
 function Photo({ s }: Props): JSX.Element {
   const [fx, fy] = s.focus ?? [0.5, 0.45];
   const [z0, z1] = s.zoom ?? [1, 1.16];
@@ -1155,6 +1170,7 @@ function Bento({ s }: Props): JSX.Element {
 }
 
 const BODIES: Record<string, (p: Props) => JSX.Element> = {
+  passage: Passage,
   chapter: Chapter,
   compare: Compare,
   chain: Chain,

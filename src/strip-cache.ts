@@ -22,6 +22,8 @@ export async function frameCache(cache: string, root: string, pass: FrameSelecti
   const receipts = (frame: number) => resolve(dir, scene + "-" + frame + ".inputs.json");
   const digests = new Map<string,string>();
   return {
+    // Cached samples still depend on every local file rechecked by reusableSegment.
+    inputs: () => digests.keys(),
     read(frame: number, file: string) {
       const key = reusableSegment(receipts(frame), root, digests);
       if (!key) return false;

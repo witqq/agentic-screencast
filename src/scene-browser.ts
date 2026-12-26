@@ -30,9 +30,12 @@ export function sampleObjects({ left, scale }: { left: number; scale: number }):
       objects.push({ id, kind, text, x: (x - left) * scale, y: y * scale, width: width * scale, height: height * scale });
   };
   for (const {id, box} of window.__scObjects ?? []) add(id, "canvas", box);
-  for (const el of document.querySelectorAll("[data-sc-object], #__st #__captext, #__st #__sub")) {
+  for (const el of document.querySelectorAll("[data-sc-object], [data-composition-object], [data-composition-slot], #__st #__captext, #__st #__sub")) {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-    const name = el.getAttribute("data-sc-object");
+    const group = el.closest("[data-composition-id]")?.getAttribute("data-composition-id");
+    const item = el.getAttribute("data-composition-object") ?? el.getAttribute("data-composition-slot");
+    const name = el.getAttribute("data-sc-object") || (group && item && !el.hasAttribute("data-composition-hidden")
+      && !el.hasAttribute("data-composition-empty") ? group + "." + item : undefined);
     if (name) add(name, "dom", el.getBoundingClientRect());
     else if (el.id === "__captext" || el.id === "__sub") {
       const lines = [...el.querySelectorAll(".__line")];

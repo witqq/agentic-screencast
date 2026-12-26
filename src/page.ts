@@ -5,7 +5,7 @@ import { takeGeometry, type TakeLog } from "./take-log.js";
 export type { ListingCue } from "./linked-code.js";
 export type { ScenePhase, SceneInstant, DirectionSample } from "./direction.js";
 export type { PagePoint, Placement, Sprite, PageLight } from "./page-layers.js";
-export type { PageInterval, Trajectory, PathPoint, Contact, Transfer, Reaction, Acting, EyeMotion } from "./page-motion.js";
+export type { PageInterval, Trajectory, PathPoint, Contact, Transfer, Reaction, Acting, EyeMotion, MouthCorrection } from "./page-motion.js";
 export type { CameraKey, SubjectPoint } from "./subject-camera.js";
 /** These functions also run in the standalone browser stage. Keep each self-contained. */
 export interface PageRect { x: number; y: number; width: number; height: number }

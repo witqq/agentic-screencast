@@ -8,6 +8,7 @@ Choose staging with [directing](directing.md) and [combinations](combinations.md
 
 | Kind | Purpose | Required material | API |
 | --- | --- | --- | --- |
+| `slides.passage` | a still page of text from the first frame, with an optional heading and uncropped local illustration | body | `references/slides.md` |
 | `slides.chapter` | animated opening or chapter with a clear headline and one explanatory sentence | title, body | `references/slides.md` |
 | `slides.compare` | a comparison in two columns: without and with, «Title (bad\|good\|plain) :: text \| item» | left, right | `references/slides.md` |
 | `slides.chain` | a chain of nodes joined by arrows, with a line about what goes back | nodes | `references/slides.md` |
@@ -87,7 +88,7 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 
 | Field | Accepted authoring form |
 | --- | --- |
-| `events` | [{"id":"arrive","at":1,"duration":0.4},{"id":"reply","at":"@arrive.end","file":"reply.wav","speaker":"Ada","text":"Yes"}] (regular scenes, see docs/staging.md) |
+| `events` | [{"id":"arrive","at":1,"duration":0.4},{"id":"reply","at":"@arrive.end","file":"reply.wav","speaker":"Ada","text":"Yes"}] or {{takes: cast.json}} (regular scenes, see docs/staging.md) |
 | `state` | page state passed to window.screencast.state at load time |
 | `title` | text |
 | `kicker` | text over the title |
@@ -224,6 +225,8 @@ These are buildable sources, not prescribed stories. The atlas previews use illu
 - [example/motion/mechanism-data.md](../example/motion/mechanism-data.md)
 - [example/motion/transformation-continuity.md](../example/motion/transformation-continuity.md)
 - [example/motion/vertical-reel.md](../example/motion/vertical-reel.md)
+- [example/staging/filmed.md](../example/staging/filmed.md)
+- [example/staging/reading.md](../example/staging/reading.md)
 - [example/staging/story.md](../example/staging/story.md)
 - [example/story.md](../example/story.md)
 - [example/storytelling/reading-time.md](../example/storytelling/reading-time.md)
@@ -255,12 +258,12 @@ Import from the listed module. The root `agentic-screencast` also exposes the ca
 | Module | Runtime exports |
 | --- | --- |
 | `agentic-screencast/capture` | `capturePage`, `observeSubject`, `recordTake`, `trimBlankStart` |
-| `agentic-screencast/diagnostics` | `checkCodePage`, `checkFrames`, `checkOrder`, `checkProvider`, `checkVoice` |
-| `agentic-screencast/compiler` | `audienceParagraphs`, `codeFragment`, `eventSchema`, `generateFrom`, `lint`, `motionSchema`, `parseSource`, `preparedScenes`, `pronunciationSchema`, `sceneSchema`, `speechPlan`, `toPitch`, `toScript`, `verifyDelivery`, `visualScript` |
+| `agentic-screencast/diagnostics` | `checkCodePage`, `checkFrames`, `checkOrder`, `checkProvider`, `checkVoice`, `inspectTrack` |
+| `agentic-screencast/compiler` | `audienceParagraphs`, `codeFragment`, `cueChanges`, `eventSchema`, `generateFrom`, `lint`, `locateFrame`, `motionSchema`, `parseSource`, `planTakes`, `preparedScenes`, `pronunciationSchema`, `readFragments`, `resolveReport`, `sceneSchema`, `speechPlan`, `storyboardPages`, `takeSheetSchema`, `toPitch`, `toScript`, `verifyDelivery`, `visualScript` |
 | `agentic-screencast/footage` | `compose`, `followSubject`, `paintFrame`, `poseAt`, `readFrames` |
 | `agentic-screencast/page` | `createPageTimeline`, `frameSubjects`, `projectRect`, `takePosition` |
 
-On a page marked `data-sc-page`, `renderAt(t, timeline)` receives these members of `timeline` — `act`, `active`, `anchor`, `bounds`, `camera`, `direct`, `draw`, `duration`, `events`, `eyes`, `followSubject`, `frame`, `inertia`, `layer`, `light`, `moment`, `mouth`, `path`, `phase`, `place`, `pose`, `progress`, `project`, `take`, `track`, `transfer`.
+On a page marked `data-sc-page`, `renderAt(t, timeline)` receives these members of `timeline` — `act`, `active`, `anchor`, `bounds`, `camera`, `direct`, `draw`, `duration`, `events`, `eyes`, `followSubject`, `frame`, `inertia`, `layer`, `light`, `moment`, `mouth`, `path`, `phase`, `place`, `pose`, `progress`, `project`, `sequence`, `take`, `track`, `transfer`.
 
 ## Preview and composition limits
 

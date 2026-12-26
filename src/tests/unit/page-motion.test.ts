@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createPageTimeline, type PageEvent } from "../../page.js";
+import { createPageTimeline, type MouthCorrection, type PageEvent } from "../../page.js";
 
 const events: PageEvent[] = [
   { id: "pass", start: 1, end: 3 },
@@ -8,6 +8,31 @@ const events: PageEvent[] = [
   { id: "b", start: 2, end: 2.06, speaker: "B", text: "Yes", levels: [1, 0, .2] },
 ];
 const timeline = createPageTimeline(5, undefined, events);
+
+test("an image sequence follows its edited interval, holding the end frames without copying artwork", () => {
+  const frames = [{ name: "first" }, { name: "middle" }, { name: "last" }];
+  const span = { start: .2, end: .5 };
+  assert.equal(timeline.sequence(0, span, frames), frames[0]);
+  assert.equal(timeline.sequence(.3, span, frames), frames[1]);
+  assert.equal(timeline.sequence(.5, span, frames), frames[2]);
+  assert.equal(timeline.sequence(4, span, frames), frames[2]);
+  assert.equal(timeline.sequence(.3, { ...span, end: .8 }, frames), frames[0]);
+  assert.throws(() => timeline.sequence(1, "pass", []), /frame/);
+});
+
+test("corrections move with the voice and stale or overlapping intervals identify the event", () => {
+  const edits: MouthCorrection[] = [{ start: .01, end: .02, open: .8 }, { start: .02, end: .04, open: 0 }];
+  for (const start of [1, 2]) {
+    const page = createPageTimeline(3, undefined, [{ ...events[1], start, end: start + .06 }]);
+    assert.equal(page.mouth(start + .01, "a", edits), .8);
+    assert.equal(page.mouth(start + .02, "a", edits), 0);
+    assert.ok(page.mouth(start + .02, "a") > .99);
+    for (const edit of [{ start: .03, end: .05, open: 1 }, { start: .05, end: .07, open: 1 },
+      { start: .04, end: .06, open: 2 }]) {
+      assert.throws(() => page.mouth(start + .01, "a", [...edits, edit]), /correction 2 for a/);
+    }
+  }
+});
 
 test("parallel voices and motion use presentation time while the recorded source holds", () => {
   const phases = [{ at: 0, id: "start", state: 1 }, { at: "pass", id: "pause", state: 2, rate: 0 }];

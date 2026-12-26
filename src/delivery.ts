@@ -14,6 +14,7 @@ import { emojiTexts } from "./stage-assets.js";
 import { slideDestination } from "./generate.js";
 import { toPitch } from "./source.js";
 import { materialFileOf, sourceOverlay, parseSceneMusic, parseSfx, parseSource, specOf, speechLeadOf, type Source } from "./source.js";
+import { declaredPaths, imageList } from "./material-paths.js";
 import { parseTransition } from "./transition.js";
 import { hasCompleteFilmAudit, type FilmAudit } from "./film-audit.js";
 
@@ -48,12 +49,13 @@ function eventFiles(fields: Record<string,string>) {
 
 /** A preview must protect omitted takes without resolving marks or mounting pages. */
 export function declaredMaterials(source: Source) {
-  const paths = new Set<string>();
+  const paths = new Set(source.alternateMaterials);
+  for (const input of source.resolvedInputs ?? []) paths.add(relative(source.dir, input.path));
   for (const scene of source.scenes) {
-    for (const file of eventFiles(scene.fields)) paths.add(file);
+    for (const [key,value] of Object.entries(scene.fields))
+      for (const path of declaredPaths(key,value)) paths.add(path);
     const field = specOf(scene,source.providers).fileField;
-    for (const key of [field,"file","page","pageVertical","report","image","fill","after","data"])
-      if (key && scene.fields[key]) paths.add(scene.fields[key]!);
+    if (field && scene.fields[field]) paths.add(scene.fields[field]!);
   }
   for (const path of [source.music?.file,source.pip?.file,...(source.sfx ?? []).map(c=>c.file)]) if(path)paths.add(path);
   return [...paths].map(path=>({path}));
@@ -67,7 +69,6 @@ function materialInputs(source: Source): Set<string> {
     const spec = specOf(scene, source.providers);
     if (spec.fileField) files.add(materialFileOf(source, scene, spec).file);
     if (scene.fields.overlay) {
-      // Sticker bytes are embedded by the stage before the browser observes requests.
       const overlay = sourceOverlay(source,scene,scene.fields.overlay);
       for (const sticker of overlay.stickers ?? []) if (sticker.image) files.add(sticker.image);
     }
@@ -76,7 +77,7 @@ function materialInputs(source: Source): Set<string> {
         const path = scene.fields[field];
         if (path) files.add(path);
       }
-      for (const file of (scene.fields.images ?? "").split(/(?<!\\)\|/u)) if (file.trim()) files.add(file.replace(/\\\|/gu,"|").trim());
+      for (const image of imageList(scene.fields.images ?? "")) files.add(image);
     }
     if (index > 0 && scene.fields.transition) {
       const { sound } = parseTransition(scene.fields.transition);
@@ -124,7 +125,10 @@ export async function sceneSourceInputs(source: Source, compilerFiles: string[],
   const glyphs=await Promise.all([...customGlyphs(source)].map(async file=>({
     path:relative(source.dir,file),digest:existsSync(file)?await fileDigest(file):null,optional:true,
   })));
-  return [...required, ...glyphs, ...(source.resolvedInputs ?? []).map(input => ({path:relative(source.dir,input.path), digest:input.digest, optional:true}))];
+  const resolved = (source.resolvedInputs ?? []).map(input => ({
+    path: relative(source.dir, input.path), digest: input.digest, ...(input.required ? {} : {optional:true}),
+  }));
+  return [...required, ...glyphs, ...resolved];
 }
 
 export async function verifyDelivery(sourcePath: string, film: string) {
@@ -229,7 +233,8 @@ export async function verifyDeliveryReport(sourcePath: string, film: string, rep
   for (const [path,digest] of inputs) if (digest !== await fileDigest(resolve(root,path))) throw new Error("Changed scene input: "+path);
   for (const observed of source.resolvedInputs ?? []) {
     if (!report.sourceInputs.some((input: {path:string;digest:string|null;optional?:boolean}) =>
-      input.optional && resolve(root,input.path) === observed.path && input.digest === observed.digest)) throw new Error("Unbound scene input: "+observed.path);
+      (observed.required ? !input.optional : input.optional) &&
+      resolve(root,input.path) === observed.path && input.digest === observed.digest)) throw new Error("Unbound scene input: "+observed.path);
   }
   let verified = 0;
   for (const [i,{scene,sceneIndex,provider,beat,index}] of beats.entries()) {

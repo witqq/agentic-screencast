@@ -39,6 +39,9 @@ export interface EyeMotion {
   duration?: number;
   closed?: number;
 }
+/** Hold this opening (0 closed, 1 fully open) from start up to but excluding end.
+ * Both times are in seconds relative to the start of the event. */
+export interface MouthCorrection extends PageMoment { open: number }
 
 /** Sample the presentation clock directly. A paused or rewound source does not stop other actions. */
 export function pageMotion(moment: (name: string) => PageMoment, events: ReadonlyMap<string, PageEvent>) {
@@ -67,6 +70,16 @@ export function pageMotion(moment: (name: string) => PageMoment, events: Readonl
   }
   const ease = (u: number) => u * u * (3 - 2 * u);
   const progress = (t: number, { start, end }: PageMoment) => Math.max(0, Math.min(1, (t - start) / (end - start)));
+  // Subtracting a scene offset can put an exact decimal cut just before the boundary.
+  const tolerance = ({ start, end }: PageMoment) => Number.EPSILON * Math.max(Math.abs(start), Math.abs(end));
+  /** Divide the interval equally among preloaded frames or states. Hold the first and last outside it. */
+  function sequence<T>(t: number, during: PageInterval, frames: readonly T[]): T {
+    finite(t);
+    const span = interval(during);
+    if (!Array.isArray(frames) || !frames.length) throw new RangeError("Expected at least one frame in the sequence");
+    const index = Math.floor(progress(t + tolerance(span), span) * frames.length);
+    return frames[Math.min(index, frames.length - 1)];
+  }
   function travel(a: PagePoint, b: PagePoint, progress: number, shape: Trajectory): PagePoint {
     const arc = shape.arc ?? 0;
     finite(arc);
@@ -149,13 +162,28 @@ export function pageMotion(moment: (name: string) => PageMoment, events: Readonl
     }
     return { x: q * look.x, y: q * look.y, closed: unit(motion.closed ?? closed) };
   }
-  /** Mouth opening from this event's 50 Hz amplitude envelope, or an explicit hand-drawn value. */
-  function mouth(t: number, id: string, override?: number): number {
+  /** Use a fixed opening or ordered, non-overlapping corrections within the event.
+   * Uncorrected samples follow the event's 50 Hz amplitude envelope, or zero without audio. */
+  function mouth(t: number, id: string, override?: number | readonly MouthCorrection[]): number {
     finite(t);
     const event = events.get(id);
     if (!event) throw new Error("Unknown mouth event: " + id);
-    if (override !== undefined) return unit(override);
+    if (typeof override === "number") return unit(override);
     const { start, end, levels } = event;
+    if (override !== undefined) {
+      if (!Array.isArray(override)) throw new TypeError("Expected an opening or a list of corrections for " + id);
+      const age = t - start + tolerance(event);
+      let previousEnd = 0, opening: number | undefined;
+      for (const [i, correction] of override.entries()) {
+        if (!correction || ![correction.start, correction.end, correction.open].every(Number.isFinite) ||
+            correction.start < previousEnd || correction.end <= correction.start ||
+            correction.end > end - start + tolerance(event) || correction.open < 0 || correction.open > 1)
+          throw new RangeError(`Mouth correction ${i} for ${id}: use ordered, non-overlapping intervals within the event and open in [0,1]`);
+        if (age >= correction.start && age < correction.end) opening = correction.open;
+        previousEnd = correction.end;
+      }
+      if (opening !== undefined && t >= start && t < end) return opening;
+    }
     if (!levels?.length || t < start || t >= end) return 0;
     const sample = (t - start) * 50, i = Math.floor(sample);
     const a = unit(levels[i] ?? 0), b = unit(levels[i + 1] ?? a);
@@ -171,5 +199,5 @@ export function pageMotion(moment: (name: string) => PageMoment, events: Readonl
     return { x: width / 2, y: height / 2, scale,
       pivot: { x: width * (.5 + (x - .5) * depth), y: height * (.5 + (y - .5) * depth) } };
   }
-  return { transfer, path, inertia, act, eyes, mouth, camera, followSubject };
+  return { sequence, transfer, path, inertia, act, eyes, mouth, camera, followSubject };
 }

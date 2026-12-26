@@ -1,6 +1,6 @@
 # Stage a change and inspect the cut
 
-Start with the smallest source that shows what changes. Keep the editable decisions in one Markdown file. Use a page for a drawing you control, a recording for an observed action and a Report composition for a model the page already owns. The same film can cut between them.
+Start with the smallest source that shows what changes. Keep one entry file and edit each decision where it belongs. Use a page for a drawing you control, a recording for an observed action and a Report composition for a model the page already owns. The same film can cut between them.
 
 | Question | Start here | Boundary |
 | --- | --- | --- |
@@ -10,6 +10,47 @@ Start with the smallest source that shows what changes. Keep the editable decisi
 | How does an object move between two changing positions? | [One transfer](#move-one-object), in HTML or Canvas | Both contacts must use the same coordinate system. |
 | What keeps moving during a pause? | [Separate the two clocks](#choose-the-clock) | Pausing the source leaves presentation time running. |
 | Can I reuse the drawing? | [Poses, reactions and camera](#reuse-the-drawing), [standalone timing](#use-the-same-timing-outside-the-film) | Supply the artwork and the points that matter. The helpers compute state at a given time. |
+
+## Share Markdown
+
+Copy the [staging directory](../example/staging/) to a writable location. Run these commands there on the supplied silent [reading](../example/staging/reading.md). It combines illustrations, dialogue, a nested section and an animated page. The reading works without JavaScript from the author. For just the still pages, put the board lines directly under the film settings.
+
+```sh
+agentic-screencast build reading.md --check
+agentic-screencast frames reading.md --strip --out before.png
+agentic-screencast frames reading.md --strip --format vertical --out phone.png
+agentic-screencast build reading.md --out reading.mp4
+```
+
+The editable text lives in [passages.md](../example/staging/passages.md). Use paired markers on separate lines at the top level. Markers inside lists, block quotes, code or other HTML blocks cannot declare a passage. A key starts with a lowercase English letter and continues with lowercase letters, digits or hyphens. Keep keys unique in the file and avoid nesting markers.
+
+```markdown
+<!-- fragment: wake -->
+# Morning
+![Ferry at dawn](ferry.svg)
+The mail leaves at six.
+
+**Keeper.** I can see the ferry.
+<!-- /fragment -->
+```
+
+Choose how to read that source. Each directive occupies its own unindented line.
+
+| Where | Form | Result |
+| --- | --- | --- |
+| Among the scenes | `{{include: dispatch.md}}` | Insert [complete scenes](../example/staging/dispatch.md) or further parts. Keep the film title and settings in the entry file. |
+| Among the scenes | `{{board: passages.md#wake}}` | Lay out the passage as still pages. The first scene and event use `wake`, then `wake--2` and so on. |
+| Inside a scene, after its fields | `{{include: passages.md#wake}}` | Read the visible words, including heading text. Each paragraph becomes narration. Images and HTML comments drop out. An immediately preceding `@moment` names the first beat. |
+
+Resolve parts, fragments and images from the main scenario directory, even inside a part. Use local paths without traversal. A part may appear once per film, up to ten levels deep. Avoid cycles. Scene IDs must be unique across the film. Reference the same passage in different scenes for repeated narration. Give a separately timed action or a separate illustration its own key. A continuation number can change after a paragraph edit. Put actions, alternate states and timing instructions in the scene, outside the shared prose.
+
+A board accepts simple Markdown prose. Put each local static image on its own line before its text. A top-level heading starts one chapter. Lower headings set the displayed title. A new image, heading, `---` or a leading `**emphasis**` starts a page. A blank line ends an emphasized paragraph. Keep headings within 44 characters and single words within 32. Pages split at word boundaries within 112 characters, allowing about 17 characters per second plus a pause. Check for unintended splits and inspect text against the actual illustration. For exact control use a `slides.passage` scene with required `body`, optional `title` and `image`, and `duration` for a silent scene. Use `part` to start an explicit chapter. Once any scene sets it, implicit chapters give way to the authored list.
+
+For a page turn inside a shared passage, put `---` on a line by itself. Narration and local takes skip that line. Keep the existing blank lines to preserve speech paragraphs. A break inside a paragraph can span two pages within one speech beat. Three hyphens within a sentence remain part of the text.
+
+For a compact silent reading, use `audio: false` and try the [example's frame rate and encoding settings](../example/staging/reading.md). Identical captured frames without additional filtering can share an extended hold during encoding. Raise the frame rate for moving material. Inspect representative frames, page changes, and the space covered by the player's bottom controls when paused. Compare file sizes on the same content and verify legibility at delivery size. A long still-frame warning can be an intentional reading pause.
+
+For an interactive diagram, [show.md](../example/staging/show.md) uses a shared fragment in a Report composition. [filmed.md](../example/staging/filmed.md) reads that fragment and drives the same composition with a named narration moment. [Install Report](directed-scenes.md#choose-the-report-compiler) in the film project. Run `npx agentic-report build show.md --output show.html` and open `show.html`, then run `agentic-screencast frames filmed.md --strip --out timed.png`. Edit the waiting message once and rebuild both views. The compiler can track an entire connected input for export verification even when one scene's frames are still reusable. Keep output files separate from all language variants of the source.
 
 ## Cut two clips
 
@@ -65,6 +106,54 @@ For each entry of `frames`, `time` uses the selection clock, `at` and zero-based
 
 Clip seeks are approximate. Automatic subtitle positioning can change on export. For transitions, interpolation, film-wide layers, real sound and continuous motion, use the [export checks](workflows.md#technical-verification-and-handoff) appropriate to the question. To extract one verified export frame use `frames story.md --scene crossing --at @flight.end --timing-from film.mp4` with the matching report. A strip with production labels can reveal the answer to a blind reader. Follow [reading and media permissions](workflows.md#read-the-cut-as-text).
 
+## Review a change
+
+From the [reading example](#share-markdown) keep `before.json` beside `before-frames/`. Change the timing of `flight` in `dispatch.md`, or insert a page break in `passages.md`. Rebuild just the strip.
+
+```sh
+agentic-screencast frames reading.md --strip --compare before.json --align events --out after.png
+```
+
+By default `--compare` matches a scene and local second. With `--align events`, a unique active name selects the corresponding interval in the earlier strip. The nearest sampled position is measured relative to the interval's length. Read `previous.time` and the signed sampling error in `previous.error`, in seconds. A point event uses its start. Missing or ambiguous matches leave `previous` null with an explanation in `unmatched`. For an overlap, select the intended track and ID explicitly through `locateFrame`. Use a denser window for a large error. `previous.changed` compares images only. `cueChanges` separately reports timing, content, local audio inputs and ambiguous identities. A changed WAV can leave the image intact. These are input comparisons, independent of the final audible mix.
+
+To check the handoff in the horizontal example, save this as `review.mjs` in a project with Screencast installed locally and run `node review.mjs`. For the vertical page use the bottom centre of the parcel `[.5,1]` and the top centre of the target `[.5,0]`.
+
+```js
+import {readFileSync} from "node:fs";
+import {inspectTrack} from "agentic-screencast/diagnostics";
+import {locateFrame, parseSource} from "agentic-screencast/compiler";
+
+const read = name => JSON.parse(readFileSync(name, "utf8"));
+const before = read("before.json"), after = read("after.json");
+const media = {scene:"route", frame:13, kind:"event", id:"receipt", object:"parcel"};
+const result = locateFrame(before, after, media);
+if (result.status !== "matched") throw Error(result.reason);
+const {scene, time} = result.frame;
+console.log(parseSource("reading.md").sceneOrigins?.get(scene), time, result.error);
+console.log(inspectTrack(after, {
+  scene, object:"parcel", during:{kind:"event", id:"receipt"},
+  contact:{with:"target", here:[1,.5], there:[0,.5], tolerance:1.1}
+}));
+```
+
+`inspectTrack` checks marked boxes at captured ticks. Pins use fractions of each box. Tolerance is in output pixels. Add `maxSpeed` in pixels per second for displacement between samples. Check `findings` for missing, duplicate, cropped or outside objects, jumps, contact gaps and insufficient samples. A missing observation never proves a clean contact. The camera matters. Check the image for intentional occlusion. For Report compositions an observed object uses `compositionId.objectId`. For a reading page look for `image`, `title` or `body`.
+
+With [Report installed](directed-scenes.md#choose-the-report-compiler), save this as `feedback.md` beside the two manifests and their matching frame directories. Keep raw manifests and production sheets private. Review the built page before sharing. Anything visible in the original pixels remains visible to the reader.
+
+```markdown
+---
+title: Delivery
+language: en
+review: true
+---
+
+::strip{id="delivery" src="after.json" compare="before.json" title="Delivery"}
+```
+
+Run `npx agentic-report build feedback.md --output feedback.html`. Open `feedback.html`, choose the previous side and select a frame, event and object. Add a comment and export the review. Read `threads[0].segments[0].media` for the first comment on the strip when it is the only thread.
+
+Use the exported review segment's `media` in place of the example address. Pass the manifest for the side the reviewer saw as the first argument, then the revised manifest. Use `scene`, `frame`, local `at` and selection `time`, plus `kind`, `id`, `object` and relative `progress` where present. A time alone is a video position. A strip sampled on the scene clock uses scene time. Without a cue the resolver requires the same scene, frame and local second. Use explicit names when inserting beats. Automatic beat numbers and unnamed sound files are unsuitable for retiming. For beats and sounds, the manifest must show `named: true` to move a comment by name. An explicit `@moment b2` works even if another beat has the automatic number `b2`. Keep the originals and resample if a result is missing, ambiguous or unstable. For direct scenes without an entry in `sceneOrigins`, open the main script.
+
 ## Schedule events
 
 An event gives an interval a local name. Each ordinary scene owns its list. In the example, change the flight once in a scene and its receipt moves with it. To hear a local accent on arrival, remove the film's `audio: false`, put an authorized `bell.wav` beside the script and add the `sfx` line to that scene. Keep the example's `events` line or replace it as a whole.
@@ -80,6 +169,26 @@ Here contact falls at 2.6 scene seconds. At 24 fps the first frame at or after c
 - Set `at` to numeric playback seconds, a beat such as `"b2"`, a narration moment or another event such as `"@flight"`. Append `.end` to use the end, and a signed offset in seconds if needed, e.g. `"b2.end-0.15"`. If both `part` and `part-2` exist, write `"@part - 2"` for subtraction and `"@part-2+0"` for the exact ID. Resolved event and caption times must lie in 0–600 seconds.
 - Choose a positive `duration` for a timed state or `file` for a local WAV. A state alone draws nothing. A WAV without a speaker is an accent. Choose a scene `sfx` for a sound that follows a named event and needs no ID of its own. Its `@name` refers to an event. Film-level `sfx` uses seconds or music beats. Other fields retain [their own anchor rules](../skills/agentic-screencast/references/overlay.md).
 - The scene can grow to include events, captions and named accents. Leave room after a result with `duration` or after speech with `tail`. For scenes with events, percentage cues use the frame-rounded content span before extra overlay holds and music alignment. A slowdown is placed before its own effect on the clip length. A numeric event stays at its playback second when the source slows. Check both the intended source action and the event after a speed change.
+
+## Plan local takes
+
+Run `agentic-screencast voices --plan cast.json` on the supplied [take sheet](../example/staging/cast.json). The command reads local files only. It reports each cue's ID, speaker, performance key, relative WAV path and status. Missing recordings are work to schedule. A malformed sheet or an unusable excerpt fails validation. The command neither records voices nor sends words to a service.
+
+```json
+{
+  "roles": {"Harbour": "dispatch-v1", "Hilltop": "keeper-v1"},
+  "cues": [
+    {"id":"call","at":0.2,"speaker":"Harbour","text":"{{include: passages.md#signal}}"},
+    {"id":"reply","at":"@call.end - 0.1","speaker":"Hilltop","text":"Yes.","direction":"Softly."}
+  ]
+}
+```
+
+- Use a short, versioned label for each approved profile. A relative JSON file containing that mapping can replace the inline `roles` object across sheets. Keep credentials and provider configuration out of these files. Bump the label if the underlying performance changes.
+- A performance depends on the speaker, profile label, resolved words and direction. Moving an interval or editing its mix or caption preserves that performance. A passage used for a take becomes one utterance. Use only the words to be spoken.
+- Supply authorized WAVs at `takes/<key>.wav` or map each exact key to an existing file in `recordings` in the sheet. Paths inside a sheet are relative to its directory. Keep distinct performances in distinct files. Preserve old takes for later reuse. Run the plan again to check the selected recordings.
+- Set `events: {{takes: cast.json}}` among the scene fields before the first paragraph. The sheet supplies the whole event list. Use numeric seconds and references to cues in that sheet, including caption boundaries. For beat anchors, silent events or an additional named effect mixed with recordings, write the ordinary event list directly. For a noise at the start of the reply, use a scene `sfx` anchored to `@reply`. Omit `audio: false` to hear the mix.
+- For programmatic use, import `planTakes`, `takeSheetSchema` and the `TakeSheet` type from `agentic-screencast/compiler`. Use `parseSource` for the final check across sheets. Check the chosen language and keep profiles, notes and private recordings local.
 
 ## Overlap voices
 
@@ -137,6 +246,12 @@ Keep a library of named sprite descriptions in a shared page module. For a loade
 | Camera and depth | `camera(t, keys, canvas, depth)` returns a placement. Keys are increasing `[second, centreX, centreY, zoom]` with fractional centres and positive zoom. | Share the same keys across layers. Depth 1 follows the camera, a fraction gives parallax and 0 keeps titles fixed relative to that camera. Keep the outer scene camera still with `zoom: 1` and `spotFrom: none` when the page owns framing. |
 | Follow a subject | `followSubject(points, {from, to})` gives camera keys from observations `{t,x,y,w,h}`. | Use fractional centres and extents and a common timebase. Adjust `fill` and `maxZoom`. An empty interval of observations gives a wide view. |
 | Light | `light(ctx, {x:300,y:120,radius:100,color:"#ffd780",opacity:0.4})` | Paint in layer order. On HTML pass a dedicated element, as the helper sets its background and opacity. |
+
+## Switch frames and correct a voice
+
+Load transparent images before capture. Choose a frame or a reusable pose with `timeline.sequence(t, "flight", poses)`. It returns the original item from a nonempty array. The interval can also be `{start:1,end:2}`. Items get equal spans, holding the first and last outside the interval. Use separate intervals for unequal holds. Compute the pose once for the current tick and draw it in each view with that view's camera. A reverse seek must reproduce both pictures.
+
+For a local voice event lasting at least 0.22 seconds, `timeline.mouth(t, "reply", [{start:0.14,end:0.22,open:0}])` closes the mouth during that part of the line. Corrections begin at the inclusive start and stop before the end, measured from the event's start. Keep them ordered and disjoint within the selected take. Use openings from zero to one. The measured envelope resumes between edits. Recheck corrections after trimming. The level cannot identify phonemes.
 
 ## Use the same timing outside the film
 

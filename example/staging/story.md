@@ -7,6 +7,7 @@ data: {"parcel":"K7","receiver":0.77}
 
 ## route · page
 page: route.html
+pageVertical: route.html
 duration: 4
 fade: none
 spotFrom: none

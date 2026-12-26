@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, existsSync, lstatSync, mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, lstatSync } from "node:fs";
 import { resolve, basename, dirname } from "node:path";
 import { createHash } from "node:crypto";
 import type { Browser } from "playwright";
@@ -10,7 +10,8 @@ import { stageFrame } from "./scene-stage.js";
 import { layerSafe } from "./part-label.js";
 import { resolveTheme } from "./theme.js";
 import { fontFaceCss } from "./fonts.js";
-import { placeFiles } from "./place-files.js";
+import { stageFrames, type FrameMove } from "./frame-output.js";
+import { alignSample, cueChanges, type FrameStrip } from "./strip-address.js";
 
 type Plan = ReturnType<typeof planStrip>;
 export interface StripFrame {
@@ -28,7 +29,8 @@ interface Snapshot extends StripFrame {
   digest: string;
   active: StripCue[];
   warnings: string[];
-  previous?: { file: string; digest: string; changed: boolean } | null;
+  previous?: { file: string; digest: string; changed: boolean; time: number; error?: number } | null;
+  unmatched?: string;
 }
 
 const contract = "frame-strip/1";
@@ -36,36 +38,32 @@ const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex
 const manifest = (out: string) => out.replace(/\.png$/i, ".json");
 
 /** Prepare every file privately. Refuse unrelated destinations and publish the manifest last. */
-export function stripOutput(out: string, compare?: string) {
+export function stripOutput(out: string, staged: ReturnType<typeof stageFrames>, compare?: string) {
   const read = (file:string) => {
     const data = JSON.parse(readFileSync(file, "utf8"));
     if (data.contract !== contract || !Array.isArray(data.frames))
       throw new Error("Expected a frames --strip manifest: " + file);
-    return data as { frames: Snapshot[]; artifacts: Record<string,string> };
+    return data as FrameStrip & { artifacts: Record<string,string> };
   };
   const target = manifest(out);
   const dest = out.slice(0,-4) + "-frames";
   if (!lstatSync(dest).isDirectory()) throw new Error("Expected an output directory without a symlink: " + dest);
   const owned = existsSync(target) ? read(target).artifacts ?? {} : {};
-  const previous = compare ? read(compare).frames : [];
+  const previous = compare ? read(compare) : undefined;
   if (compare && resolve(compare) === target) throw new Error("Choose a different --out to keep the comparison frames.");
-  const dir = mkdtempSync(resolve(dirname(out), ".strip-"));
-  const temp = (file:string) => resolve(dir, basename(file));
-  const frameDir = resolve(dir, "frames");
-  mkdirSync(frameDir);
+  const { temp, frameDir } = staged;
   return {
     previous, frameDir, temp,
-    close() { rmSync(dir, { recursive: true, force: true }); },
     publish(frames: Snapshot[], sheets: string[], report: object) {
       const artifacts: Record<string,string> = {};
-      const moves: Parameters<typeof placeFiles>[0] = [];
+      const moves: FrameMove[] = [];
       const replace = (path: string, source?: string) => {
         const stat = lstatSync(path, {throwIfNoEntry:false});
         if (stat && !(stat.isFile() && (path === target || owned[path] === digest(readFileSync(path))))) {
           if (!source) return; // A previous frame that the author changed is now theirs.
           throw new Error("Choose a different --out to keep existing material: " + path);
         }
-        if (stat || source) moves.push({ source, target: path, backup: stat ? resolve(dir, ".previous-" + moves.length) : undefined });
+        if (stat || source) moves.push({ source, target: path });
       };
       for (const f of frames) {
         const source = f.file;
@@ -84,7 +82,7 @@ export function stripOutput(out: string, compare?: string) {
       const json = JSON.stringify({ ...report, artifacts }, null, 1);
       writeFileSync(temp(target), json + "\n", { mode: 0o600 });
       replace(target, temp(target));
-      placeFiles(moves);
+      staged.publish(moves);
       console.log(json);
     },
   };
@@ -129,11 +127,29 @@ export async function publishStrip(browser: Browser, pitch: Pitch, plan: Plan, s
       if (!captions.some(o => scheduled.includes(words(o.text!)) || words(o.text!).includes(scheduled)))
         warnings.push("caption not observed: " + cue.id);
     }
-    const before = output.previous.find(row => row.scene === frame.scene && Math.abs(row.at - frame.at) < 1e-8);
     const png = digest(readFileSync(frame.file));
-    return { ...frame, digest: png, active, warnings, ...(options.compare ? { previous: before
-      ? { file: before.file, digest: before.digest, changed: png !== before.digest } : null } : {}) };
+    return { ...frame, digest: png, active, warnings };
   });
+  const earlier = output.previous;
+  if (earlier && options.compare) {
+    const current: FrameStrip = {contract, fps, cues:plan.cues, frames};
+    const folder = resolve(options.compare.replace(/\.json$/i, "") + "-frames");
+    for (const frame of frames) {
+      const match = options.align && alignSample(current,earlier,frame);
+      const before = match ? match.status === "matched" ? match.frame : undefined :
+        earlier.frames.find(row => row.scene === frame.scene && Math.abs(row.at-frame.at)<1e-8);
+      if (!before) {
+        frame.previous = null;
+        frame.unmatched = match && match.status !== "matched" ? match.reason : "No matching time";
+        continue;
+      }
+      const file = resolve(folder, basename(before.file));
+      if (!lstatSync(folder).isDirectory() || !lstatSync(file).isFile() || !file.endsWith(".png"))
+        throw new Error("Keep the original strip and its sibling frame directory together.");
+      frame.previous = {file, digest:before.digest, time:before.time, changed:frame.digest!==before.digest,
+        ...(match?.status==="matched" && {error:match.error})};
+    }
+  }
   const unsampled = plan.cues.filter(c => c.start < plan.to && (c.end > plan.from || c.start >= plan.from)
     && !frames.some(f => onFrame(c, f, fps)));
   const sheets: string[] = [];
@@ -259,7 +275,8 @@ export async function publishStrip(browser: Browser, pitch: Pitch, plan: Plan, s
         }
         line(tile, sec(row.time) + "    " + row.scene + "    #" + row.frame, "--ink", 18);
         line(tile, sec(row.at) + " / " + sec(row.duration) + (row.source !== undefined ? "   clip " + sec(row.source) : ""), "--mut");
-        if (comparison) line(tile, !row.previous ? "No matching time" : row.previous.changed ? "PNG changed" : "Same PNG", "--acc");
+        if (comparison) line(tile, !row.previous ? row.unmatched! : "Before " + sec(row.previous.time) +
+          (row.previous.changed ? " · PNG changed" : " · Same PNG"), "--acc");
         for (const j of row.joins) line(tile, j.from + " → " + j.to + "   " + j.kind + " " + sec(j.duration), "--acc");
         for (const c of row.active.slice(0, 5))
           line(tile, (c.speaker ?? c.kind) + "   " + (c.text ?? c.id), c.kind === "caption" ? "--acc" : "--acc2");
@@ -273,6 +290,7 @@ export async function publishStrip(browser: Browser, pitch: Pitch, plan: Plan, s
   }
   const report = { contract, sheet: out, sheets, manifest: manifest(out), timebase, fps, width, height, safe, inspect,
     estimated, audio: pitch.audio !== false, ...plan, frames, unsampled,
+    ...(earlier && {alignment:options.align ?? "time", cueChanges:cueChanges(earlier.cues,plan.cues)}),
     scope: "Scene samples before assembly. No final transitions, mix, frame interpolation or film-wide layers. Bounds only cover marked objects and caption boxes. Cue timing describes duration. Unrecorded beats and dependent starts are estimates. Clip seeks approximate source frames." };
   output.publish(frames, sheets, report);
 }

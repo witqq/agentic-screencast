@@ -13,7 +13,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { KindSpec, Provider } from "./types.js";
 import type { Film, RawScene } from "../source.js";
@@ -55,25 +55,40 @@ const report: KindSpec = {
  * только ESM-экспорт, и `require.resolve` его не видит, поэтому каталог ищется подъёмом по
  * `node_modules`, а вход — по полю `exports` его манифеста.
  */
-function compilerEntry(filmDir: string): string {
+export function resolveReport(filmDir: string, packageRoot?: string): { root: string; entry: string } {
+  const required = JSON.parse(readFileSync(join(PRODUCT_ROOT, "package.json"), "utf8")).peerDependencies["agentic-report"];
+  const install = "npm install --save-dev --save-exact agentic-report@" + required;
+  function compiler(root: string) {
+    const manifest = join(root, "package.json");
+    if (!existsSync(manifest)) throw new SourceError(msg("report.noCompiler", { install }));
+    const pkg = JSON.parse(readFileSync(manifest, "utf8"));
+    if (pkg.version !== required) {
+      throw new SourceError(msg("report.compilerVersion", { version: pkg.version ?? "?", install }));
+    }
+    const dot = pkg.exports?.["."];
+    const rel = typeof dot === "string" ? dot : dot?.import;
+    if (pkg.name !== "agentic-report" || typeof rel !== "string" || !rel || !existsSync(join(root, rel))) {
+      throw new SourceError(msg("report.noCompiler", { install }));
+    }
+    return { root, entry: join(root, rel) };
+  }
+  if (packageRoot !== undefined) {
+    const selected = compiler(resolve(packageRoot));
+    const local = resolve(filmDir, "node_modules", "agentic-report");
+    if (existsSync(local) && realpathSync(local) !== realpathSync(selected.root)) {
+      compiler(local);
+      throw new SourceError(msg("report.conflict", { local }));
+    }
+    return selected;
+  }
   for (const start of [resolve(filmDir), PRODUCT_ROOT]) {
     for (let dir = start; ; dir = dirname(dir)) {
-      const manifest = join(dir, "node_modules", "agentic-report", "package.json");
-      if (existsSync(manifest)) {
-        const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { version?: string; exports?: Record<string, { import?: string } | string> };
-        const version = /^(\d+)\.(\d+)\.\d+(?:\+[0-9A-Za-z.-]+)?$/u.exec(pkg.version ?? "");
-        if (!version || Number(version[1]) < 1) {
-          throw new SourceError(msg("report.compilerVersion", { version: pkg.version ?? "?" }));
-        }
-        const dot = pkg.exports?.["."];
-        const rel = typeof dot === "string" ? dot : dot?.import;
-        if (!rel) throw new SourceError(msg("report.noCompiler"));
-        return join(dirname(manifest), rel);
-      }
+      const root = join(dir, "node_modules", "agentic-report");
+      if (existsSync(root)) return compiler(root);
       if (dirname(dir) === dir) break;
     }
   }
-  throw new SourceError(msg("report.noCompiler"));
+  throw new SourceError(msg("report.noCompiler", { install }));
 }
 
 /**
@@ -85,7 +100,7 @@ const SCENE_DEFAULTS = { topbar: false, review: false, schemeToggle: false, them
 
 export interface ReviewedComposition {id:string; cues:Array<Record<string,string>>}
 export async function reviewCompositions(dir: string, fields: Record<string,string|undefined>): Promise<ReviewedComposition[]> {
-  const compiler = await import(pathToFileURL(compilerEntry(dir)).href);
+  const compiler = await import(pathToFileURL(resolveReport(dir).entry).href);
   const input = resolve(dir, fields.report!);
   const { structure } = await compiler.inspectReport({ input, format: "single-file" });
   const all: ReviewedComposition[] = structure.compositions ?? [];
@@ -122,7 +137,7 @@ export const reportProvider: Provider = {
   page: (scene: RawScene, outDir: string, film: Film): string => {
     const input = resolve(film.dir ?? ".", String(scene.fields.report ?? ""));
     if (!existsSync(input)) throw new SourceError(msg("report.notFound", { id: scene.id, path: input }));
-    const entry = compilerEntry(film.dir ?? ".");
+    const { entry } = resolveReport(film.dir ?? ".");
     // Компилятор читает исходник по его настоящему пути: от имени файла зависят цели камеры.
     // Умолчания панели передаются отдельно; собственные метаданные автора остаются сильнее.
     const output = join(outDir, `${scene.id}.html`);

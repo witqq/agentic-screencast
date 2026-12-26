@@ -3,7 +3,10 @@ import { anchorSeconds } from "./spotlight.js";
 type Moments = typeof anchorSeconds;
 export interface BoundCue { at: number; composition: string; action: string; target: string }
 declare global { interface Window { __scBoundCues?: BoundCue[] } }
-interface CompositionControl { anchors(id?: string): string[]; bind(resolve: (anchor: string) => number, id?: string): void }
+interface CompositionControl {
+  anchors(id?: string): string[];
+  bind(resolve: (anchor: string) => number, id?: string, whole?: boolean): void;
+}
 export type SceneInspection = "bindings" | "frame" | "camera-invalid";
 export type SceneMountIssue =
   | { reason: "camera-target-missing"; target: string }
@@ -37,7 +40,8 @@ function installReportComposition(moment: Moments, scope: typeof selectedComposi
     const control = host.__reportComposition;
     const selected = raw as { target?: string };
     const target = control && selected.target ? document.querySelector(selected.target) : null;
-    mount(target?.matches('[data-semantic="composition"]') ? {...selected, __compositionFrame: true} : raw);
+    const whole = target?.matches('[data-semantic="composition"]') === true;
+    mount(whole ? {...selected, __compositionFrame: true} : raw);
     if (!control || inspection === "camera-invalid") return;
     if (selected.target && !target) {
       if (inspection) return { reason: "camera-target-missing", target: selected.target };
@@ -70,7 +74,7 @@ function installReportComposition(moment: Moments, scope: typeof selectedComposi
         const time=times.get(anchor);
         if(time===undefined) throw new Error(`Unbound report composition cue: ${anchor}`);
         return time;
-      }, id);
+      }, id, whole);
     } catch (error) {
       if (!inspection) throw error;
       return { reason: "report-timing-invalid", detail: (error as Error).message };

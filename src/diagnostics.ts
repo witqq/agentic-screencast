@@ -29,6 +29,8 @@ export async function checkCodePage(file:string) {
   } finally { await browser.close(); }
 }
 
+export { inspectTrack, type TrackExpectation, type TrackFinding } from "./strip-observation.js";
+
 function inspect(name:string,args:string[]) {
   const result = spawnSync(process.execPath,[fileURLToPath(new URL(name+".js",import.meta.url)),...args],
     {encoding:"utf8",maxBuffer:32*1024*1024});

@@ -9,6 +9,7 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CSS, RUNTIME } from "./styles.js";
+import { PASSAGE_CSS } from "./passage.js";
 import { SlideBody, type Grid } from "./Slide.js";
 import { DEVICE_CSS } from "../../device.js";
 import type { Film, Slide } from "../../source.js";
@@ -30,7 +31,7 @@ const esc = (s: string): string =>
  */
 const CONTENT = ".chain .node, .cols .col, .huge, .quote, .chapter-title, .chapter-body, .hero-title, .step, "
   + ".feat, .tl-item, .ctr, .code, .photo, .shot-img, .outro-title, .chart-bar, .chart-path, .ba-frame, .px-panel, .pv-cv, .pv-src, "
-  + ".card-word, .tc-name, .lay-panel, .bento-cell";
+  + ".card-word, .tc-name, .lay-panel, .bento-cell, .passage p";
 
 /**
  * Фон страницы: слои тихой сетки и холст живого фона. Какой из них виден,
@@ -130,8 +131,9 @@ export function buildSlide(scene: Slide, outDir: string, film?: Film): string {
   // Язык страницы — язык ролика: от него зависят переносы и типографика,
   // и «ru» навсегда было бы решением инструмента за автора.
   // Сетка идёт ПЕРЕД темой: тема вправе перебить и её.
+  const passage = scene.kind === "passage";
   const html = page(scene.title ?? "", body, elements,
-    gridCss(grid) + themeCss(film), film?.lang ?? "en", scene.background, scene.align,
+    gridCss(grid) + (passage ? PASSAGE_CSS : "") + themeCss(film), film?.lang ?? "en", passage ? "none" : scene.background, scene.align,
     // Хореография и жизнь элементов — свойства страницы: их читает её скрипт.
     { alive: scene.alive, glow: scene.glow, ease: scene.ease, wave: scene.wave, pace: scene.pace,
       stagger: scene.stagger === undefined ? undefined : String(scene.stagger) });

@@ -6,6 +6,11 @@ Search by an English or Russian phrase. Read the matching decision and open only
 
 Film craft 58, 59, 36, 9, 43.
 
+## passages · читка, раскадровка, диалоги, фрагменты, главы, storyboard, reading, includes
+
+[Share a named passage](../../../docs/staging.md#share-markdown) between illustrated pages, narration and an interactive view. Group complete scenes in an included part. Check the breaks and the player's controls on a phone. See `example/staging/reading.md`.
+Film craft 58, 9.
+
 ## page · своя графика, authoring, модель, custom graphic, авторская сцена
 
 When the shape carries the idea, keep a landmark in the page and draw the changing part with renderAt(t, timeline). Use a real take to demonstrate observed behaviour. See docs/directed-scenes.md for the scene clock.
@@ -17,12 +22,12 @@ Film craft 21, 25, 54, 19, 46.
 
 ## strip · монтажная лента, раскадровка, кадры, сравнение, preview, frames, compare, safe area
 
-Inspect the [source strip](../../../docs/staging.md#inspect-the-strip) before export. Sample each side of a join, then use a narrower window for contact or a brief caption. Keep production cues private.
+Inspect the [source strip](../../../docs/staging.md#inspect-the-strip) before export. Sample each side of a join, then use a narrower window for contact or a brief caption. Keep production cues private. To [follow a comment after retiming](../../../docs/staging.md#review-a-change), compare by event, find the source and check contact in the new frame.
 Film craft 9, 31, 58.
 
 ## events · события, диалог, голоса, синхронизация, overlap, cue, local WAV, SFX
 
-Use [parallel intervals](../../../docs/staging.md#schedule-events) for simultaneous actions. Keep local recordings separate even when they share one caption.
+Use [parallel intervals](../../../docs/staging.md#schedule-events) for simultaneous actions. Keep local recordings separate even when they share one caption. [Plan local takes](../../../docs/staging.md#plan-local-takes) by role and direction. Check which WAVs need recording.
 Film craft 16, 34, 61.
 
 ## animation · анимация, позы, якоря, передача, взгляд, рот, свет, DOM, Canvas, transfer, sprite, lip sync, parallax

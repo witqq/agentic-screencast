@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -15,7 +15,7 @@ function tone(file: string, hz: number) {
     `sine=frequency=${hz}:duration=0.6`, file]);
 }
 
-test("delivery checks the transition recording and the page selected for this format", () => {
+test("delivery checks indirect scene parts, the transition recording and the page selected for this format", () => {
   const dir = mkdtempSync(join(tmpdir(), "sc-delivery-inputs-"));
   const options = { cwd: dir, encoding: "utf8" as const, env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, "cache") } };
   const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], options);
@@ -23,7 +23,11 @@ test("delivery checks the transition recording and the page selected for this fo
     writeFileSync(join(dir, "story.md"), '# Selection\ntitle.ru: Выбор\nlang: en\nvoice: {"engine":"stub"}\nframe: {"width":320,"height":180,"fps":10}\n'
       + 'music: {"file":"music.wav"}\nmusic.ru: {"file":"music-ru.wav"}\n\n'
       + '## first · page\npage: wide.html\npageVertical: phone.html\npageVertical.ru: telefon.html\nduration: 1\n\n'
-      + '## next · page\npage: wide.html\npageVertical: telefon.html\nduration: 1\ntransition: {"kind":"cut","sound":"hit.wav"}\n');
+      + '{{include: parts/index.md}}\n');
+    mkdirSync(join(dir, "parts"));
+    writeFileSync(join(dir, "parts/index.md"), "{{include: parts/next.md}}\n");
+    const next = '## next · page\npage: wide.html\npageVertical: telefon.html\nduration: 1\ntransition: {"kind":"cut","sound":"hit.wav"}\n';
+    writeFileSync(join(dir, "parts/next.md"), next);
     const page = (heading: string) => '<!doctype html><meta charset="utf-8">'
       + '<style>body{margin:0;min-height:100vh;background:linear-gradient(90deg,#f4f4f4 75%,#196583 75%)}'
       + 'h1{margin:0;position:absolute;inset:30% auto auto 25%;font:56px sans-serif}</style>'
@@ -46,6 +50,12 @@ test("delivery checks the transition recording and the page selected for this fo
     assert.equal(current.status, 0, current.stderr);
     const localized = run("delivery", "--out", "portrait.mp4");
     assert.equal(localized.status, 0, localized.stderr);
+    // Unchanged root, scene IDs and media. Only the nested timing differs.
+    writeFileSync(join(dir, "parts/next.md"), next.replace("duration: 1", "duration: 2"));
+    const edited = run("delivery", "--out", "demo.mp4");
+    assert.equal(edited.status, 1, edited.stderr);
+    assert.match(edited.stderr, /Changed scene input: parts\/next\.md/);
+    writeFileSync(join(dir, "parts/next.md"), next);
     // Only the editorial check rereads credits. Both modes must still
     // honor any blocking warnings already present in the build report.
     writeFileSync(join(dir,"CREDITS.md"),credits);

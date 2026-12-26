@@ -1,15 +1,15 @@
 // Copy editable examples once, then build their reusable preview assets.
 import { mkdirSync, existsSync, cpSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { resolveReport } from 'agentic-screencast/compiler';
 import { chromium } from 'playwright';
-const entry = fileURLToPath(import.meta.resolve('agentic-report'));
-const root = resolve(dirname(entry), '../..');
+const { root, entry } = resolveReport(process.cwd());
 const { buildReport } = await import(pathToFileURL(entry).href);
 mkdirSync('reports', {recursive:true}); mkdirSync('assets', {recursive:true});
 for (const name of ['first-edit','theme-color','change-event']) {
  const original=resolve(root,'examples',`directed-${name}`), target=resolve('reports',name);
- if (!existsSync(original)) throw new Error('Install agentic-report@1.1.0 to use the packaged directed-composition examples.');
+ if (!existsSync(original)) throw new Error('Install the current agentic-report package to use the packaged directed-composition examples.');
  if (!existsSync(target)) cpSync(original,target,{recursive:true});
  await buildReport({input:resolve(target,'report.md'),output:resolve('assets',`${name}.html`)});
 }

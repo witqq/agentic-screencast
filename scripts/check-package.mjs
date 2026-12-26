@@ -31,6 +31,13 @@ const required = [
   "example/staging/route.html",
   "example/staging/crossing.html",
   "example/staging/story.md",
+  "example/staging/reading.md",
+  "example/staging/dispatch.md",
+  "example/staging/passages.md",
+  "example/staging/ferry.svg",
+  "example/staging/cast.json",
+  "example/staging/filmed.md",
+  "example/staging/show.md",
   "example/shorts/README.md",
   "docs/knowledge.md",
   "docs/directed-scenes.md",
@@ -152,6 +159,8 @@ function checkInstallation(consumer, tarball, candidate) {
   if (capture !== "function function") throw new Error("installed capture API is unavailable");
   writeFileSync(resolve(consumer, "page.mts"), `import { createPageTimeline, type AuthoredPageTimeline } from "agentic-screencast/page";
 const page: AuthoredPageTimeline = createPageTimeline(8, undefined, [{id:"travel",start:1,end:3}]);
+if (page.sequence(2,"travel",["a","b"]) !== "b" ||
+  page.mouth(2,"travel",[{start:1,end:1.5,open:1}]) !== 1) throw Error("Timeline edits unavailable");
 const parcel = page.transfer(2, "travel", {x:0,y:0}, {x:10,y:0}, {arc:4});
 if (parcel.x !== 5 || parcel.y !== -4 || parcel.owner !== "flight") throw Error("Page transfer unavailable");
 if (page.progress(4, 2, 6) !== 0.5) throw Error("Page timing unavailable");
@@ -172,6 +181,11 @@ if (position.time !== 1) throw Error("Directed replay unavailable");`);
   const staged = JSON.parse(execFileSync(binary, ["build",resolve(installed,"example/staging/story.md"),"--check"],{cwd:consumer,encoding:"utf8"}));
   if (staged.audio || staged.scenes.length !== 2 || staged.scenes.some(s => s.events !== 2))
     throw new Error("Installed event example is unavailable");
+  const read = JSON.parse(execFileSync(binary, ["build",resolve(installed,"example/staging/reading.md"),"--check"],{cwd:consumer,encoding:"utf8"}));
+  const planned = JSON.parse(execFileSync(binary, ["voices","--plan",resolve(installed,"example/staging/cast.json")],{cwd:consumer,encoding:"utf8"}));
+  if (read.audio || read.scenes.map(s=>s.id).join()!=="departure,signal,answer,route" ||
+    planned.map(t=>t.id).join()!=="signal,answer" || planned.some(t=>t.status!=="missing"))
+    throw new Error("The installed reading and take sheet must work without Report or a voice service");
   execFileSync(binary, ["new", "pitch", "--cinematic", "--no-defaults"], { cwd: consumer });
   const starter = JSON.parse(execFileSync(binary, ["build","story.md","--check"], { cwd: consumer, encoding: "utf8" }));
   if (starter.voice.engine !== "stub") throw new Error("Installed starter selected a real voice");

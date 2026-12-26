@@ -45,9 +45,9 @@ A line of the scenario names the subject when the narration reaches it. The came
 `spotlight` can dim everything else, read a wide row along its length, or leave the camera wide and highlight one number. A loupe, hand-drawn mark or held frame serves a different kind of detail; the film chooses the one the viewer needs.
 ::::::
 
-::::::section{title="Slides that never stand still" id="slides" nav="Slides"}
+::::::section{title="Give the viewer time to read" id="slides" nav="Slides"}
 :::lead
-31 slide kinds give different evidence its own form; a slide is drawn at the scene's time, so a frame can be reproduced.
+Choose from 32 slide kinds. Hold an illustration while the viewer reads, or reveal a process one step at a time.
 :::
 
 ::::cards
@@ -59,6 +59,9 @@ A chart reads CSV data and highlights its peak; a counter lands on a sourced num
 :::
 :::card{title="A mechanism or a change"}
 Code types in place and a chain draws the hand-off from scenario to MP4; before-and-after images share one divider, and a saved page can respond to the scene clock.
+:::
+:::card{title="An illustrated page"}
+The [reading example](https://github.com/witqq/agentic-screencast/blob/main/example/staging/reading.md) keeps the ferry and its story together in a named Markdown passage. Add a paragraph and check the page breaks before exporting.
 :::
 ::::
 
@@ -82,7 +85,7 @@ The examples on this page play silently; their captions carry the point without 
 
 :::
 
-For dialogue, `events` can start two local WAV recordings together and hold a single subtitle across both lines. A sound effect can follow the end of an action when you move it.
+For dialogue, `events` can start two local WAV recordings together and hold a single subtitle across both lines. A sound effect can follow the end of an action when you move it. Run `npx agentic-screencast voices --plan cast.json` to see which local takes are missing before recording.
 
 If an OpenAI transcript is missing or differs from the script, the build flags the beat and keeps the usable recording. Listen to that beat before delivery.
 ::::::
@@ -111,7 +114,7 @@ The frame can reserve space for a feed's controls or use even margins in a messe
 The checks are tied to the film's actual material:
 
 1. A scenario linter names risks such as overlapping text, a static page or a cropped focus before rendering.
-2. Before export, `npx agentic-screencast frames --strip` samples the film. Inspect a scene or a shorter interval in a labelled sheet and check the timing in JSON. A join shows each side separately. Sound cues tell you when audio should play.
+2. Before export, `npx agentic-screencast frames --strip --out before.png` samples the film. Inspect a scene or a shorter interval in a labelled sheet and check the timing in JSON. A join shows each side separately. Sound cues tell you when audio should play. After changing the timing, run `npx agentic-screencast frames --strip --compare before.json --align events --out after.png` to follow the same action by name.
 3. The build report compares scene timing, encoded video and audio, chapter cues and measured sound; it names overflow, cut text and small portrait labels.
 
 Sampled frames cannot establish smooth motion or the final mix. A viewer can judge whether the story comes through.
