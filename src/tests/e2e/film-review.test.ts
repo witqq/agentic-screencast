@@ -165,11 +165,10 @@ duration: 3
 overlay: {"titles":[{"at":0.1,"text":"Next step","style":"slam","hold":2.5}]}
 `);
   run("build","--details", "--format", "vertical", "--out", "demo.mp4");
-  const blind = run("review", "--film", "demo.mp4", "--audience");
-  assert.match(blind, /42/);
-  assert.match(blind, /Today we shipped orders/);
-  assert.match(blind, /The board/);
-  assert.match(blind, /Next step/);
+  const entries: { channel: string; text: string }[] = JSON.parse(run("review", "--film", "demo.mp4", "--audience", "--json")).entries;
+  const textOf = (channel: string) => entries.filter(e => e.channel === channel).map(e => e.text).join(" ");
+  assert.equal(textOf("caption"), "Today we shipped orders.");
+  assert.match(textOf("screen"), /42.*The board.*Next step/u);
 });
 
 test("matching a recording does not transcribe its words or conflate quiet with the script", () => {

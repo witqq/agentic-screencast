@@ -77,8 +77,17 @@ test("a streamed composition mixes local accents and preserves the graded pictur
   const frames: Buffer[] = [];
   for await (const frame of readFrames(output, shot)) frames.push(frame);
   assert.equal(frames.length, 10);
-  const [red, green, blue, alpha] = frames[0];
-  assert.ok(red > 40 && red < 100 && Math.abs(red - green) < 3 && Math.abs(red - blue) < 3 && alpha === 255);
+  // Red at zero saturation has BT.601 luma 0.299 × 255. A single corner
+  // pixel can differ by several levels after scaling and the YUV round trip.
+  const grey = Math.round(0.299 * 255);
+  for (const frame of frames) {
+    for (let i = 0; i < frame.length; i += 4) {
+      assert.equal(frame[i + 3], 255);
+      const rgb = frame.subarray(i, i + 3);
+      assert.ok(Math.max(...rgb) - Math.min(...rgb) <= 5, `unexpected tint: ${rgb.join(",")}`);
+      assert.ok(rgb.every(channel => Math.abs(channel - grey) <= 5), `expected grey, got ${rgb.join(",")}`);
+    }
+  }
 });
 
 test("a truncated stream or invalid frame fails without leaving an MP4", async t => {

@@ -1,11 +1,10 @@
 // Поставка: что лежит в пакете, хеш исходников, запуск из чужого каталога.
 // Проверки этого класса выполняются по порядку при импорте модуля; итог печатает suite.ts.
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { sourceFiles, SOURCE_ROOT } from "../../self-hash.js";
-import { HERE, run, jsonSuffix, moduleSpecifiers, check, ENTRY } from "./common.js";
+import { HERE, run, jsonSuffix, moduleSpecifiers, check, EXAMPLE } from "./common.js";
 
 // 6. Продукт самодостаточен: ни одной ссылки за пределы каталога.
 // Звук ролика называет сценарий, а инструмент его только сводит: в поставке нет
@@ -136,33 +135,28 @@ await check("поставка содержит всё, что продукт и�
 // Проверяются оба наблюдения: режим собранной точки входа и настоящий
 // запуск через ссылку из каталога, который инструменту не принадлежит.
 await check("инструмент запускается как команда из чужого каталога", () => {
-  if (!existsSync(ENTRY)) return "нет собранной точки входа";
-  const mode = statSync(ENTRY).mode & 0o111;
+  const { bin } = JSON.parse(readFileSync(resolve(HERE, "package.json"), "utf8"));
+  const entry = resolve(HERE, bin["agentic-screencast"]);
+  if (!existsSync(entry)) return "нет собранной точки входа";
+  const mode = statSync(entry).mode & 0o111;
   if (mode === 0) return "у собранной точки входа нет права на исполнение";
 
   const dir = mkdtempSync(join(tmpdir(), "slidecast-bin-"));
   try {
     const link = join(dir, "agentic-screencast");
-    symlinkSync(ENTRY, link);
+    symlinkSync(entry, link);
     // Запуск идёт ИМЕНЕМ команды через PATH и из чужого рабочего каталога:
     // так его и зовёт потребитель. Прямой вызов файла тем же node ничего
     // бы не различал — он работает и без права на исполнение.
-    const r = spawnSync("/bin/sh", ["-c", "agentic-screencast paths"], {
-      cwd: dir, encoding: "utf8", env: { ...process.env, PATH: `${dir}:${process.env.PATH ?? ""}` },
-    });
-    if (r.status !== 0) return `запуск через ссылку не отработал: ${(r.stderr || "").slice(0, 160)}`;
-    const paths = JSON.parse(r.stdout) as Record<string, string>;
-    // Каталог данных обязан считаться от рабочего каталога, а не от места
-    // инструмента: иначе это не команда, а файл, привязанный к своему месту.
-    // Пути сравниваются по НАСТОЯЩЕМУ расположению: на macOS временный
-    // каталог лежит за символической ссылкой, и сравнение как есть
-    // покраснело бы на верном поведении.
-    // Каталог данных ещё не создан — он появляется при первой сборке,
-    // поэтому сравниваем его РОДИТЕЛЯ с настоящим расположением
-    // временного каталога.
-    const home = resolve(paths.home ?? "");
-    if (realpathSync(dirname(home)) !== realpathSync(dir)) {
-      return `каталог данных не от рабочего каталога: ${paths.home}`;
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${dir}:${process.env.PATH ?? ""}` };
+    delete env.AGENTIC_SCREENCAST_HOME;
+    const r = run("agentic-screencast", ["build", join(EXAMPLE, "story.md"), "--check"], { cwd: dir, env });
+    if (r.status !== 0) return `запуск через ссылку не отработал: ${r.error?.message ?? r.stderr.slice(0, 160)}`;
+    // Сценарий и команда находятся вне рабочего каталога. Публичный build --check
+    // сообщает путь вывода до создания каталога данных. Учитываем симлинк /tmp на macOS.
+    const { out } = JSON.parse(r.stdout);
+    if (!out || dirname(out) !== join(realpathSync(dir), ".agentic-screencast")) {
+      return `каталог данных не от рабочего каталога: ${out}`;
     }
     return true;
   } finally {

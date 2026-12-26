@@ -14,6 +14,7 @@ import { assembleVideo, timeline } from "../../assemble.js";
 import { parseFade } from "../../source.js";
 import { recordingPath } from "../../voice/recorded.js";
 import { resolveTheme } from "../../theme.js";
+import { childFailure } from "../support.js";
 
 const require = createRequire(import.meta.url);
 const ffmpeg = require("ffmpeg-static") as string;
@@ -215,9 +216,9 @@ test("the timeline overlaps scenes by their transitions", () => {
   assert.equal(t.total, (60 + 50 + 40 - 16 - 10) / 20);
 });
 
-/** Первый момент, где звук громче порога. */
-function onset(file: string): number {
-  const raw = execFileSync(ffmpeg, ["-loglevel", "error", "-i", file, "-f", "f32le", "-ac", "1", "-ar", "8000", "-"],
+/** Первый момент, где сигнал в выбранной полосе громче порога. */
+function onset(file: string, filter: string): number {
+  const raw = execFileSync(ffmpeg, ["-loglevel", "error", "-i", file, "-af", filter, "-f", "f32le", "-ac", "1", "-ar", "8000", "-"],
     { maxBuffer: 64 * 1024 * 1024 });
   const s = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
   for (let i = 0; i < s.length; i++) if (Math.abs(s[i]!) > 0.05) return i / 8000;
@@ -229,14 +230,13 @@ test("a film with transitions across a slide, a page and a clip keeps its length
     const dir = mkdtempSync(join(tmpdir(), "sc-trans-film-"));
     const recs = join(dir, "recs");
     mkdirSync(recs);
-    // Речь третьей сцены — запись с шумом с первого отсчёта: по её началу видно,
-    // где в ролике зазвучала сцена.
+    // Два тона и широкополосный шум позволяют отличить начало каждой реплики в готовом AAC.
     const line = "The clip arrives through an opening circle.";
-    execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "anoisesrc=d=1.5:a=0.5", "-ar", "48000", "-ac", "1",
+    execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "anoisesrc=d=1.5:a=0.5:seed=3", "-ar", "48000", "-ac", "1",
       recordingPath(line, { engine: "recorded", dir: recs })]);
-    for (const quiet of ["The film opens on a chapter.", "A page follows on a cube."]) {
-      execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "1.2",
-        recordingPath(quiet, { engine: "recorded", dir: recs })]);
+    for (const [words, hz] of [["The film opens on a chapter.", 220], ["A page follows on a cube.", 770]] as const) {
+      execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", `sine=f=${hz}:r=48000:d=1.2`,
+        recordingPath(words, { engine: "recorded", dir: recs })]);
     }
     execFileSync(ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", `testsrc2=size=${w}x${h}:rate=10:duration=4`, join(dir, "clip.mp4")]);
     writeFileSync(join(dir, "page.html"), "<html><body style='margin:0;background:#1d4'><h1 style='font:40px sans-serif'>Page</h1></body></html>");
@@ -265,7 +265,7 @@ ${line}
 `);
     const r = spawnSync("node", [ENTRY, "build","--details", "--source", "story.md", "--out", "f.mp4"],
       { cwd: dir, encoding: "utf8", env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
-    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.status, 0, childFailure(r));
     const rep = JSON.parse(r.stdout) as { duration: number; transitions: Array<{ at: number; duration: number; renderer: string }>;
       scenes: Array<{ frames?: number; start: number; end: number }> };
     // Место сцен в ролике: первая с нуля, каждая следующая — на длину перехода раньше конца
@@ -279,9 +279,12 @@ ${line}
     const frames = rep.scenes.map((s) => s.frames!);
     const want = (frames.reduce((a, b) => a + b, 0) - 8 - 6) / 10;
     assert.ok(Math.abs(rep.duration - want) < 0.12, `${w}x${h}: film length ${rep.duration} equals the computed ${want}`);
-    // Сцена три начинается вместе со своим переходом — там же начинается её речь.
-    const third = rep.transitions[1]!.at;
-    assert.ok(Math.abs(onset(join(dir, "f.mp4")) - third) < 0.1, `${w}x${h}: speech starts with its picture at ${third}`);
+    const filters = ["bandpass=f=220:w=60:t=h", "bandpass=f=770:w=60:t=h", "highpass=f=1800,highpass=f=1800"];
+    for (const [i, at] of [0, rep.transitions[0]!.at, rep.transitions[1]!.at].entries()) {
+      assert.equal(at, rep.scenes[i]!.start);
+      const heard = onset(join(dir, "f.mp4"), filters[i]!);
+      assert.ok(Math.abs(heard - at) < 0.1, `${w}x${h}: scene ${i + 1} starts at ${at}, speech at ${heard}`);
+    }
   }
 });
 

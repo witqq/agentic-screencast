@@ -119,7 +119,7 @@ freezeAt: 2
 duration: 5
 overlay: {"camera":[{"at":0.5,"move":0.8,"hold":3,"area":[0.78,0.3,0.2,0.4]}]}
 `);
-  const r = run(dir, ["build", "story.md", "--format", "vertical", "--out", "v.mp4"]);
+  const r = run(dir, ["build", "--details", "story.md", "--format", "vertical", "--out", "v.mp4"]);
   assert.equal(r.status, 0, r.stderr.slice(-600));
   const report = JSON.parse(r.stdout) as { scenes: Array<{ id: string; reframe?: boolean }>; reframe?: unknown; look?: string };
   assert.deepEqual(report.reframe, { from: { width: 1920, height: 1080 } });
@@ -171,7 +171,7 @@ overlay: {"camera":[{"at":0.5,"move":0.8,"hold":3,"area":[0.78,0.3,0.2,0.4]}]}
 
   // Видео и остановленный кадр: эталон — кадр клипа, увеличенный до высоты 1920 (выше у видео ничего нет).
   // Сравнивается сборка без слоя поверх клипа: затенение фокуса иначе отличало бы кадр от эталона.
-  const bare = run(dir, ["build", "story.md", "--format", "vertical", "--out", "bare.mp4"], { AGENTIC_SCREENCAST_BARE: "1" });
+  const bare = run(dir, ["build", "--details", "story.md", "--format", "vertical", "--out", "bare.mp4"], { AGENTIC_SCREENCAST_BARE: "1" });
   assert.equal(bare.status, 0, bare.stderr.slice(-400));
   const bareSegs = (JSON.parse(bare.stdout) as { segments: Array<{ seg: string }> }).segments.map((s) => s.seg);
   const clipHi = join(dir, "clip-hi.png");
@@ -187,7 +187,7 @@ overlay: {"camera":[{"at":0.5,"move":0.8,"hold":3,"area":[0.78,0.3,0.2,0.4]}]}
   }
 
   // Слайды горизонтального сценария идут портретной сеткой.
-  assert.match(readFileSync(join(dir, "slides-vertical", "hero.html"), "utf8"), /720/u, "the slide is laid out on the portrait grid");
+  assert.match(readFileSync(join(dir, "slides-vertical", "hero.html"), "utf8"), /--sc-grid-w:720px/u, "the slide is laid out on the portrait grid");
 });
 
 test("the video window glides between focus areas without a jump", () => {
@@ -241,7 +241,7 @@ The number on the right edge is what this scene is about, and the words stay rea
   const tpl = resolve(DIST, "..", "templates");
   copyFileSync(join(tpl, "trailer.md"), join(dir, "trailer.md"));
   execFileSync("cp", ["-R", join(tpl, "pages"), join(dir, "pages")]);
-  const r = run(dir, ["build", "trailer.md", "--format", "vertical", "--out", "trailer.mp4"]);
+  const r = run(dir, ["build", "--details", "trailer.md", "--format", "vertical", "--out", "trailer.mp4"]);
   assert.equal(r.status, 0, r.stderr.slice(-400));
   assert.match((JSON.parse(r.stdout) as { look?: string }).look ?? "", /letterbox bars are not drawn/u);
   // Полоса каше в высоком кадре заняла бы 734 верхних строки ровной чернотой: одно-два значения яркости.

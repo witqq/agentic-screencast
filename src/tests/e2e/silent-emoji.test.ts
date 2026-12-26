@@ -38,7 +38,7 @@ title: Play ▶️ and look 👁️ 🦩
 body: No sound track at all
 duration: 2
 `);
-  const r = spawnSync("node", [ENTRY, "build", "story.md", "--out", "out.mp4"], { cwd: dir, encoding: "utf8",
+  const r = spawnSync("node", [ENTRY, "build", "story.md", "--details", "--out", "out.mp4"], { cwd: dir, encoding: "utf8",
     env: { ...process.env, AGENTIC_SCREENCAST_HOME: join(dir, ".home") } });
   assert.equal(r.status, 0, r.stderr.slice(-600));
   assert.match(r.stderr, /warning: emoji 🦩 .* a neutral circle stands in for it/);
