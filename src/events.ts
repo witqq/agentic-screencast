@@ -100,19 +100,34 @@ type Timing = { starts: number[]; ends: number[] };
 type Scene = { eventCues?: SceneEvent[]; beats: { moment?: string }[] };
 type Lookup = (name: string) => PageMoment | undefined;
 
-function namedTime(at: string, lookup: Lookup, used?: (id: string) => void) {
-  const match = reference.exec(at);
-  if (!match) throw new Error("Invalid event anchor " + at);
+function lookupTime(match: RegExpExecArray, lookup: Lookup, used?: (id: string) => void) {
+  const at = match[0];
   // A hyphenated id such as part-2 can also spell an offset. Require an
   // explicit space before '-' if both names are in use.
   const exact = match[3] === "-" && !match[2] && name.test(at.slice(1)) ? lookup(at.slice(1)) : undefined;
   const moment = lookup(match[1]!.slice(1));
   if (exact && moment) throw new Error("Ambiguous anchor " + at + ". Use a space before the offset or append +0 to the id.");
   if (exact) { used?.(at.slice(1)); return exact.start; }
-  if (!moment) throw new Error("Unknown event anchor " + at);
+  if (!moment) return undefined;
   used?.(match[1]!.slice(1) + (match[2] ?? ""));
   const base = match[2] ? moment.end : moment.start;
   return base + (match[3] === "-" ? -1 : 1) * Number(match[4] ?? 0);
+}
+
+function namedTime(at: string, lookup: Lookup, used?: (id: string) => void) {
+  const match = reference.exec(at);
+  if (!match) throw new Error("Invalid event anchor " + at);
+  const time = lookupTime(match, lookup, used);
+  if (time === undefined) throw new Error("Unknown event anchor " + at);
+  return time;
+}
+
+// A frame name can also refer to a narration moment or a recording mark.
+export function frameEventTime(at: string, events: PageEvent[]) {
+  const match = reference.exec(at);
+  if (!match || !at.startsWith("@")) return undefined;
+  const time = lookupTime(match, id => events.find(event => event.id === id));
+  return time === undefined ? undefined : checked(time, at);
 }
 
 function checked(second: number, where: string, forecast = false) {

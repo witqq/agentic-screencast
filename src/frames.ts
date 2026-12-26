@@ -34,7 +34,7 @@ import { verifyDeliveryReport } from "./delivery.js";
 import { specOf, type Pitch, type Source } from "./source.js";
 import { msg } from "./msg.js";
 import { clipDevice, frozenPage, lastVideoFrame, mediaDuration, prepareClip } from "./video-material.js";
-import { sfxTime } from "./events.js";
+import { frameEventTime } from "./events.js";
 import type { PageEvent } from "./page.js";
 import { beatsWithin } from "./mix.js";
 import { planStrip, sourceAt, stripOptions } from "./strip.js";
@@ -140,9 +140,11 @@ function previewTime(id: string, timing: SpeechTiming, duration: number, fps: nu
     const moments = film.scenes.find(scene => scene.id === id)?.beats ?? [];
     const named = atName ? moments.flatMap((beat, i) => beat.moment === atName ? [timing.starts[i]] : []) : [];
     const event = atEvent && plan ? cinematicEvent(plan, atEvent)?.at : undefined;
-    if (atName && events.some(e => atName === e.id || atName.startsWith(e.id + ".end")
-      || new RegExp("^" + e.id + "\\s*[+-]").test(atName))) {
-      try { named.push(sfxTime(atArg, events, timing, duration)); }
+    if (atName) {
+      try {
+        const candidate = frameEventTime(atArg, events);
+        if (candidate !== undefined) named.push(candidate);
+      }
       catch (error) { console.error((error as Error).message); process.exit(2); }
     }
     const time = atName ? named[0] ?? mark : event;
