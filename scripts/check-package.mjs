@@ -18,6 +18,47 @@ if (!outputRelative || outputRelative === ".." || outputRelative.startsWith(`..$
   throw new Error("package candidate output must be a child of the repository root");
 }
 
+const required = [
+  "package.json",
+  "README.md",
+  "README.ru.md",
+  "docs/reference.md",
+  "dist/cinematic.js",
+  "dist/animatic.js",
+  "example/motion/mechanism-data.md",
+  "example/technical-views/policy-story.md",
+  "example/storytelling/night.html",
+  "docs/knowledge.md",
+  "docs/directed-scenes.md",
+  "example/pages/linked.html",
+  "example/pages/call.html",
+  "example/pages/replay.html",
+  "docs/workflows.md",
+  "docs/technique-selection.md",
+  "docs/directing.md",
+  "docs/combinations.md",
+  "docs/atlas.md",
+  "dist/compiler.js",
+  "skills/agentic-screencast/references/voice.md",
+  "skills/agentic-screencast/references/topics.md",
+  "LICENSE",
+  "dist/agentic-screencast.js",
+  "dist/capture.js",
+  "dist/capture.d.ts",
+  "dist/page.d.ts",
+  "dist/page.js",
+  "dist/record-ui/index.html",
+  "dist/record-ui/index.js",
+  "example/story.md",
+  "example/agent-video.md",
+  "example/kinetic-video.md",
+  "example/live-capture.mjs",
+  "skills/agentic-screencast/SKILL.md",
+  "skills/agentic-screencast/check-workflow.mjs",
+  "skills/agentic-screencast/agentic-screencast-video.json",
+  "assets/palettes/shared-palettes.json",
+];
+
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const evidence = checkPackage(output, verify);
 process.stdout.write(`${JSON.stringify(evidence)}\n`);
@@ -38,46 +79,6 @@ function verify(work, consumer) {
   const files = candidate.files.map(({ path, mode }) => ({ path, mode }));
   const paths = files.map(({ path }) => path);
   if (paths.includes("src/page.js")) throw new Error("Page helper emitted outside dist");
-  const required = [
-    "package.json",
-    "README.md",
-    "README.ru.md",
-    "docs/reference.md",
-    "dist/cinematic.js",
-    "dist/animatic.js",
-    "example/motion/mechanism-data.md",
-    "example/technical-views/policy-story.md",
-    "example/storytelling/night.html",
-    "docs/knowledge.md",
-    "docs/directed-scenes.md",
-    "example/pages/linked.html",
-    "example/pages/call.html",
-    "example/pages/replay.html",
-    "docs/workflows.md",
-    "docs/technique-selection.md",
-    "docs/directing.md",
-    "docs/combinations.md",
-    "docs/atlas.md",
-    "dist/compiler.js",
-    "skills/agentic-screencast/references/voice.md",
-    "skills/agentic-screencast/references/topics.md",
-    "LICENSE",
-    "dist/agentic-screencast.js",
-    "dist/capture.js",
-    "dist/capture.d.ts",
-    "dist/page.d.ts",
-    "dist/page.js",
-    "dist/record-ui/index.html",
-    "dist/record-ui/index.js",
-    "example/story.md",
-    "example/agent-video.md",
-    "example/kinetic-video.md",
-    "example/live-capture.mjs",
-    "skills/agentic-screencast/SKILL.md",
-    "skills/agentic-screencast/check-workflow.mjs",
-    "skills/agentic-screencast/agentic-screencast-video.json",
-    "assets/palettes/shared-palettes.json",
-  ];
   for (const path of required) {
     if (!paths.includes(path)) throw new Error(`package candidate is missing ${path}`);
   }
