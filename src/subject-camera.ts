@@ -4,12 +4,11 @@ import { fitScale } from "./camera.js";
 export interface SubjectPoint { t: number; x: number; y: number; w: number; h: number }
 export type CameraKey = [time: number, x: number, y: number, zoom: number];
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-
 /** Keep a moving subject framed while ignoring isolated tracking glitches and small tremors. */
 export function followSubject(points: readonly SubjectPoint[], {
   from, to, fill = 0.64, maxZoom = 2.4,
 }: { from: number; to: number; fill?: number; maxZoom?: number }): CameraKey[] {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   if (![from, to, fill, maxZoom].every(Number.isFinite) || from < 0 || from >= to ||
       fill <= 0 || fill > 1 || maxZoom < 1) throw new RangeError("Invalid camera interval or zoom");
 
@@ -53,6 +52,10 @@ export function followSubject(points: readonly SubjectPoint[], {
 /** Interpolate edited or generated keys in increasing time order, holding the end poses. */
 export function poseAt(keys: readonly CameraKey[], t: number): { x: number; y: number; zoom: number } {
   if (!keys.length || !Number.isFinite(t)) throw new RangeError("Expected camera keys and a finite time");
+  for (const [i, key] of keys.entries()) {
+    if (!key.every(Number.isFinite) || key[3] <= 0 || (i && key[0] <= keys[i - 1][0]))
+      throw new RangeError("Expected increasing camera times and positive zoom");
+  }
   const end = keys.findIndex(k => k[0] >= t);
   if (end <= 0) {
     const [, x, y, zoom] = keys.at(end)!;

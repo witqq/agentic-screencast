@@ -9,8 +9,11 @@ Use --all to compare built-in engines offline, without keys. Each entry
 gives engine, voices, execution (local or network) and setup (whether the
 engine offers key setup). An empty list means no names are available here.
 
-Choose one voice in the film header. For a single run, pass a full
+Choose one narrator in the film header. For a single run, pass a full
 voice object with --voice-json. It replaces the scenario's voice.
+For a dialogue or chorus with separate recordings, use [local WAV events](../../../docs/staging.md#overlap-voices).
+Their speaker labels do not select synthesis voices. A timing stub leaves
+these recordings audible when audio is enabled.
 
 voice: {"engine":"openai","name":"marin"}
 voice: {"engine":"speechkit","name":"kuznetsov","speed":1.2}
@@ -48,13 +51,36 @@ Realtime accepts alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin
 and cedar. Only Live accepts `instructions` and project voice IDs.
 All three models accept `pitch` and `rules`.
 
-Limit a Live beat to 3200 characters. A recording ends after the expected words
-and a quiet tail. Spell out numbers in the spoken variant.
-Before caching a take the engine compares its transcript with the prepared
-words. It ignores case, spacing, ordinary punctuation and ё/е. A missing transcript
-or changed words stop the build without an automatic paid retry. A match
-cannot establish pronunciation. Tell listeners clearly
-that the voice is AI-generated.
+Limit a Live beat to 3200 characters. Spell out numbers in the spoken variant.
+Live waits for quiet after speech. If the first four seconds contain only
+zero samples and no transcript events, the engine prompts Live once in the
+same session. It stops after twelve seconds without an initial signal.
+Even failed attempts can incur charges. Check usage before a retry.
+
+## Checking OpenAI recordings
+
+The engine compares the transcript with the prepared words, ignoring case,
+spacing, ordinary punctuation and ё/е. It caches completed, audible recordings
+even when words differ (`voice-transcript-mismatch`) or there is no transcript
+(`voice-transcript-missing`). Look for warnings on stderr and in the build
+result, including `--keys-only`, `--details` and cache hits. Position `s1/b2`
+means the second beat in the first selected scene. Listen to flagged takes
+before delivery. Even a match cannot establish pronunciation. Tell listeners
+clearly that the voice is AI-generated.
+
+An empty stream, silence, damaged audio, a disconnect or an incomplete
+response stops synthesis. Keep the `.pending` receipt. The build never
+automatically repeats the paid request.
+
+On macOS or Linux, set `AGENTIC_SCREENCAST_VOICE_TRACE=1` in the process
+environment before an authorized recording to log phases and counters.
+Each OpenAI attempt, including a failed attempt, has a private directory
+at `~/.config/agentic-screencast/voice-traces/<uuid>/`. Use the ID in the log.
+Read `trace.json` locally for the prepared text, received transcript, signal
+statistics, reported usage when available and outcome. If valid audio arrived,
+`source.wav` contains the untrimmed incoming audio, including silence.
+Keep these files private and remove them when no longer needed. Tracing is off
+by default. Cache hits create no trace. Tracing leaves spending controls intact.
 
 ## Personal OpenAI profile
 
@@ -120,9 +146,10 @@ Shipped engines:
 Any other name is a command implementing the engine contract, so a project
 can bring its own synthesizer without changing the tool.
 
-A silent film is a legitimate mode, not a missing feature: leave the scenes
-without prose, give each one duration, and the film carries its meaning in
-captions and cards. agentic-screencast record opens the recording UI where
+For a film without an audio stream, use audio: false and a stub narrator.
+Omit prose in scene kinds that allow it and give drawn scenes a duration.
+A [simple video cut](../../../docs/staging.md#cut-two-clips) can use each
+clip's own length. agentic-screencast record opens the recording UI where
 a person reads the beats one by one; recorded then picks those takes up.
 
 Each paragraph of prose is one beat: it has its own take, its own length and

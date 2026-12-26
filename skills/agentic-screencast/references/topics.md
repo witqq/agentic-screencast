@@ -15,6 +15,21 @@ Film craft 13, 43, 9, 58, 60. Fields in `docs/atlas.md`. Optional example in `ex
 
 Film craft 21, 25, 54, 19, 46.
 
+## strip · монтажная лента, раскадровка, кадры, сравнение, preview, frames, compare, safe area
+
+Inspect the [source strip](../../../docs/staging.md#inspect-the-strip) before export. Sample each side of a join, then use a narrower window for contact or a brief caption. Keep production cues private.
+Film craft 9, 31, 58.
+
+## events · события, диалог, голоса, синхронизация, overlap, cue, local WAV, SFX
+
+Use [parallel intervals](../../../docs/staging.md#schedule-events) for simultaneous actions. Keep local recordings separate even when they share one caption.
+Film craft 16, 34, 61.
+
+## animation · анимация, позы, якоря, передача, взгляд, рот, свет, DOM, Canvas, transfer, sprite, lip sync, parallax
+
+Use [shared contacts](../../../docs/staging.md#move-one-object) and [seekable reactions](../../../docs/staging.md#reuse-the-drawing). The drawing and the camera can follow different layers. See `example/staging/story.md`.
+Film craft 3, 9, 58.
+
 ## report
 
 Use a selected Agentic Report composition when its objects already explain the relationship.

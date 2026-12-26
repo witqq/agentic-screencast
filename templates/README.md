@@ -1,18 +1,32 @@
-# Scenario skeletons by genre
+# Start a scenario
+
+For your own material, start in a fresh directory. No genre or JavaScript is required.
+
+```bash
+agentic-screencast new --title "Night mail" --no-defaults
+agentic-screencast frames story.md --strip
+```
+
+The first command writes one four-second title slide to `story.md`. Add `--cinematic` to that command for a directed opening with an editable `title.html` instead. Omit `--title` and the genre for an untitled opening. `--no-defaults` skips personal settings so the example starts with the free `stub` voice.
+
+Edit the scenario and repeat the second command to inspect sampled frames and timing before encoding. The strip lists sound cues. It cannot demonstrate smooth motion or play the mix. See [staging](../docs/staging.md) for a closer look at one passage and the [paired examples](../example/staging/story.md) for moving one object between two points on an HTML page or a canvas.
+
+## Borrow a sequence
 
 Decide where the audience can enter the story and what they should take away before borrowing a sequence. Preserve that thread when fitting the material to shots. `agentic-screencast new <genre>` writes an editable Markdown outline and its page assets. Replace the instructions in angle brackets, illustrative numbers and demo assets. Drop sections that do not serve the question. Use the actual evidence for a claim. Use a hypothetical calculation when the pitch is about an experiment and label it accordingly.
 
-`new <genre> --cinematic` creates a [complete example](../docs/cinematic.md) in Russian with named subjects, a timed scene sequence and editable HTML. Try `new trailer --cinematic` for a fictional lighthouse story or `new pitch --cinematic` for a bakery's pricing experiment. `--format vertical` changes the frame, while the purpose determines the story. [Author notes](checklist.md) are optional and separate. For an original piece write your own source or use `--title "Your title"` with either form in a new directory for a single shot without sample content. See [the playbook](../docs/scenario-playbook.md#write-for-a-listener). Every full example already moves — a camera move on its slides, a
+`new <genre> --cinematic` creates a [complete example](../docs/cinematic.md) in Russian with named subjects, a timed scene sequence and editable HTML. Try `new trailer --cinematic` for a fictional lighthouse story or `new pitch --cinematic` for a bakery's pricing experiment. `--format vertical` changes the frame, while the purpose determines the story. [Author notes](checklist.md) are optional and separate. Adding `--title` to either genre command selects a single opening and skips the sample sequence. See [the playbook](../docs/scenario-playbook.md#write-for-a-listener). Every full example already moves — a camera move on its slides, a
 connected flow between scenes, a pointer or a mark on its pages — and passes `build --check`; which recipe
 of [the motion-design guide](../docs/motion-design.md) each genre follows is in the playbook's
 **Motion** paragraph for it.
 
 ```bash
-agentic-screencast build --source product-demo.md --out draft.mp4 \
-  --voice-json '{"engine":"stub","name":"silent","cps":15}'
+agentic-screencast new product-demo --no-defaults
+agentic-screencast frames story.md --strip
+agentic-screencast build story.md --out draft.mp4
 ```
 
-The skeletons use the free `stub` voice, so a draft costs nothing.
+Run this example in a separate directory. Both starters write `story.md` by default and refuse to overwrite an existing scenario.
 
 ## Which skeleton for which film
 

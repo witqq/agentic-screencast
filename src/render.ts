@@ -7,10 +7,10 @@
 //   render.js --scene scene.json --out seg.mp4
 //   render.js --scene scene.json --frames-only --hash   (хеши кадров)
 //   render.js --scene scene.json --frames-only --at 1.2 (одиночный кадр)
-import { chromium } from "playwright";
+import { chromium, type Browser, type BrowserContext } from "playwright";
 import { appliedFocusFailure, observeIslands, observePage } from "./frame-observation.js";
 import type { RenderInput } from "./render-inputs.js";
-import { motionSampleTimes, mountScenePage, sceneClip, seekScenePage } from "./scene-browser.js";
+import { motionSampleTimes, mountScenePage, sceneClip, seekScenePage, sampleObjects, type SampleObject } from "./scene-browser.js";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -135,6 +135,7 @@ export interface Shot {
 export interface RenderScene {
   page: string;
   duration: number;
+  events?: import("./page.js").PageEvent[];
   /** Integer frame budget assigned by the builder; do not round its seconds again. */
   __frames?: number;
   offline?: boolean;
@@ -168,13 +169,24 @@ export function projectedMaterial(
   });
 }
 
+/** Sparse preview passes share the browser, never the scene context. A crop has two passes. */
+export interface FrameSelection {
+  browser: Browser;
+  frames: number[];
+  outputHeight: number;
+  inputs: RenderInput[];
+  objects: Map<number, SampleObject[]>;
+}
+
 /** A preview or a transition still uses the segment's material viewport, crop and screen layer.
  * Directed transitions only need projected coordinates and can omit the PNG destination. */
-export async function savePageFrame(scene: RenderScene, materialFrame: RenderOpts, output: RenderOpts, file?: string) {
+export async function savePageFrame(scene: RenderScene, materialFrame: RenderOpts, output: RenderOpts,
+  file?: string | ((frame:number) => string), selection?: FrameSelection) {
   const material = await renderScene(materialFrame.crop ? { ...scene, __layerPart: "scene" } : scene,
-    { ...materialFrame, material: Boolean(materialFrame.crop && scene.__cinematicMaterial) });
+    { ...materialFrame, material: Boolean(materialFrame.crop && scene.__cinematicMaterial) }, selection);
   if (!materialFrame.crop) {
-    if (file) writeFileSync(file, material.shots[0]!.buf);
+    if (typeof file === "function") for (const shot of material.shots) writeFileSync(file(shot.f), shot.buf);
+    else if (file) writeFileSync(file, material.shots[0]!.buf);
     return material;
   }
   const rects = material.rects.map(r => projectRect(r, material.shots[0]!.x ?? 0, output.height / materialFrame.height));
@@ -182,13 +194,16 @@ export async function savePageFrame(scene: RenderScene, materialFrame: RenderOpt
   const temp = mkdtempSync(resolve(tmpdir(), "sc-frame-reframe-"));
   try {
     const screen = await renderScene({ ...scene, overlay: screenOverlay(scene.overlay as SceneOverlay | undefined),
-      __overlayOnly: true, __layerPart: "screen", __materialFrames: projectedMaterial(material, output) }, output);
+      __overlayOnly: true, __layerPart: "screen", __materialFrames: projectedMaterial(material, output) }, output, selection);
     const under = resolve(temp, "material.png"), over = resolve(temp, "screen.png");
-    writeFileSync(under, material.shots[0]!.buf);
-    writeFileSync(over, screen.shots[0]!.buf);
-    execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-i", under, "-i", over,
-      "-filter_complex", `[0:v]scale=${output.width}:${output.height}:flags=lanczos[a];[a][1:v]overlay=0:0:format=auto[v]`,
-      "-map", "[v]", "-frames:v", "1", file]);
+    for (const [i, shot] of material.shots.entries()) {
+      writeFileSync(under, shot.buf);
+      writeFileSync(over, screen.shots[i]!.buf);
+      execFileSync(FFMPEG, ["-nostdin", "-y", "-loglevel", "error", "-i", under, "-i", over,
+        "-filter_complex", `[0:v]scale=${output.width}:${output.height}:flags=lanczos[a];[a][1:v]overlay=0:0:format=auto[v]`,
+        "-map", "[v]", "-frames:v", "1", typeof file === "function" ? file(shot.f) : file]);
+      if (typeof file !== "function") break;
+    }
     return { ...material, rects };
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }
@@ -216,13 +231,17 @@ async function companionPixels({ png, rects, left, scale }: {
 export async function renderScene(
   scene: RenderScene,
   opts: Partial<RenderOpts> = {},
+  selection?: FrameSelection,
 ): Promise<{ frames: number; shots: Shot[]; observations: FrameObservation[]; renderInputs: RenderInput[]; opts: RenderOpts; rects: Array<{ left: number; top: number; width: number; height: number }>; floor: number; materialFrames?: MaterialFrame[]; renderer?: string; overflow?: number; legible?: Array<{ t: number; target: string; px: number | null }>; cuts?: Array<{ t: number; target: string; text: string[] }>; unseen?: Array<{ t: number; target: string }>; small?: Array<{ text: string; px: number }>; captionLines?: { lines: number; text: string }; outside?: Array<{ t: number; text: string; side: string }>; text?: string; focusState?: StageFocusState }> {
   const o = { ...DEFAULTS, ...opts };
   const frames = scene.__frames ?? durationFrames(scene.duration, o.fps);
-  const browser = await chromium.launch();
+  const browser = selection?.browser ?? await chromium.launch();
+  let context: BrowserContext | undefined;
   // Браузер закрывается и при ошибке кадра или пробы: иначе процесс ждал бы его вечно.
   try {
-    const { page, renderInputs } = await mountScenePage(browser, scene, o, { trackInputs: true });
+    const mounted = await mountScenePage(browser, selection ? { ...scene, offline: true } : scene, o, { trackInputs: true });
+    context = mounted.context;
+    const { page, renderInputs } = mounted;
     if (o.morphTarget) {
       // У одностраничного интерфейса тот же id может стоять в скрытом виде раньше нужного.
       // Отмечаем один видимый предмет в момент снимка ДО кадра без него;
@@ -281,12 +300,18 @@ export async function renderScene(
       return pixels;
     };
     // A scripted page may create its subject after mount. Accept it on any captured tick, never on a blur-only tick.
-    let pending = requestedFrame === undefined && !scene.__overlayOnly && typeof scene.target === "string"
+    let pending = !selection && requestedFrame === undefined && !scene.__overlayOnly && typeof scene.target === "string"
       && scene.target !== "body" ? scene.target : undefined;
-    for (let f = firstFrame; f <= lastFrame; f++) {
+    const count = selection?.frames.length ?? lastFrame - firstFrame + 1;
+    for (let index = 0; index < count; index++) {
+      const f = selection ? selection.frames[index]! : firstFrame + index;
       const t = f / o.fps;
       if (await seekScenePage(page, o.freeze ?? t, pending)) pending = undefined;
       const clip = await sceneClip(page, o);
+      if (selection) {
+        const objects = await page.evaluate(sampleObjects, { left: clip?.x ?? 0, scale: selection.outputHeight / o.height });
+        selection.objects.set(f, [...selection.objects.get(f) ?? [], ...objects]);
+      }
       if (o.material) materialFrames.push({ at: t, rects: await page.evaluate(() => window.__stage.materialRects()) });
       if (requestedFrame !== undefined && focusCues.some(Boolean) && !scene.__overlayOnly) {
         const { companionRects: _rects, ...observed } = await page.evaluate(bounds => window.__stage.observeFocus(bounds), clip);
@@ -443,7 +468,9 @@ export async function renderScene(
     const overflow = scene.__overlayOnly ? undefined
       : await page.evaluate(() => Number(document.body?.dataset.overflow) || undefined).catch(() => undefined);
     const captionLines = await page.evaluate(() => window.__stage.captionLines()).catch(() => ({ lines: 0, text: "" }));
-    return { frames, shots, observations, renderInputs: await renderInputs(), opts: o, rects, floor, ...(focusState ? { focusState } : {}), ...(text !== undefined ? { text } : {}),
+    const inputs = await renderInputs();
+    selection?.inputs.push(...inputs);
+    return { frames, shots, observations, renderInputs: inputs, opts: o, rects, floor, ...(focusState ? { focusState } : {}), ...(text !== undefined ? { text } : {}),
       ...(o.material ? { materialFrames } : {}),
       ...(captionLines.lines ? { captionLines } : {}), ...(outside.length ? { outside } : {}), ...(legible.length ? { legible } : {}),
       ...(cuts.length ? { cuts } : {}), ...(unseen.length ? { unseen } : {}), ...(small.length ? { small } : {}),
@@ -451,7 +478,8 @@ export async function renderScene(
   } catch (e) {
     throw stageError(e);
   } finally {
-    await browser.close();
+    if (selection) await context?.close();
+    else await browser.close();
   }
 }
 

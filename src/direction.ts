@@ -3,7 +3,7 @@ import type { PageMoment } from "./page.js";
 
 export interface ScenePhase<T> {
   id: string;
-  /** A time in presentation seconds, or a named speech moment. */
+  /** A time in presentation seconds, a named speech moment or an event id. */
   at: number | string;
   state: T;
   /** Time in the original event log, in seconds. Zero rate freezes it. */
@@ -39,15 +39,18 @@ export interface DirectionRuntime {
 }
 declare global { interface Window { __scDirection?: DirectionRuntime } }
 
-/** Shared by the module and the standalone page. All state derives from this seek. */
-export function directScene<T>(time:number, duration:number, moment:(name:string)=>PageMoment,
-  phases:readonly ScenePhase<T>[], paint?: (instant: SceneInstant<T>)=>void): SceneInstant<T> {
-  const valid = (name:string) => typeof name === "string" && /^[A-Za-z][A-Za-z0-9._-]{0,80}$/.test(name);
+export function validSceneId(name:string): boolean {
+  return typeof name === "string" && /^[A-Za-z][A-Za-z0-9._-]{0,80}$/.test(name);
+}
+
+/** Resolve one ordered state without inspecting or modifying a document. */
+export function scenePhase<T>(time:number, duration:number, moment:(name:string)=>PageMoment,
+  phases:readonly ScenePhase<T>[]) {
   if (!Number.isFinite(time) || !phases.length) throw new Error("Missing scene time or phases");
   const starts:number[]=[], sources:number[]=[], ids=new Set<string>();
   for (const [i,p] of phases.entries()) {
     const start=typeof p.at==="number"?p.at:moment(p.at).start;
-    if (!valid(p.id) || ids.has(p.id) || !Number.isFinite(start) || start>=duration ||
+    if (!validSceneId(p.id) || ids.has(p.id) || !Number.isFinite(start) || start>=duration ||
         (i===0?start!==0:start<=starts[i-1]!)) throw new Error("Invalid phase order at step "+(i+1));
     ids.add(p.id);
     starts.push(start);
@@ -69,10 +72,19 @@ export function directScene<T>(time:number, duration:number, moment:(name:string
   if (link && (typeof link.value !== "string" || !link.value.trim() ||
       !Number.isFinite(link.duration)||link.duration<=0||link.duration>end-start+1e-8||link.from===link.to))
     throw new Error(phase.id+": invalid transfer");
+  return {instant, starts, index, moving, read};
+}
+
+/** Shared by the module and the standalone page. All state derives from this seek. */
+export function directScene<T>(time:number, duration:number, moment:(name:string)=>PageMoment,
+  phases:readonly ScenePhase<T>[], paint?: (instant: SceneInstant<T>)=>void): SceneInstant<T> {
+  const {instant,starts,index,moving,read}=scenePhase(time,duration,moment,phases);
+  const {time:t,elapsed,start,end}=instant;
+  const phase=phases[index]!, link=phase.link;
   paint?.(instant);
   if (typeof document==="undefined") return instant;
   const lookup=(id:string)=>{
-    if(!valid(id)) throw new Error(phase.id+": invalid object id");
+    if(!validSceneId(id)) throw new Error(phase.id+": invalid object id");
     const nodes=document.querySelectorAll<HTMLElement>('[data-sc-object="'+id+'"]');
     if(nodes.length!==1) throw new Error(phase.id+": missing or ambiguous object "+id);
     return nodes[0]!;

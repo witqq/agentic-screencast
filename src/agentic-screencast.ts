@@ -4,13 +4,16 @@ import { lint } from "./lint.js";
 import { createHash } from "node:crypto";
 import { declaredMaterials, sceneSourceInputs } from "./delivery.js";
 import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { defaultsFile, starterVoice } from "./voice/live-profile.js";
 import { parseCaptions, parseSource, toPitch } from "./source.js";
+import { parseEvents } from "./events.js";
 import { generate as generateSlides } from "./generate.js";
 import type { Captions } from "./source.js";
 import { engineFor } from "./voice/index.js";
 import { voiceJobs } from "./voice/request.js";
+import { visibleVoiceNotice } from "./voice/notices.js";
 import { BUILTIN, isBuiltin, voiceCatalog } from "./voice/builtin.js";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,14 +66,19 @@ const usage = {
   web:"web film.mp4 [--out directory] [--formats av1,vp9,h264] [--width 1280] [--quality high|balanced|small] [--mute] [--captions file] [--thumbs 2] [--gif 2-8]",
   snapshot:"snapshot config.json [directory]",
   voices:VOICES_USAGE.trim().replace("agentic-screencast ",""),
-  new:'new <genre> [--title "Heading"] [--cinematic] [--out story.md] [--lang ru] [--format vertical|square|landscape] [--zone plain|platform] [--captions-json \'{...}\'] [--voice-json \'{...}\'] [--no-defaults]',
-  frames:"frames [story.md] [--scene id | --except id] [--at 80%|2.4s|b2|@moment] [--out sheet.png] [--timing-from film.mp4]",
+  new:'new [genre] [--title "Heading"] [--cinematic] [--out story.md] [--lang ru] [--format vertical|square|landscape] [--zone plain|platform] [--captions-json \'{...}\'] [--voice-json \'{...}\'] [--no-defaults]\nUse --title alone for one shot. Optional examples: '+CINEMATIC_GENRES.join(", "),
+  frames:"frames [story.md] [--scene id | --except id] [--at 80%|2.4s|b2|@moment] [--out sheet.png] [--timing-from film.mp4]\n  agentic-screencast frames story.md --strip [--scene id | --except id] [--from s] [--to s] [--every s] [--inspect] [--compare earlier.json] [--out sheet.png]\nBoth accept --lang and --format. Use seconds from the start of the film or selected scene. Use --at or --timing-from separately. A strip writes clean frames, timed PNG sheets and a JSON manifest. Joins show both scenes separately. Audio cues show the plan.",
   sheet:"sheet clip [--count 12 | --every 2] [--from s --to s] [--out sheet.png]",
-  animatic:"animatic story.md [--scene id] [--narration silent|spoken] [--allow-paid] [--retry token]",
+  animatic:"animatic story.md [--scene id] [--narration silent|spoken] [--allow-paid] [--retry token]\nRequires a motion scene. For source frames without encoding use frames --strip.",
   theme:"theme --from logo.png [--base neutral] | --colors '#a,#b'",
 };
 const HELP = "Agentic Screencast " + VERSION + "\nBuild reproducible videos from Markdown.\n  agentic-screencast build story.md --out film.mp4\n  agentic-screencast review film.mp4\n\nOther operations: " +
-  Object.keys(usage).slice(2).join(", ") + "\nRun agentic-screencast <operation> --help for options.";
+  Object.keys(usage).slice(2).join(", ") + "\nRun agentic-screencast <operation> --help for options." +
+  "\nStart without a genre: new --title \"My film\"\nInspect before export: frames story.md --strip\n" +
+  "Choose by task and material: " + resolve(HERE, "../docs/knowledge.md") +
+  "\nScene events, camera and animation: " + resolve(HERE, "../docs/staging.md") +
+  "\nFields, examples and JavaScript exports: " + resolve(HERE, "../docs/atlas.md") +
+  "\nSchemas: sceneSchema(), motionSchema() and eventSchema from agentic-screencast/compiler.";
 if (rest.includes("--help") || rest.includes("-h")) {
   if (!cmd || !Object.hasOwn(usage,cmd)) { console.error(HELP); process.exit(2); }
   console.log("agentic-screencast " + usage[cmd as keyof typeof usage]);
@@ -106,7 +114,7 @@ function voiceCommand(args: readonly string[]) {
 function sourceArg(): string {
   const named = arg("source");
   if (named !== undefined) return named;
-  const switches = new Set(["--code-style", "--json"]);
+  const switches = new Set(["--code-style", "--json", "--strip", "--inspect"]);
   for (let i = 0; i < rest.length; i++) {
     const token = rest[i]!;
     if (!token.startsWith("-")) return token;
@@ -195,9 +203,10 @@ function render(args:string[],source:string) {
   for (const sig of ["SIGINT","SIGTERM","SIGHUP"] as const)
     process.on(sig,() => {try { process.kill(-child.pid!,sig); } catch { /* already stopped */ }});
   let error = "", output = "";
-  child.stderr.setEncoding("utf8").on("data",(chunk:string) => {
-    error = (error+chunk).slice(-6000);
-    if (args.includes("--details")) process.stderr.write(sanitize(chunk));
+  createInterface({input:child.stderr, crlfDelay:Infinity}).on("line",line => {
+    const notice = visibleVoiceNotice(line);
+    if (!notice) error = (error+line+"\n").slice(-6000);
+    if (notice || args.includes("--details")) process.stderr.write(sanitize(line)+"\n");
   });
   child.stdout.setEncoding("utf8").on("data",(chunk:string) => { output += chunk; });
   child.on("error",err => { error = err.message; });
@@ -313,8 +322,9 @@ switch(cmd) {
           narration: narration ?? null, audio: buildAudioEnabled(narration, prepared.audio), voice: describeBuildVoice(voice),
           ...(voice.engine==="openai"&&process.env.AGENTIC_SCREENCAST_VOICE_JOBS!==undefined?{voiceJobs:voiceWidth}:{}),
           captions: plannedCaptions(prepared.captions, directed?.scenes),
-          scenes: scenes.map(({id, provider, kind, beats}, i) => ({id, provider,
+          scenes: scenes.map(({id, provider, kind, beats, fields}, i) => ({id, provider,
             kind: film?.scenes.find(s => s.id === id)?.kind ?? kind, beats: beats.length,
+            ...(fields.events ? {events:parseEvents(fields.events).length} : {}),
             ...(directed && directed.scenes[i]!.cinematic !== undefined ? { ...directions?.[directed.scenes[i]!.cinematic!], captions: directed.scenes[i]!.captions } : {})})),
         }, redact, 2));
         break;
@@ -368,16 +378,16 @@ switch(cmd) {
   }
   case "new": {
     // Заготовка сценария по жанру: копия скелета и его страниц рядом с материалом.
-    const genre = rest[0];
+    const genre = rest[0]?.startsWith("-") ? undefined : rest[0];
     const dir = resolve(HERE, "..", "templates");
     const genres = readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "README.md" && f !== "checklist.md").map((f) => f.replace(/\.md$/, ""));
-    if (!genre || !genres.includes(genre)) {
-      console.error(msg("cli.newUsage", { genres: genres.join(", ") }));
+    if (genre !== undefined && !genres.includes(genre)) {
+      console.error(usage.new);
       process.exit(2);
     }
     let options;
     try {
-      options = starterOptions(rest.slice(1));
+      options = starterOptions(genre === undefined ? rest : rest.slice(1));
     } catch (error) {
       console.error((error as Error).message); process.exit(2);
     }
@@ -389,8 +399,8 @@ switch(cmd) {
       console.error(msg("cli.langTag", { lang })); process.exit(2);
     }
     // A project with its own heading needs neither sample claims nor the template's assets.
-    if (options.title !== undefined) {
-      const title = options.title;
+    if (options.title !== undefined || genre === undefined) {
+      const title = options.title ?? (lang === "ru" ? "Без названия" : "Untitled");
       if (!title?.trim() || title.startsWith("--") || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(title)) {
         console.error("--title requires a single nonblank line"); process.exit(2);
       }
@@ -408,7 +418,7 @@ switch(cmd) {
         if (existsSync(material)) { console.error(msg("cli.exists", {path:material})); process.exit(2); }
         writeFileSync(material, html, {flag:"wx"});
         const scenes = [{id:"opening", kind:"reveal", material:{source}, beats:[], duration:4}];
-        writeFileSync(out, filmMarkdown({genre, lang:lang ?? "en", frame:frameOf(format, {fps:30}), zone:zone ?? "plain", voice, captions, scenes}), {flag:"wx"});
+        writeFileSync(out, filmMarkdown({genre, lang:lang ?? "en", frame:frameOf(format, {fps:30}), zone:zone ?? "plain", voice, captions, scenes},heading), {flag:"wx"});
       } else {
         const lines = ["# " + heading, "lang: " + (lang ?? "en"), "format: " + format, "zone: " + (zone ?? "plain"),
           ...(captions ? ["captions: " + JSON.stringify(captions)] : []),
@@ -482,6 +492,26 @@ switch(cmd) {
     break;
   }
   case "frames": {
+    if (rest.includes("--strip")) {
+      try {
+        const parsed = parseArgs({args:rest,allowPositionals:true,strict:true,tokens:true,options:{
+          ...Object.fromEntries(["out","scene","except","from","to","every","compare","at","timing-from"]
+            .map(name => [name,{type:"string" as const}])),
+          source:{type:"string"}, strip:{type:"boolean"}, inspect:{type:"boolean"},
+        }});
+        if (parsed.positionals.length > (parsed.values.source === undefined ? 1 : 0))
+          throw new Error("Specify one Markdown file.");
+        const seen = new Set<string>();
+        for (const token of parsed.tokens) if (token.kind === "option") {
+          if (token.inlineValue || token.value === "") throw new Error("Use --option value.");
+          if (seen.has(token.name)) throw new Error("Duplicate option --" + token.name);
+          seen.add(token.name);
+        }
+      } catch (error) {
+        console.error((error as Error).message);
+        process.exit(2);
+      }
+    }
     // Кадры без сборки: лист по одному кадру на сцену или один кадр сцены.
     run("frames.js", [sourceArg(), ...rest.filter((x, i) => x !== "--source" && rest[i - 1] !== "--source"
       && !(i === 0 && !x.startsWith("-")))]);

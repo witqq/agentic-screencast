@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-sc-page>
+<meta charset="utf-8">
+<title>The last crossing</title>
+<style>body{margin:0;background:#122336}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas width="960" height="540" aria-label="Two night birds pass a parcel across a river."></canvas>
+<script>
+const canvas=document.querySelector("canvas"), ctx=canvas.getContext("2d");
+const {parcel,receiver}=window.screencast.data;
+const sky=ctx.createLinearGradient(0,0,0,460);
+sky.addColorStop(0,"#11203b"); sky.addColorStop(1,"#485a82");
+function oval(x,y,rx,ry,color){
+  ctx.fillStyle=color;
+  ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,2*Math.PI); ctx.fill();
+}
+function shape(d,color){ctx.fillStyle=color; ctx.fill(new Path2D(d))}
+const perch={pivot:{x:0,y:0},anchors:{beak:{x:91,y:-98}}};
+window.renderAt=(t,scene)=>{
+  const flight=scene.moment("flight");
+  const keys=[[0,.5,.5,1],[flight.start,.5,.5,1],[flight.end,.54,.5,1.1]];
+  ctx.fillStyle=sky; ctx.fillRect(0,0,960,540);
+  scene.layer(ctx,scene.camera(t,keys,canvas,.3),()=>{
+    for(let i=1;i<60;i++) oval(i*307%960,i*71%300,1+i%2,1+i%2,"#ebd9af88");
+    oval(775,121,52,52,"#fff2ca");
+    scene.light(ctx,{x:775,y:121,radius:170,color:"#ffce80",opacity:.36});
+    shape("M-40 350 Q80 180 232 326 Q360 199 524 330 Q780 150 1000 302 V540 H-40Z","#253b56");
+    shape("M-40 395 Q148 245 444 394 Q690 264 1000 360 V540 H-40Z","#192f45");
+  });
+  scene.layer(ctx,scene.camera(t,keys,canvas),()=>{
+    const bird=(time,right)=>scene.act(time,{
+      ...perch,x:(right?receiver:.23)*960,y:394,mirror:right
+    },{breath:3,offset:right?.5:0,reactions:right?[{during:"receipt",kind:"nod",amount:.1}]:[]});
+    const point=(time,right)=>scene.anchor(bird(time,right),"beak");
+    const item=scene.transfer(t,"flight",time=>point(time,false),time=>point(time,true),{arc:142});
+    for(const right of [false,true]){
+      const p=bird(t,right);
+      oval(p.x,p.y+104,219,110,"#0f2539");
+      oval(p.x,p.y+7,87,9,"#081a29");
+      scene.layer(ctx,p,()=>{
+        const coat=right?"#da784d":"#559b9d";
+        shape("M-60 -73 L-99 -9 Q-70 -7 -48 -27 Z",coat);
+        oval(0,-78,65,84,coat); oval(14,-61,46,60,"#ffe5ac");
+        oval(-34,-66,30,51,right?"#aa5035":"#31797e");
+        shape("M50 -115 L91 -98 L51 -85Z","#f4b33f");
+        const eyes=scene.eyes(t,{look:{x:5,y:-4},during:"flight",blinks:[right?.47:3.2]});
+        oval(22,-119,29,29,"#fff2cf");
+        oval(24+eyes.x,-119+eyes.y,12,Math.max(1,15*(1-eyes.closed)),"#11203b");
+        if(eyes.closed<.3) oval(28+eyes.x,-124+eyes.y,3,3,"#fff");
+      });
+    }
+    scene.layer(ctx,{...item,angle:.2*Math.sin(item.progress*Math.PI)},()=>{
+      shape("M-30 -22 H30 V22 H-30Z","#ffcd66");
+      shape("M-30 -22 L0 -4 L30 -22Z","#fff2ca");
+      ctx.textAlign="center"; ctx.font="bold 18px sans-serif"; ctx.fillStyle="#152b3f";
+      ctx.fillText(parcel,0,16);
+      scene.track("parcel",{x:-30,y:-22,width:60,height:44},ctx);
+    });
+  });
+};
+</script>
+</html>

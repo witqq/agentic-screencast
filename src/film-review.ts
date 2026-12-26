@@ -13,13 +13,16 @@ import { specOf, toPitch } from "./source.js";
 import { transitionWindow } from "./assemble.js";
 import { readingTime } from "./reading-time.js";
 import { cinematicMeasuredTiming, planCinematicFilm } from "./cinematic.js";
-import { naturalClipDuration, timedOverlay } from "./scene-timing.js";
+import { naturalClipDuration, tailForTransition, timedOverlay } from "./scene-timing.js";
+import { mediaDuration } from "./video-material.js";
 import { durationOf } from "./voice/audio.js";
 import type { PitchScene } from "./source.js";
 import { anchorSeconds } from "./spotlight.js";
+import { resolveEvents, type eventReceipt } from "./events.js";
 
 type Sample = FrameObservation & { filmTime: number };
-type Scene = Span & { id: string; frames: number; frameObservations?: Sample[]; observationStage?: string;
+type Scene = Span & { id: string; frames: number; frameObservations?: Sample[]; observationStage?: string; contentDuration?: number;
+  events?: ReturnType<typeof eventReceipt>;
   camera?: {at: number; area?: number[]}[] };
 type Beat = { scene: string; index: number; start: number; localStart: number; measuredDuration: number;
   spoken: number; text: string; speech?: string;
@@ -36,12 +39,15 @@ const seconds = (n: number) => Number(n.toFixed(3));
 const clean = (s: string) => s.replace(/[\p{Cc}\s]+/gu, " ").trim();
 
 /** Resolve the same speech and clip anchors as the renderer, without opening the scene. */
-function plannedMoves(dir: string, scene: PitchScene, beats: Beat[], shot: Scene) {
+function plannedMoves(dir: string, scene: PitchScene, beats: Beat[], shot: Scene, fps: number, tail: number) {
   const starts = beats.map(b => b.localStart);
   const ends = beats.map(b => b.localStart + b.measuredDuration);
+  const timing = { starts, ends, spoken: ends.at(-1) ?? 0 };
+  const events = resolveEvents(scene, timing, dir);
   const duration = scene.overlayRaw || scene.spotlight?.length
-    ? naturalClipDuration(scene, () => durationOf(resolve(dir, scene.page))) : 0;
-  const { overlay } = timedOverlay(scene, { starts, ends, spoken: ends.at(-1) ?? 0 }, duration);
+    ? naturalClipDuration(scene, () => (events.length ? mediaDuration : durationOf)(resolve(dir, scene.page))) : 0;
+  const { overlay, contentDuration } = timedOverlay(scene, timing, duration, undefined, { events, tail, fps });
+  const base = shot.contentDuration ?? contentDuration ?? (shot.end - shot.start);
   const moves: Entry[] = [];
   const cue = (at: number, text: string) => {
     if (at >= 0 && shot.start + at < shot.end)
@@ -51,9 +57,9 @@ function plannedMoves(dir: string, scene: PitchScene, beats: Beat[], shot: Scene
   const spot = scene.effects.spot as { hidden?: boolean; from?: string | number } | undefined;
   if (spot?.hidden) cue(0, "spot off");
   else if (spot?.from !== undefined && !overlay?.camera?.length && !shot.camera?.length)
-    cue(anchorSeconds(String(spot.from), starts, shot.end - shot.start, ends), "spot on");
+    cue(anchorSeconds(String(spot.from), starts, base, ends), "spot on");
   for (const focus of scene.focus ?? []) {
-    cue(anchorSeconds(focus.at, starts, shot.end - shot.start, ends), "focus " + focus.sel);
+    cue(anchorSeconds(focus.at, starts, base, ends), "focus " + focus.sel);
   }
   for (const c of shot.camera ?? overlay?.camera ?? []) {
     const target = ("target" in c && c.target) || c.area?.join(",") || "frame";
@@ -162,7 +168,8 @@ export function filmReading(report:Report, {source,receipt}:Verified, signals:Si
           cues.add(key);
         }
       } else {
-        for (const move of plannedMoves(source.dir, pitch.scenes[i], byScene.get(id) ?? [], scene))
+        const tail = tailForTransition(pitch.scenes[i].tail ?? pitch.tail, pitch.scenes[i+1]?.transition);
+        for (const move of plannedMoves(source.dir, pitch.scenes[i], byScene.get(id) ?? [], scene, fps, tail))
           add(move.at, move.channel, move.text);
       }
       const pageCues = scene.frameObservations?.[0]?.pageCues;
@@ -182,6 +189,11 @@ export function filmReading(report:Report, {source,receipt}:Verified, signals:Si
         if (mark.scene === id) add(mark.film, "take mark", mark.mark);
       }
       add(start, "scene", [id, raw.kind || raw.provider, part].filter(Boolean).join(" · "), end);
+      for (const event of scene.events ?? []) {
+        const origin = Math.round(start * fps) / fps;
+        add(origin + event.start, "planned " + event.kind, [event.id, event.speaker, event.text].filter(Boolean).join(" · "), origin + event.end);
+        if (event.caption) add(origin + event.caption.start, "caption cue", event.caption.text, origin + event.caption.end);
+      }
       // Retain both neighbours even when the reader selected a single scene of a complete export.
       const beatsHere = byScene.get(id) ?? [];
       const reading = readingTime(scene, beatsHere.map(b => ({

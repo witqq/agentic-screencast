@@ -213,7 +213,7 @@ window.__stage = (() => {
    *   b2.end   конец его речи: начало третьего, у последнего такта — конец речи сцены
    *   b2+0.4   через 0,4 с после начала второго такта
    *   b2-0.2   за 0,2 с до него
-   *   40%      доля длительности сцены
+   *   40%      доля длительности материала для авторских привязок или всей сцены для её эффектов
    *   1.2s     секунды от начала сцены; голое число — тоже секунды
    *
    * Зачем это нужно. Длительность сцены выводится из речи, а речь пишется
@@ -228,13 +228,13 @@ window.__stage = (() => {
    * такты считаются равными: это оценка, и она годится там, где предмет
    * проверки не длительность, а порядок или устоявшийся кадр.
    */
-  function timing(s: StageScene): (a: number | string | undefined, dflt?: number) => number {
+  function timing(s: StageScene): (a: StageWhen | undefined, dflt?: number, percentOf?: number) => number {
     const dur = s.duration;
     const n = Math.max(1, s.beats ?? (s.starts ? s.starts.length : 1));
     const starts = s.starts && s.starts.length ? s.starts : [...Array(n).keys()].map((i) => (i * dur) / n);
     const startOf = (i: number): number => starts[Math.min(Math.max(i, 0), starts.length - 1)]!;
     const endOf = (i: number): number => (i + 1 < starts.length ? starts[i + 1]! : Math.min(dur, s.spoken ?? dur));
-    return (a, dflt = 0) => {
+    return (a, dflt = 0, percentOf = dur) => {
       if (a === undefined || a === null) return dflt;
       if (typeof a === "number") return a;
       const text = String(a).trim();
@@ -259,7 +259,7 @@ window.__stage = (() => {
         return base + shift;
       }
       const share = /^([\d.]+)\s*%$/.exec(text);
-      if (share) return (Number(share[1]) / 100) * dur;
+      if (share) return (Number(share[1]) / 100) * percentOf;
       const secs = /^([\d.]+)\s*s?$/i.exec(text);
       if (secs) return Number(secs[1]);
       return dflt;
@@ -268,6 +268,8 @@ window.__stage = (() => {
 
   /** Разрешение якорей текущей сцены; ставится при монтировании. */
   let at: ReturnType<typeof timing> = () => 0;
+  // A late overlay may extend the display without moving the actions it explains.
+  const contentAt = (value: StageWhen | undefined) => at(value, 0, scene?.contentDuration);
 
   // — набор текста без смены раскладки —
   //
@@ -801,6 +803,8 @@ window.__stage = (() => {
   function mount(s: StageScene): void {
     // Новая сцена — новые шрифт, ширина и тексты субтитров: прежние мерки к ней не относятся.
     subBox = null;
+    subKey = "";
+    captionMost = { lines: 0, text: "" };
     fitCache.clear();
     pageBoxCache = null;
     compositionViewCache = null;
@@ -819,19 +823,19 @@ window.__stage = (() => {
     // явно отданной ему меткой `data-sc-page` на корне: у чужой вёрстки те же имена значат своё
     // (у agentic-report `data-type="body"` — роль блока), и без метки слой её не трогает.
     own = document.documentElement.hasAttribute("data-sc-page");
-    function pageBeat(name:string) {
+    const pageTimeline = own ? createPageTimeline(s.duration, name => {
       const names = s.beatMoments ?? [];
       const index = names.indexOf(name);
-      if (!name || index < 0 || names.lastIndexOf(name) !== index)
-        throw new Error("Missing or ambiguous authored page moment: " + name);
-      return "b" + (index + 1);
-    }
+      if (!name || index < 0 || names.lastIndexOf(name) !== index) return undefined;
+      const beat = "b" + (index + 1);
+      return { start: at(beat), end: at(`${beat}.end`) };
+    }, s.events) : undefined;
     for (const node of own ? document.querySelectorAll<HTMLElement>("[data-at]") : []) {
       const token = node.dataset.at!.trim();
       const ordinal = /^b(\d+)(?:\.end|\s*[+-]|$)/i.exec(token);
       if (ordinal && (Number(ordinal[1]) < 1 || Number(ordinal[1]) > (s.beats ?? s.starts?.length ?? 0)))
         throw new Error("Page data-at=" + token + " refers to a missing beat. Use @name with a named moment.");
-      node.dataset.at = String(at(token.startsWith("@") ? pageBeat(token.slice(1)) : token, 0));
+      node.dataset.at = String(token.startsWith("@") ? pageTimeline!.moment(token.slice(1)).start : contentAt(token));
     }
     // Шрифты темы из поставляемого набора: правила @font-face с вшитыми файлами приходят со сценой.
     if (s.__fontCss) {
@@ -995,7 +999,7 @@ window.__stage = (() => {
         el.torch.style.display = "none";
       }
       el.fade.style.display = "none";
-      if (!s.caption) el.cap.style.display = "none";
+      if (!s.caption && !hasEventCaptions(s)) el.cap.style.display = "none";
     }
     el.capText.textContent = s.caption ?? "";
     mountPrimitives(s);
@@ -1003,13 +1007,14 @@ window.__stage = (() => {
     // Не затираем её, а вызываем вместе со своей: иначе элементы слайда
     // никогда не появятся — они ждут именно её.
     const pageRenderAt = typeof window.renderAt === "function" ? window.renderAt : null;
-    const pageTimeline: AuthoredPageTimeline | undefined = own && pageRenderAt ? createPageTimeline(s.duration, (name: string) => {
-        const beat = pageBeat(name);
-        return { start: at(beat), end: at(`${beat}.end`) };
-    }) : undefined;
     window.renderAt = (t: number): void => {
-      if (pageTimeline) pageRenderAt?.(t, pageTimeline);
+      if (pageTimeline) {
+        window.__scObjects = [];
+        pageRenderAt?.(t, pageTimeline);
+      }
       else pageRenderAt?.(t);
+      // Авторская отрисовка может менять раскладку страницы без команд слоя.
+      if (pageRenderAt) pageBoxCache = null;
       renderAt(t);
     };
     renderAt(0);
@@ -1055,6 +1060,16 @@ window.__stage = (() => {
   /** отрезков в штрихе пометки и в каждом крыле наконечника стрелки */
   const MARK_SEGS = 64, HEAD_SEGS = 8;
 
+  function hasEventCaptions(s: StageScene) {
+    return s.captionStyle !== "none" && (s.captionEverywhere || at(s.effects?.caption?.from) < s.duration)
+      && Boolean(s.events?.some(event => event.caption));
+  }
+  // A shared subtitle can outlive its first speaker. Only its own display interval matters.
+  function eventCaptions(s: StageScene, t: number) {
+    return hasEventCaptions(s) ? s.events!.flatMap(({ caption }) =>
+      caption && t >= caption.start && t < caption.end ? [caption] : []) : [];
+  }
+
   function mountPrimitives(s: StageScene): void {
     boopStyles.clear();
     for (const item of s.overlay?.boops ?? []) {
@@ -1074,8 +1089,9 @@ window.__stage = (() => {
     // низу стоит на шаг выше края зоны; при субтитрах — ещё и над полосой, отведённой под две их
     // строки, с тем же шагом: та же мера, что у карточки, считается от той же зоны.
     const style = s.captionStyle ?? "bar";
-    const subs = (style === "subtitle" || style === "karaoke") && (s.beatTexts ?? []).length > 0;
-    const bar = style === "bar" && Boolean(s.caption);
+    const dialogue = hasEventCaptions(s);
+    const subs = (style === "subtitle" || style === "karaoke") && (dialogue || (s.beatTexts ?? []).length > 0);
+    const bar = style === "bar" && (dialogue || Boolean(s.caption));
     const band = subs ? "calc(var(--sub-size) * 2.6 + var(--sc-edge))"
       : bar ? "calc(var(--cap-size) * 2.84 + var(--sc-pad-y) * 2 + var(--sc-cap-bar-size) + var(--sc-edge))" : "0px";
     // Линия ставится на корень слоя: по ней стоят и титры с нижним титром (примитивы), и
@@ -1954,6 +1970,13 @@ window.__stage = (() => {
    * широкий алфавит), делится дальше ровными частями.
    */
   function screenChunks(text: string, max: number, sub: HTMLElement): string[] {
+    // Keep an authored two-row cue on one clock if both rows fit the SRT limits and this font.
+    if (text.includes("\n")) {
+      const rows = text.split(/\r?\n/).map(row => row.trim());
+      if (rows.length === 2 && rows.join("\n").length <= max &&
+        rows.every(row => row.length > 0 && row.length <= 42 && linesOf(row, sub) === 1))
+        return [rows.join("\n")];
+    }
     const out: string[] = [];
     for (const c of chunksOf(text, max)) {
       let parts = [c];
@@ -1986,27 +2009,21 @@ window.__stage = (() => {
     return over;
   }
 
-  function renderSubtitles(t: number): void {
-    if (!prims || !scene) return;
-    const sub = prims.sub;
-    // В предметной половине слоя (она увеличивается вместе с видео) субтитров
-    // нет: иначе они выходили бы дважды — увеличенными и обычными.
-    if (prims.subOff || scene.captionStyle === "none") { sub.style.display = "none"; return; }
-    const style = scene.captionStyle ?? "bar";
-    const texts = scene.beatTexts ?? [];
-    const shown = style !== "bar" && texts.length > 0
-      && (scene.captionEverywhere || at((scene.effects?.caption ?? { from: 1.4 }).from, 0) < scene.duration)
-      && t >= (scene.captionEverywhere ? 0 : at((scene.effects?.caption ?? { from: 1.4 }).from, 0));
-    if (!shown) { sub.style.display = "none"; return; }
-    const starts = scene.starts ?? texts.map((_, i) => (i * scene!.duration) / texts.length);
-    const spoken = scene.spoken ?? scene.duration;
+  type Subtitle = NonNullable<StageEvent["caption"]>;
+  function beatCaption(s: StageScene, t: number): Subtitle | undefined {
+    const texts = s.beatTexts ?? [];
+    if (!texts.length) return;
+    const visible = s.captionEverywhere ? 0 : at(s.effects?.caption?.from, 1.4);
+    if (visible >= s.duration || t < visible) return;
+    const starts = s.starts ?? texts.map((_, i) => (i * s.duration) / texts.length);
     let beat = -1;
     for (let i = 0; i < starts.length; i++) if (t >= starts[i]!) beat = i;
-    const end = beat >= 0 ? (beat + 1 < starts.length ? starts[beat + 1]! : spoken) : 0;
-    if (beat < 0 || t >= end + 0.25 || !texts[beat]) { sub.style.display = "none"; return; }
-    const from = starts[beat]!;
-    sub.style.display = "";
-    const chunks = screenChunks(texts[beat]!, scene.subMax ?? 84, sub);
+    const end = starts[beat + 1] ?? s.spoken ?? s.duration;
+    if (beat < 0 || t >= end + 0.25 || !texts[beat]) return;
+    return { text: texts[beat]!, start: starts[beat]!, end };
+  }
+  function subtitleChunk({ text, start: from, end }: Subtitle, t: number, sub: HTMLElement): Subtitle {
+    const chunks = screenChunks(text, scene!.subMax ?? 84, sub);
     const weights = chunks.map((c) => c.length + 1);
     const total = weights.reduce((a, b) => a + b, 0);
     let acc = from, ci = 0;
@@ -2016,25 +2033,44 @@ window.__stage = (() => {
       acc += span;
     }
     const chunkEnd = acc + ((end - from) * weights[ci]!) / total;
-    // Ключ куска — вместе с его текстом: нарезка пересчитывается на каждом кадре по настоящей
-    // раскладке, и когда она меняется (догрузился шрифт темы), кусок с тем же номером получает
-    // другой текст. По одному номеру в кадре оставался прежний кусок — и ложился в три строки.
-    const key = `${beat}:${ci}:${chunks[ci]}`;
+    return { text: chunks[ci]!, start: acc, end: chunkEnd };
+  }
+  function renderSubtitles(t: number): void {
+    if (!prims || !scene) return;
+    const sub = prims.sub;
+    const style = scene.captionStyle ?? "bar";
+    // The screen layer owns the captions. They must stay at the same size during a camera move.
+    if (prims.subOff || style === "none" || style === "bar") { sub.style.display = "none"; return; }
+    const captions = eventCaptions(scene, t);
+    const beat = beatCaption(scene, t);
+    if (beat) captions.unshift(beat);
+    if (!captions.length) { sub.style.display = "none"; return; }
+    sub.style.display = "";
+    const chunks = captions.map(caption => subtitleChunk(caption, t, sub));
+    const key = JSON.stringify(chunks);
     if (key !== subKey) {
       subKey = key;
       sub.textContent = "";
-      const line = document.createElement("span");
-      line.className = "__line";
-      chunks[ci]!.split(" ").forEach((word, wi, all) => {
-        const w = document.createElement("span");
-        w.className = "__word";
-        w.dataset.i = String(wi);
-        setRichText(w, word + (wi < all.length - 1 ? " " : ""));
-        line.appendChild(w);
+      chunks.forEach(({ text }, i) => {
+        if (i) sub.appendChild(document.createElement("br"));
+        const line = document.createElement("span");
+        line.className = "__line";
+        text.split(/(?<=[ \n])/).forEach((word, wi, all) => {
+          const w = document.createElement("span");
+          w.className = "__word";
+          w.dataset.i = String(wi);
+          setRichText(w, word + (wi === all.length - 1 && i + 1 < chunks.length ? " " : ""));
+          line.appendChild(w);
+          if (word.endsWith("\n")) {
+            // Keep the separator in textContent for frame observations. Break the whole line,
+            // not the inside of the inline-block used to highlight this word.
+            w.style.whiteSpace = "normal";
+            line.appendChild(document.createElement("br"));
+          }
+        });
+        sub.appendChild(line);
       });
-      sub.appendChild(line);
     }
-    sub.style.display = "";
     {
       // Строки считаются по прямоугольникам текста, а не слов: слово-блок, перенесённое внутри себя,
       // даёт один прямоугольник, а строк — несколько.
@@ -2043,14 +2079,18 @@ window.__stage = (() => {
         r.selectNodeContents(w);
         return [...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top));
       }));
-      if (tops.size > captionMost.lines) captionMost = { lines: tops.size, text: chunks[ci]! };
+      if (tops.size > captionMost.lines) captionMost = { lines: tops.size, text: chunks.map(c => c.text).join("\n") };
     }
     // Субтитры — речь для тех, кто смотрит без звука, поэтому фокус камеры их не гасит:
     // иначе пропадала бы ровно та реплика, которую фокус показывает. Уступают они только
     // карточке, которая легла поверх них, и ровно настолько, насколько она видна.
-    sub.style.opacity = String((1 - cardOver(sub)) * (1 - phase(t, end, end + 0.25)));
-    if (style === "karaoke") {
-      const words = [...sub.querySelectorAll<HTMLElement>(".__word")];
+    const fade = beat ? 1 - phase(t, beat.end, beat.end + 0.25) : 1;
+    sub.style.opacity = String((1 - cardOver(sub)) * (chunks.length === 1 ? fade : 1));
+    sub.querySelectorAll<HTMLElement>(".__line").forEach((line, index) => {
+      line.style.opacity = index === 0 && chunks.length > 1 ? String(fade) : "";
+      if (style !== "karaoke") return;
+      const { start: acc, end: chunkEnd } = chunks[index]!;
+      const words = [...line.querySelectorAll<HTMLElement>(".__word")];
       const wWeights = words.map((w) => (w.textContent ?? "").trim().length + 1);
       const wTotal = wWeights.reduce((a, b) => a + b, 0);
       let wAcc = acc;
@@ -2060,7 +2100,7 @@ window.__stage = (() => {
         w.classList.toggle("__now", t >= wAcc && t < wAcc + span);
         wAcc += span;
       });
-    }
+    });
   }
 
   // — действия на странице —
@@ -2241,6 +2281,18 @@ window.__stage = (() => {
   function findTarget(sel: string): Element | null {
     return findTargets(sel)[0] ?? null;
   }
+  function selectedStage(): Element | null {
+    return scene?.__compositionFrame && scene.target ? document.querySelector(scene.target) : null;
+  }
+  // Chromium can return layout rectangles for descendants of closed details. The browser
+  // knows whether their boxes participate in painting, including the still-visible summary.
+  function hasTextLayout(host: Element): boolean {
+    // display:contents has no box of its own, but its text participates in the parent layout.
+    let box = host;
+    while (box.parentElement && getComputedStyle(box).display === "contents") box = box.parentElement;
+    return !(box instanceof HTMLDetailsElement && !box.open) && box.checkVisibility()
+      && getComputedStyle(box).contentVisibility !== "hidden";
+  }
   function compositionRegion(): Rect | null {
     const kind = scene?.__cinematicComposition;
     if (!kind) return null;
@@ -2331,7 +2383,7 @@ window.__stage = (() => {
       let lo = Infinity, hi = -Infinity;
       const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-        if (!n.textContent?.trim()) continue;
+        if (!n.textContent?.trim() || !n.parentElement || !hasTextLayout(n.parentElement)) continue;
         const range = document.createRange();
         range.selectNodeContents(n);
         const r = range.getBoundingClientRect();
@@ -2547,7 +2599,8 @@ window.__stage = (() => {
     let visible = rect.width > 0 && rect.height > 0 && rect.left >= left && rect.top >= top
       && rect.right <= left + (clip?.width ?? innerWidth) && rect.bottom <= top + (clip?.height ?? innerHeight);
     const canPaint = (element: Element) => {
-      if (getComputedStyle(element).visibility !== "visible") return false;
+      const css = getComputedStyle(element);
+      if (css.visibility !== "visible" || (css.display !== "contents" && !element.checkVisibility())) return false;
       for (let node: Element | null = element; node; node = node.parentElement) {
         const style = getComputedStyle(node);
         if (style.display === "none" || Number(style.opacity) === 0 || style.contentVisibility === "hidden") return false;
@@ -2565,7 +2618,7 @@ window.__stage = (() => {
         const to = part === range.endContainer ? range.endOffset : (part.textContent?.length ?? 0);
         if (!part.textContent?.slice(from, to).trim()) continue;
         const host = part.parentElement;
-        if (!host || !canPaint(host)) { visible = false; break; }
+        if (!host || !hasTextLayout(host) || !canPaint(host)) { visible = false; break; }
         piece.setStart(part, from);
         piece.setEnd(part, to);
         visible = Array.from(piece.getClientRects()).some(box => intersectsVisibleRect(box, host, clip));
@@ -2606,6 +2659,7 @@ window.__stage = (() => {
   function sourceMaterialRects(lz: number): Rect[] {
     if (!scene?.__cinematicMaterial || scene.__overlayOnly) return [];
     const shown = (node: HTMLElement): boolean => {
+      if (!node.checkVisibility()) return false;
       for (let current: HTMLElement | null = node; current; current = current.parentElement) {
         const css = getComputedStyle(current);
         if (css.display === "none" || css.visibility === "hidden" || Number(css.opacity) <= 0.05) return false;
@@ -2933,7 +2987,7 @@ window.__stage = (() => {
     let spotEl: Element | null = target;
     if (cue?.target) spotEl = findTarget(cue.target);
     if (Array.isArray(scene.focus) && scene.focus.length) {
-      const passed = scene.focus.filter((f) => t >= at(f.at, 0));
+      const passed = scene.focus.filter((f) => t >= contentAt(f.at));
       const cur = passed.length ? passed[passed.length - 1]! : scene.focus[0]!;
       spotEl = document.querySelector(cur.sel) ?? target;
     }
@@ -2954,7 +3008,7 @@ window.__stage = (() => {
             width: base.width * k, height: base.height * k };
     const sp = fx.spot ?? { from: "55%" };
     const spOn = sp.hidden ? 0 : scene.overlay?.camera?.length ? cameraPower * 0.9
-      : spotEl && t >= at(sp.from, 0) ? context : 0;
+      : spotEl && t >= contentAt(sp.from) ? context : 0;
     const pad = 10;
     el.spot.style.opacity = String(spOn);
     const R = Math.round;
@@ -3275,7 +3329,14 @@ window.__stage = (() => {
     const barStyle = (scene.captionStyle ?? "bar") === "bar";
     // Пока камера ведёт зрителя, нижняя строка УХОДИТ: в кадре остаётся один текстовый слой —
     // карточка у подсвеченного места. Иначе зритель читает две вещи сразу и не смотрит ни на одну.
-    const ap = scene.caption && barStyle ? phase(t, capFrom, capFrom + 0.42) * (1 - cameraPower) : 0;
+    const dialogue = barStyle ? eventCaptions(scene, t) : [];
+    const showBar = scene.caption && barStyle && t >= capFrom;
+    if (barStyle && hasEventCaptions(scene)) {
+      const text = [showBar ? scene.caption : "", ...dialogue.map(c => c.text)].filter(Boolean).join("\n");
+      el.capText.style.whiteSpace = "pre-line";
+      if (el.capText.textContent !== text) el.capText.textContent = text;
+    }
+    const ap = dialogue.length ? 1 : showBar ? phase(t, capFrom, capFrom + 0.42) * (1 - cameraPower) : 0;
     el.cap.style.opacity = String(ap);
     el.cap.style.transform = `translate(-50%, ${Math.round((1 - ap) * 14)}px)`;
     const barP = phase(t, capFrom, dur);
@@ -3298,7 +3359,8 @@ window.__stage = (() => {
    * мало: у страницы, чьи блоки расставлены абсолютно, тело высотой в одну шапку, и ограничение
    * принимало её за всю страницу — ставило эту полоску в середину кадра и уводило цель фокуса вниз,
    * под субтитры. Слой композиции в счёт не идёт (он вне тела): его карточки и линза на краю кадра
-   * меняли бы края страницы от кадра к кадру. Меряется один раз после монтирования.
+   * меняли бы края страницы от кадра к кадру. Для статичной страницы хватает одного замера.
+   * После действий слоя или авторской отрисовки камера заново измерит края при обращении.
    */
   let pageBoxCache: Rect | null = null;
   function pageBox(): Rect {
@@ -3307,6 +3369,8 @@ window.__stage = (() => {
     el.zoom.style.transform = "none";
     let l = 0, t = 0, r = innerWidth, b = innerHeight;
     for (const n of [el.zoom, ...el.zoom.querySelectorAll("*")]) {
+      // Reserve space for opacity animations, but not for collapsed content.
+      if (!n.checkVisibility()) continue;
       const q = n.getBoundingClientRect();
       if (q.width === 0 && q.height === 0) continue;
       l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom);
@@ -3339,8 +3403,7 @@ window.__stage = (() => {
     const clips = (e: Element): boolean => { const o = getComputedStyle(e).overflow; return o !== "visible" && o !== ""; };
     if (!clips(node)) {
       for (const d of node.querySelectorAll("*")) {
-        const cs = getComputedStyle(d);
-        if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+        if (!d.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         // Потомок, обрезанный промежуточным предком, виден только в пределах этого предка.
         let clipper: Element | null = null;
         for (let a = d.parentElement; a && a !== node; a = a.parentElement) if (clips(a)) { clipper = a; break; }
@@ -3389,7 +3452,7 @@ window.__stage = (() => {
     const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const host = n.parentElement;
-      if (!host || !n.textContent?.trim()) continue;
+      if (!host || !n.textContent?.trim() || !hasTextLayout(host)) continue;
       const cs = getComputedStyle(host);
       if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
       const box = host.getBoundingClientRect();
@@ -3412,7 +3475,7 @@ window.__stage = (() => {
    * целиком за кадром не в счёт: его и так не видно.
    */
   function outsideSafe(safe: { top: number; bottom: number; left: number; right: number }): Array<{ text: string; side: string }> {
-    const body = document.body;
+    const body = selectedStage() ?? document.body;
     if (!body) return [];
     // Прямоугольники Chromium и innerWidth — уже в точках кадра, с увеличением `zoom` на корне.
     const W = innerWidth, H = innerHeight, slack = 4;
@@ -3420,7 +3483,7 @@ window.__stage = (() => {
     const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const host = n.parentElement;
-      if (!host || !n.textContent?.trim() || found.has(host)) continue;
+      if (!host || !n.textContent?.trim() || found.has(host) || !hasTextLayout(host)) continue;
       const cs = getComputedStyle(host);
       if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
       const range = document.createRange();
@@ -3443,7 +3506,10 @@ window.__stage = (() => {
    */
   function visibleText(clip?: StageClip): string {
     const model = window !== window.top;
+    const selected = selectedStage();
     const shown = (e: Element | null): boolean => {
+      // The composition camera clips the page body. Captions and overlays live outside it.
+      if (selected && e && document.body.contains(e) && !selected.contains(e)) return false;
       for (let x = e; x; x = x.parentElement) {
         const cs = getComputedStyle(x);
         if (model && (cs.contentVisibility === "hidden" || cs.clipPath !== "none" || cs.maskImage !== "none"
@@ -3488,7 +3554,7 @@ window.__stage = (() => {
       if (n.previousSibling?.nodeType === Node.TEXT_NODE) continue;
       const text = (n as Text).wholeText.trim();
       const host = n.parentElement;
-      if (!text || !host || host.closest("script,style,head") || !shown(host)) continue;
+      if (!text || !host || host.closest("script,style,head") || !shown(host) || !hasTextLayout(host)) continue;
       if (model && host.closest("select,textarea,datalist,[contenteditable]")) continue;
       // The sampled subtitle has a separate channel, including inline image glyphs.
       if (clip && (host.closest("#__st #__cap, #__st #__sub") || !paintedText(host))) continue;
@@ -3505,13 +3571,13 @@ window.__stage = (() => {
   }
 
   function smallText(min: number): Array<{ text: string; px: number }> {
-    const body = document.body;
+    const body = selectedStage() ?? document.body;
     if (!body) return [];
     const found = new Map<Element, number>();
     const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const host = n.parentElement;
-      if (!host || !n.textContent?.trim()) continue;
+      if (!host || !n.textContent?.trim() || !hasTextLayout(host)) continue;
       const cs = getComputedStyle(host);
       if (cs.visibility === "hidden" || cs.display === "none") continue;
       const box = host.getBoundingClientRect();
@@ -3553,6 +3619,7 @@ window.__stage = (() => {
    */
   function shown(sel: string): boolean {
     return findTargets(sel).some(node => {
+      if (!node.checkVisibility()) return false;
       const r = node.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) return false;
       for (let x: Element | null = node; x && x !== document.documentElement; x = x.parentElement) {
@@ -3581,7 +3648,7 @@ window.__stage = (() => {
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const text = n.textContent?.trim();
       const host = n.parentElement;
-      if (!text || !host) continue;
+      if (!text || !host || !hasTextLayout(host)) continue;
       const cs = getComputedStyle(host);
       if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
       const range = document.createRange();

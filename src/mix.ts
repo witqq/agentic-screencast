@@ -106,10 +106,28 @@ function fadeTail(src: Float32Array, secs: number): void {
 export interface BeatWindow { start: number; end: number; wav: string }
 
 /** Декодировать звук в стерео 48 кГц float32. */
-export function pcm(file: string, from = 0): Float32Array {
+export function pcm(file: string, from = 0, input?: "wav" | "local", length?: number): Float32Array {
   const buf = execFileSync(FFMPEG, ["-nostdin", "-loglevel", "error", ...(from ? ["-ss", String(from)] : []),
-    "-i", file, "-f", "f32le", "-ac", "2", "-ar", String(RATE), "-"], { maxBuffer: 2 ** 31 - 1 });
+    ...(input ? ["-xerror", "-protocol_whitelist", "file"] : []), ...(input === "wav" ? ["-f", "wav"] : []),
+    "-i", file, ...(input ? ["-t", String((length ?? 600) + 0.1)] : []),
+    "-f", "f32le", "-ac", "2", "-ar", String(RATE), "-"], { maxBuffer: 2 ** 31 - 1, stdio: ["ignore", "pipe", "pipe"] });
   return new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.byteLength / 4));
+}
+
+/** Measure the very same samples used in the mix, including the final partial block. */
+export function cueSamples(cue: Omit<Sfx, "at">, input?: "wav" | "local"): Float32Array {
+  let src = pcm(cue.file, cue.from, input, cue.length);
+  if (cue.length !== undefined) {
+    const size = Math.round(cue.length * RATE) * 2;
+    if (input && size > src.length) throw new Error("Requested length runs past the end of the recording");
+    src = src.subarray(0, size);
+  }
+  if (input && Math.round((cue.fadeOut ?? 0) * RATE) * 2 > src.length)
+    throw new Error("fadeOut exceeds the trimmed duration");
+  if (cue.fadeOut) fadeTail(src, cue.fadeOut);
+  if (input && (!src.length || !Number.isFinite(levelDb(src)) || !src.every(Number.isFinite)))
+    throw new Error("Empty, silent or invalid audio excerpt");
+  return src;
 }
 
 const db = (v: number): number => (v > 0 ? 20 * Math.log10(v) : -Infinity);
@@ -193,6 +211,7 @@ function add(dst: Float32Array, src: Float32Array, at: number, gain: number | ((
 }
 
 export interface MixReport {
+  voices?: Array<{ scene: string; id: string; at: number; end: number; levelDb: number }>;
   music?: { file: string; pauseDb: number; duck: number; windows: number;
     /** где во времени ролика звучала каждая подложка — если их больше одной или музыку останавливали */
     spans?: Array<{ file: string; start: number; end: number }> };
@@ -236,12 +255,23 @@ export function writePcm(file: string, samples: Float32Array): void {
  */
 export function mixFilm(opts: {
   total: number; out: string; speech: Array<{ wav: string; at: number }>; beats: BeatWindow[];
-  music?: Music; musicCues?: MusicCue[]; sfx: Sfx[]; loudness?: number; musicDir: string;
+  voices?: (Sfx & { scene: string; id: string })[];
+  music?: Music; musicCues?: MusicCue[]; sfx: (Sfx & { input?: "wav" | "local" })[]; loudness?: number; musicDir: string;
 }): MixReport {
   const mix = new Float32Array(Math.ceil(opts.total * RATE) * 2);
   for (const s of opts.speech) add(mix, pcm(s.wav), s.at, 1);
   const levels = beatLevels(opts.beats);
   const report: MixReport = { sfx: [] };
+  // A local line uses the same gain scale as an accent. It can overlap
+  // another line without attenuating it, and ducks the bed and effects.
+  for (const voice of opts.voices ?? []) {
+    const samples = cueSamples(voice, "wav");
+    const speechDb = -18 + (voice.gain ?? 0);
+    add(mix, samples, voice.at, lin(speechDb - levelDb(samples)));
+    const end = voice.at + samples.length / 2 / RATE;
+    levels.push({ start: voice.at, end, speechDb });
+    (report.voices ??= []).push({ scene: voice.scene, id: voice.id, at: voice.at, end, levelDb: speechDb });
+  }
   const spans = musicSpans(opts.music, opts.musicCues ?? [], opts.total);
   for (const span of spans) {
     const m = span.music;
@@ -261,9 +291,7 @@ export function mixFilm(opts: {
   if (report.music && (spans.length > 1 || (opts.musicCues ?? []).length))
     report.music.spans = spans.map((s) => ({ file: s.music.file, start: Number(s.start.toFixed(3)), end: Number(s.end.toFixed(3)) }));
   for (const s of opts.sfx) {
-    let src = pcm(s.file, s.from ?? 0);
-    if (s.length !== undefined) src = src.subarray(0, Math.min(src.length, Math.round(s.length * RATE) * 2)).slice();
-    if (s.fadeOut) fadeTail(src, s.fadeOut);
+    const src = cueSamples(s, s.input);
     const own = levelDb(src);
     const target = -18 + (s.gain ?? 0);
     const dur = src.length / 2 / RATE;

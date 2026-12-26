@@ -56,10 +56,13 @@ export const RULES: Record<string, `FC-${number}` | `VA-${number}`> = {
   "mux": "FC-14",
   "faststart": "FC-14",
   "live-camera": "FC-46",
+  "voice-transcript-missing": "FC-14",
+  "voice-transcript-mismatch": "FC-14",
 };
 
-/** Timing/count observations need directing judgment, not decorative fixes. */
-const ADVISORY_IDS = new Set(["overloaded-line", "still-hold", "still-scene", "long-scene", "still-stretch", "motion-stack", "harsh-push", "loop-start", "empty-area"]);
+/** These observations need the author's judgment, including listening to a take. */
+const ADVISORY_IDS = new Set(["overloaded-line", "still-hold", "still-scene", "long-scene", "still-stretch",
+  "motion-stack", "harsh-push", "loop-start", "empty-area", "voice-transcript-missing", "voice-transcript-mismatch"]);
 export function isAdvisory(value: unknown): boolean {
   return typeof value === "object" && value !== null && "id" in value
     && typeof value.id === "string" && ADVISORY_IDS.has(value.id);

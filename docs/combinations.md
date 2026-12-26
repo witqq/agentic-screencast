@@ -32,11 +32,23 @@ A Report cue sequence is declarative. Same-anchor cues are evaluated in source o
 
 This arrangement emphasizes one causal event. An alternative is to draw and read the relation on `b1`, copy on `b2`, hold the copied value, edit on `b3`, and compare on `b4`. The second staging spends more time on each intermediate state. A third begins with the comparison and reconstructs its cause. These alternatives answer different audience needs; none is the mandatory recipe for every ownership scene.
 
+## Choose what sets the time
+
+| What must stay together | Use | Boundary |
+| --- | --- | --- |
+| A Report object and the phrase that explains it | A composition cue at `b2` or `b2@name` | Report cues need narration beats. A parallel recording adds no beat. |
+| A captured click and its highlight | A take mark in a video overlay | A mark follows the edited clip. Scene events run in playback seconds, including during a hold. |
+| A frozen replay and a moving explanation | An [ordered phase](directed-scenes.md#shared-scene-time) with `rate: 0` | Read the recording at `source` and draw the explanation at `t`. Two phases cannot start together. |
+| A handoff, sound and reaction | A [scene event](staging.md) for the flight, then a reaction and scene `sfx` at `@flight.end` | A page can draw the item with `timeline.transfer`. A video needs the item in its footage or an authored overlay. |
+| Two people saying the same words together | Separate WAV events with the same start and caption group | Their recordings mix independently. Give the group one readable caption interval. |
+
+In the [delivery example](../example/staging/story.md), change the flight duration and move the receiver in `data`. Inspect the approach and contact with `frames story.md --strip --scene crossing --from 2 --to 3.5 --inspect --every 0.1`. Move the window if arrival falls outside it. In the [drawing](../example/staging/crossing.html) the parcel should stay attached through the receiving bird's nod. Repeat with `--scene route` to see the [map](../example/staging/route.html), where the parcel stops at the edge of a label. The sampled path helps find a jump. Inspect the clean pictures to check the actual contact.
+
 ## Coordinate camera and object space
 
 Keep the source and destination recognizable during a transfer. A following camera can support travel when direction and identity remain continuous. A close-up that removes the source too early can make a copy look like a replacement. Keep both visible, retain an overview beside the detail or settle into the close-up after arrival.
 
-A stage camera, a film camera and a perspective slide are different tools. Report's `camera` gives a restrained stage move; the film's `spotlight` or `overlay.camera` provides a reading close-up; `slides.perspective` introduces a screenshot in depth. Avoid stacking independent camera paths with contradictory destinations. Coordinated camera and object movement are allowed: reason about the final readable framing and what the eye follows.
+Report's `camera` gives a restrained stage move. The film's `spotlight` or `overlay.camera` provides a reading close-up. On a custom page, `timeline.camera` lets layers move at different depths. Apply the same view to both sides of a contact and keep a screen label outside that moving layer. For a screenshot in depth use `slides.perspective`. When combining moves, check the final framing and what the eye follows.
 
 Pipeline, before-after and ownership give code a full-width row, so a connector can carry a relation above while the operation remains readable below. Diagram-code suits short code beside its mechanism. At film scale, a very large diagram and many code lines may still need separate views; layout validity alone does not guarantee readable words.
 

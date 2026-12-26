@@ -8,19 +8,21 @@ import { speechPlan } from "./speech-plan.js";
 import { cinematicMeasuredTiming, planCinematicFilm } from "./cinematic.js";
 import { msg } from "./msg.js";
 import { estimatedSpeech, tailForTransition } from "./scene-timing.js";
+import { scenePreviews } from "./scene-preview.js";
 import { verifyDeliveryReport } from "./delivery.js";
+import { eventReceipt, resolveEvents } from "./events.js";
 import { specOf, toPitch, type Source } from "./source.js";
 import type { VoiceData } from "./voice/types.js";
 
 interface Receipt {
-  scenes: Array<{id:string; frames:number; start:number; end:number; frameObservations?: Array<{beat:number; captionText?:string; focusedObjects?:Array<{id?:string; text:string}>}>}>;
+  scenes: Array<{id:string; frames:number; start:number; end:number; frameObservations?: Array<{frame:number; beat:number; captionText?:string; focusedObjects?:Array<{id?:string; text:string}>}>}>;
   beats: Array<{scene:string; index:number; localStart:number; measuredDuration:number; speech:string; observation:unknown; narration?:unknown}>;
   audit:{expected:{fps:number}; measured:{audioStreams:number}};
 }
 
 export async function visualScript(path: string, input: Source, options: {
   scene?: string; around?: string; audience?: boolean; film?: string; voice?: VoiceData;
-}) {
+} = {}) {
   let receipt: Receipt | undefined;
   if (options.film) {
     if (options.voice) throw new Error(msg("visualScript.voiceFilm"));
@@ -34,6 +36,8 @@ export async function visualScript(path: string, input: Source, options: {
   const source = { ...input, scenes: selected };
   const voice = options.voice ?? source.voice;
   const pitch = toPitch(source);
+  if (options.scene) pitch.selection = {incoming:selected[0]!.incoming, outgoing:selected[0]!.outgoing};
+  const preview = scenePreviews(pitch, source.dir, Boolean(options.scene), voice);
   const speech = speechPlan(source, options.voice);
   const estimated = speech.scenes.map(({ beats }, index) => estimatedSpeech(beats, pitch.scenes[index]!.speechAt,
     Number(voice?.cps)));
@@ -53,10 +57,13 @@ export async function visualScript(path: string, input: Source, options: {
     const directed = timeline?.scenes.find(d => d.id === scene.id);
     const actual = receipt?.scenes.find(s => s.id === scene.id);
     const measured = receipt?.beats.filter(b => b.scene === scene.id);
-    const estimate = estimated[i]!;
+    // A verified export owns its clock. Before export, event tracks need exactly
+    // the same local recordings, clip edits and frame budget as the frame preview.
+    const projected = !receipt && staged.eventCues?.length ? preview(i) : undefined;
+    const estimate = projected?.timing ?? estimated[i]!;
     const captions = staged.captions ?? source.captions;
     const caption = staged.effects.caption as {from?:number} | undefined;
-    const burned = captions?.style !== "none" && (captions?.everywhere || (caption?.from ?? 1.4) < (staged.duration ?? estimate.spoken));
+    const burned = captions?.style !== "none" && (captions?.everywhere || (caption?.from ?? 1.4) < (projected?.duration ?? staged.duration ?? estimate.spoken));
     const compositions = raw.provider === "report" ? await reviewCompositions(source.dir, raw.fields) : [];
     const names = scene.beats.map(beat => beat.moment);
     const resolveCue = (at: string) => resolveSpeechAnchor(at, names, names.length);
@@ -85,23 +92,43 @@ export async function visualScript(path: string, input: Source, options: {
       if (options.audience) return { ...timing, speech: spoken ? beat?.speech ?? speech : undefined,
         captions: actual ? snippets : burned ? [text] : [], externalSubtitle: source.captions?.srt ? text : undefined };
       return { anchor, moment, text, speech:beat?.speech ?? speech, focus:focus ?? null, sameFocus, actions, ...timing,
+        ...(staged.eventCues?.length ? { timing: beat || projected?.estimated[index] === false ? "measured" : "estimated" } : {}),
         target:event?.target, motion:event?.motion, mark:event?.mark, clipAt:event?.clipAt,
         observation:beat?.observation, captionSamples:actual ? snippets : undefined };
     });
     const tail = tailForTransition(staged.tail ?? pitch.tail, pitch.scenes[i + 1]?.transition);
-    const duration = actual ? actual.end - actual.start : (directed ? Math.max(staged.duration ?? 0,directed.duration) : undefined) ??
-      (scene.beats.length ? Math.max(staged.duration ?? 0, estimate.spoken + tail) : staged.duration);
+    const events = projected?.events ?? resolveEvents(staged, measured ? {
+      starts: measured.map(b => b.localStart), ends: measured.map(b => b.localStart + b.measuredDuration),
+    } : estimate, source.dir);
+    const duration = actual ? actual.frames / receipt!.audit.expected.fps : projected?.duration ??
+      (directed ? Math.max(staged.duration ?? 0, directed.duration) :
+        scene.beats.length ? Math.max(staged.duration ?? 0, estimate.spoken + tail) : staged.duration);
     const fields = specOf(raw, source.providers ?? {}).shown ?? [];
     const authoredText = Object.fromEntries(fields.flatMap(key => raw.fields[key] ? [[key,raw.fields[key]]] : []));
     if (options.audience) return {id:scene.id, duration, spans,
+      ...(events.length ? { events: events.flatMap(event => {
+        if (!event.caption) return [];
+        const { start, end, text } = event.caption;
+        const visible = captions?.style !== "none" && (captions?.everywhere || (caption?.from ?? 1.4) < (duration ?? 0));
+        const samples = actual?.frameObservations?.flatMap(f =>
+          f.frame / receipt!.audit.expected.fps >= start && f.frame / receipt!.audit.expected.fps < end && f.captionText ? [f.captionText] : []);
+        return [{ start, end, captions: actual ? [...new Set(samples)] : visible ? [text] : [],
+          externalSubtitle: source.captions?.srt ? text : undefined }];
+      }) } : {}),
       authoredText: Object.keys(authoredText).length ? authoredText : undefined };
     // A standalone scene loses both neighbours during parsing. Never promise clear edges there.
     const reading = options.scene ? { status: "isolated" as const } :
       readingTime(actual ?? duration, spans, receipt?.audit.expected.fps ?? pitch.frame?.fps ?? DEFAULTS.fps,
         i > 0 ? staged.transition : undefined, pitch.scenes[i + 1]?.transition);
+    const moments = spans.flatMap((span, k) => {
+      const name = names[k];
+      return name ? [{ name, start: span.start, end: span.end }] : [];
+    });
     return { id:scene.id, provider:raw.provider, kind:directed?.kind ?? raw.kind, duration, reading,
       material:raw.fields.report ?? raw.fields.page ?? raw.fields.file, target:raw.fields.target,
-      captions, compositions, spans, events:directed?.events, camera:directed ? undefined : raw.fields.overlay,
+      captions, compositions, spans, events:directed?.events ?? (events.length ? eventReceipt(staged.eventCues!, events) : undefined),
+      timeline: events.length && duration !== undefined ? { duration, events, moments } : undefined,
+      camera:directed ? undefined : raw.fields.overlay,
       stills:raw.fields.stills, state:raw.fields.focus, transition:raw.fields.transition };
   }));
   const seconds = (value: number) => Number(value.toFixed(3));

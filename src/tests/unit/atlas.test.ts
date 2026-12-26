@@ -10,6 +10,17 @@ test("focused lookup links to the schema without dumping the catalog", () => {
  assert.ok(!("fields" in item));
 });
 
+test("the atlas finds re-exports, motion kinds and methods supplied directly to renderAt", () => {
+  for (const [name, group] of [
+    ["observeSubject", "agentic-screencast/capture"], ["followSubject", "agentic-screencast/footage"],
+    ["eventSchema", "agentic-screencast/compiler"], ["createPageTimeline", "agentic-screencast/page"],
+    ["checkFrames", "agentic-screencast/diagnostics"], ["transfer", "timeline"], ["motion.reveal", "motion"],
+  ]) {
+    assert.ok(findAtlas(name).some(item => item.name === name && item.group === group), name);
+    assert.ok(atlasMarkdown().includes("`" + name + "`"), name);
+  }
+});
+
 test("atlas discovers every registered kind and exact overlay keys; unknown keys remain refused",()=>{
  const c=atlasCatalog();
  assert.equal(c.kinds.length,allKinds().length);

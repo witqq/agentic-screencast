@@ -2,7 +2,7 @@
 
 When explaining a mechanism, keep the subject recognisable, time the action to the relevant words or visual cue, and leave the result readable. Show who owns a value, what crosses a boundary or which condition selects a result. A camera move can point to evidence. It cannot supply the missing event.
 
-This guide covers interface orientation, Report compositions and their speech clock, worked scene recipes, existing effects, and automatic vertical conversion. Choose staging from [the viewer's understanding](directing.md) and [combination guidance](combinations.md); the worked examples offer alternatives to adapt. These are directing recommendations, not extra validation steps or per-film approval gates.
+Choose the view from [the viewer's question](directing.md) and [coordinate the actions](combinations.md). Use Report for named objects in a document, [ordered phases](#shared-scene-time) for a page with checked focus and reading holds, or [parallel events](staging.md) for overlapping actions, recordings and captions. Inspect the result with `frames story.md --strip` before export. The examples below offer alternatives to adapt.
 
 ## Keep the cause and the result in view
 
@@ -205,7 +205,7 @@ Captions, titles and cards render separately at output size, while interface hig
 
 ## Preview the actual portrait window
 
-`frames --format vertical` uses the final builder's original landscape viewport, opening overview and detail window for converted pages and captures. Native `pageVertical` sources keep their portrait layout. Preview timing uses estimated speech; final timing uses measured beats. Choose the camera with that actual window: an explicit `scale` is a multiplier, not a request to fit the whole target. Portrait conversion already enlarges the landscape height, so a small additional multiplier may suffice. Omit scale for the fitted target default, use `pan` for an intentionally wider reading area, or a loupe to retain context. For live capture, a broad text block may need a smaller explicit zoom or a `withFocusCard` without moving the camera.
+`frames story.md --format vertical --strip --inspect` shows the opening overview and detail window of converted pages and captures. Native `pageVertical` sources keep their portrait layout. Check the strip's timing labels before relying on a speech cue. An explicit `scale` multiplies the view. Portrait conversion already enlarges the landscape height, so a small additional multiplier may suffice. Omit scale for the fitted target default, use `pan` for an intentionally wider reading area, or a loupe to retain context. For live capture, a broad text block may need a smaller explicit zoom or a `withFocusCard` without moving the camera.
 
 For takes trimmed at fractional marks and previews between recorded frames, the decoded interface must remain visible beneath its captions. Use the existing geometry and warnings, checking the camera and caption positions in the source. Check the [local preview](workflows.md#technical-verification-and-handoff) near the cut.
 
@@ -248,12 +248,15 @@ Choose a source by the question the viewer is following. A map can stay in view 
 | What changed at the API boundary? | [Contract comparison](../example/technical-views/interface-boundary-story.md) | The same input on both sides, old and new operations, the changed guarantee. |
 | Can the subject be shown in a real running interface? | [Live capture](../example/live-capture.mjs) | Authorized start state, selectors and an observable result; keep the recording and marks. |
 | Does the idea need a surface of its own? | [Authored page and capture](../example/technical-views/guided-story.md) | A purpose-built diagram, chart or interactive model. Bind its changes to named events or record its controls with `capture-guided.mjs`. |
+| Where does one object change hands? | [The same delivery on a map and in a drawing](../example/staging/story.md) | Route, recipient and interval. Compare [HTML elements](../example/staging/route.html) with [Canvas](../example/staging/crossing.html) for moving endpoints. |
 
 For a chart or spatial model, keep the scale, labels and meaningful reference points consistent while the subject changes. Use exact values alongside the visible transformation when precision matters. For an original page, draw the data in any suitable DOM, SVG or canvas representation. Reserve the stable places and the changing region deliberately. Show the code at a readable scale and give the viewer the time needed to connect it to the result. A running demonstration is evidence about its actual source. An author-made model is an illustration of the documented mechanism.
 
 ### JavaScript on the scene clock
 
-A page marked `<html data-sc-page>` can implement `window.renderAt(t, timeline)`. The callback receives scene time in seconds and a timeline with `duration` and `moment(name)`. The latter returns the start and end of an `@moment name` in the same scene. A missing or ambiguous name is an error. Recalculate the visible state from `t` each time so pauses, direct seeks and backward seeks work. Code outside Screencast can run the page as an ordinary interactive model; guard for an absent timeline. Existing one-argument callbacks remain usable. Build supplies measured timing and the pre-render geometry and order checks use estimated timing.
+A page marked `<html data-sc-page>` can implement `window.renderAt(t, timeline)`. The callback receives scene playback time in seconds. A one-argument callback works too. Recalculate the visible state from `t` on each call so a direct seek and a rewind to the same instant give the same picture.
+
+`timeline.duration` is in seconds. `timeline.moment(name)` returns the start and end of a speech moment or a scene event. Pass the bare name in JavaScript and use `data-at="@name"` for its start in HTML. A missing or ambiguous name is an error. For simultaneous actions use `timeline.active(t)` to find events in progress. The [staging guide](staging.md) covers event timing, local anchors, trajectories, camera moves and optional animation layers.
 
 For an isolated model, [choose a Report build with sampling support](#choose-the-report-compiler). Before `DOMContentLoaded`, register `window.agenticReportIsland.on("sample", ({t, moments}) => draw(t, moments))`. The handler should finish drawing the requested state before returning or resolving its promise. A named `data-island-target` lets the model report its geometry without sharing its DOM. See [prepared scenes and subject observations](reference.md#prepared-scenes) for the observation API.
 
@@ -280,9 +283,9 @@ The callback needs no imports. With TypeScript, import the type `AuthoredPageTim
 </html>
 ```
 
-`progress(t, "leave")` runs for the named beat. Give a second name to move between beat starts. Numbers are seconds and a lone number runs to the end of the scene. The interval must increase. Use the fraction to seek your animation library directly. `frame(boxes, outputSize, padding, anchor)` fits all boxes with padding in source units. An optional `{x,y}` anchor fixes the centre. Reuse this crop for all states. `project(rect, crop, destination)` returns the clipped rectangle in destination coordinates or `null` outside. All rectangles have `x,y,width,height`. These helpers calculate geometry. They do not operate the camera or verify visibility.
+`progress(t, "leave")` runs for the named beat or event. Give a second name to move between two starts. Numbers are seconds and a lone number runs to the end of the scene. The interval must increase. Use the fraction to seek your animation library directly. `frame(boxes, outputSize, padding, anchor)` fits all boxes with padding in source units. An optional `{x,y}` anchor fixes the centre. Reuse this crop for all states. `project(rect, crop, destination)` returns the clipped rectangle in destination coordinates or `null` outside. All rectangles have `x,y,width,height`. These helpers calculate geometry. They do not operate the camera or verify visibility.
 
-Outside the stage, import `frameSubjects`, `projectRect` or `createPageTimeline(duration, resolve)` from the same package path. For take marks use a resolver returning one `{start, end}` per name in scene seconds after trimming and retiming. Return `undefined` for missing or duplicate marks. For live interaction use the capture API.
+Outside the stage, import `frameSubjects`, `projectRect` or `createPageTimeline` from the same package path. For a scene with events, pass its `timeline` from `visualScript` to `createPageTimeline` to reuse the resolved intervals. For your own clock use `createPageTimeline(duration, resolve)`. For take marks use a resolver returning one `{start, end}` per name in scene seconds after trimming and retiming. Return `undefined` for missing or duplicate marks. For live interaction use the capture API.
 
 Open the [technical views examples](../example/technical-views/README.md) for copyable code and commands. The examples illustrate possible treatments. Select or mix them when they explain something the viewer needs to understand.
 
@@ -296,7 +299,7 @@ The Report example `examples/directed-change-event/technical-views/dispatch.md` 
 
 ## Shared scene time
 
-Copy [linked.html](../example/pages/linked.html) next to `story.md`. Save this scenario and run `agentic-screencast build story.md --out film.mp4`. To see the same decision in code, copy [call.html](../example/pages/call.html) and replace the page name.
+Copy [linked.html](../example/pages/linked.html) next to `story.md`. Save this scenario and run `agentic-screencast frames story.md --strip --scene parcel --from 2 --to 3.5 --every 0.3`. The source stays at second two while the label crosses to the router. To see the same decision in code, copy [call.html](../example/pages/call.html) and replace the page name.
 
 ```md
 # At the limit
@@ -311,25 +314,32 @@ spotFrom: none
 fade: none
 ```
 
-For a trusted `<html data-sc-page>` use `timeline.direct(t, phases, paint)` in `window.renderAt(t, timeline)`. Start with [a transfer and its return](../example/pages/linked.html) in an eight-second page with zoom 1, no fade and no automatic spot. Preserve stable object IDs across episodes. Keep the sender in view while expanding a receiver. If an ordinary still explains the relationship, keep it still.
+For a trusted `<html data-sc-page>` use `timeline.direct(t, phases, paint)` in `window.renderAt(t, timeline)` to set and check the page's active state. For a drawing that only needs state and source time, `timeline.phase(t, phases)` returns the same instant without touching the document or checking visible objects. Keep object IDs stable across episodes.
+
+To retime the first leg in the Markdown, add `events: [{"id":"deliver","at":2,"duration":1}]` to the scene. Replace the script in your copy of `linked.html` with this two-phase variant. The second phase begins when delivery starts and runs to the end of the scene. Only the moving label takes its duration from the event.
 
 ```js
-const phases = [
-  { id: "request", at: 0, focus: "a", state: "sent" },
-  { id: "handoff", at: "deliver", focus: "b", sync: ["result"],
-    link: { from: "a", to: "b", value: "10 kg", duration: 1 },
-    rate: 0, state: "received" }
-]
-window.renderAt = (t, timeline) => timeline.direct(t, phases, ({ state, id }) => {
-  const result = document.querySelector("output")
-  result.dataset.scState = id
-  result.textContent = state
-})
+window.renderAt = (t, timeline) => {
+  const { start, end } = timeline.moment("deliver")
+  const phases = [
+    { id: "request", at: 0, focus: "order", state: "Ready" },
+    { id: "handoff", at: "deliver", focus: "router", sync: ["answer"],
+      link: { from: "order", to: "router", value: "10 kg", duration: end - start },
+      rate: 0, state: "Comparing weight" }
+  ]
+  timeline.direct(t, phases, ({ state, id }) => {
+    const result = document.querySelector("output")
+    result.dataset.scState = id
+    result.textContent = state
+  })
+}
 ```
 
-Name visible nodes with `data-sc-object`, here `a`, `b` and `result`. Use a unique letter-led ID with letters, digits, dot, underscore or dash. Style `[data-sc-primary]` for the one leading focus. Declare `keep` for context and `still` for fixed landmarks. If a speech `@focus` or `@hold` is active, use the same leading element. Reserve enough space between endpoints for the moving label. A separate `data-sc-attention="active"` flags an independently active object for conflict detection. An object in `sync` must expose the current phase in `data-sc-state` from its actual state update. To reveal a panel only in particular phases list their IDs in `data-sc-show`. Avoid CSS that overrides hidden. Include an explicit `read` duration in seconds when the focus must stay still. The transfer label travels once between the measured endpoints. The line and label share the stage fade on entry and exit. On a standalone page the transfer sits above the content. Use `--sc-card-accent`, `--sc-card-bg` and `--sc-card-ink` to fit the palette.
+Name visible nodes with `data-sc-object`, here `order`, `router` and `answer`. Use a unique letter-led ID with letters, digits, dot, underscore or dash. Style `[data-sc-primary]` for the one leading focus. Declare `keep` for context and `still` for fixed landmarks. If a speech `@focus` or `@hold` is active, use the same leading element. Reserve enough space between endpoints for the moving label. A separate `data-sc-attention="active"` flags an independently active object for conflict detection. An object in `sync` must expose the current phase in `data-sc-state` from its actual state update. To reveal a panel only in particular phases list their IDs in `data-sc-show`. Avoid CSS that overrides hidden. Include an explicit `read` duration in seconds when the focus must stay still. The transfer label travels once between the measured endpoints. The line and label share the stage fade on entry and exit. On a standalone page the transfer sits above the content. Use `--sc-card-accent`, `--sc-card-bg` and `--sc-card-ink` to fit the palette.
 
-Phase starts increase strictly from zero. A string resolves a named speech moment. Each paint receives state, id, presentation time, elapsed seconds, progress, start, end and source seconds. Use `source` to repeat an earlier interval and `rate` for slow motion or a freeze. Otherwise the source clock continues from the preceding interval at normal speed. Compute all changing areas from that input. For a clipped plane with a stationary sibling use `views: { diagram: { x: 16, y: 0, scale: 1.1, move: 0.4 } }`. Put `data-sc-object="diagram"` on the inner plane. Translation uses CSS pixels from the top left. Omitted planes return home. Allow the camera to stop before reading. The declared read interval must fit between the end of local movement and the next phase, outside entrance and exit fades and the frames used by adjacent transitions. For a joint only its share of each side counts. For example, a 6.2 second page with a one second outgoing whip leaves only 0.2 seconds for a reader starting at second five. Extend the page, shorten the transition or move the explanation earlier. Check both the predicted and the measured timeline. Keep the ongoing position explicit in the next phase.
+Phase starts increase strictly from zero. A string resolves the start of a named speech moment or event. Each paint receives state, id, presentation time, elapsed seconds, progress, start, end and source seconds. Use `source` to repeat an earlier interval and `rate` for slow motion or a freeze. Otherwise the source clock continues from the preceding interval at normal speed. Use `source` for the recording and `t` for an explanation that should keep moving during a freeze. Several events can overlap within a single phase.
+
+For a clipped plane with a stationary sibling use `views: { diagram: { x: 16, y: 0, scale: 1.1, move: 0.4 } }`. Put `data-sc-object="diagram"` on the inner plane. Translation uses CSS pixels from the top left. Omitted planes return home. Allow the camera to stop before reading. The declared read interval must fit between the end of local movement and the next phase, outside entrance and exit fades and the frames used by adjacent transitions. For a joint only its share of each side counts. For example, a 6.2 second page with a one second outgoing whip leaves only 0.2 seconds for a reader starting at second five. Extend the page, shorten the transition or move the explanation earlier. Check both the predicted and the measured timeline. Keep the ongoing position explicit in the next phase.
 
 Use `build story.md --preflight` on trusted material to inspect the estimated directions without synthesis or export. This generates working files and runs pages and providers. The `pronunciation` list flags changed lines and lines with Latin letters or digits. Check the actual words with `speechPlan`. A normal build checks the measured page before encoding. The report includes `measuredDirections` and frame observations. The technical timeline lists phase changes and source time. Missing endpoints, detected obstruction, detached transfers and state mismatches block production. Obstruction checks sample five points per required object, including non-interactive opaque backgrounds and media boxes. The stage’s own fade is accounted for in reading time. Other opaque overlays are still checked during the fade. Transparent image regions can trigger a false alarm and small overlays or translucent paints may escape detection. Geometry, declared states and sampled timing cannot establish semantic correctness or guarantee every encoded pixel. Keep labels and diagnostic IDs free of secrets.
 
@@ -370,7 +380,7 @@ Use position.age to trigger the overlay relative to track.mark (defaults to anch
 
 Set both tracks' `anchor` to the name you actually imported, for example `"apply"`. Use the same `at` for both tracks and allow enough footage before the anchor. Replace the illustrative delays in the two article labels with verified observations or remove the numbers. For example, a click at second 1 in A and second 3 in B with `at:1` maps source second 2 to seconds 2 and 4 respectively. If the recordings contain different inputs, do not attribute their timing difference to the code alone.
 
-Copy `replay.html` next to `story.md` and use this silent scenario. Run `agentic-screencast build story.md --out replay.mp4`. The pause deliberately holds the click for comparison.
+Copy `replay.html` next to `story.md` and use this silent scenario. Run `agentic-screencast frames story.md --strip --every 0.5` to locate the held click and compare the two responses. For the export with the listed control frames run `agentic-screencast build story.md --out replay.mp4`.
 
 ```markdown
 # Compare delays

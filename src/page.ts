@@ -1,14 +1,39 @@
-import { directScene, type ScenePhase, type SceneInstant } from "./direction.js";
+import { directScene, scenePhase, type ScenePhase, type SceneInstant } from "./direction.js";
+import { pageLayers } from "./page-layers.js";
+import { pageMotion } from "./page-motion.js";
 import { takeGeometry, type TakeLog } from "./take-log.js";
 export type { ListingCue } from "./linked-code.js";
 export type { ScenePhase, SceneInstant, DirectionSample } from "./direction.js";
+export type { PagePoint, Placement, Sprite, PageLight } from "./page-layers.js";
+export type { PageInterval, Trajectory, PathPoint, Contact, Transfer, Reaction, Acting, EyeMotion } from "./page-motion.js";
+export type { CameraKey, SubjectPoint } from "./subject-camera.js";
 /** These functions also run in the standalone browser stage. Keep each self-contained. */
 export interface PageRect { x: number; y: number; width: number; height: number }
 export interface PageMoment { start: number; end: number }
-export interface AuthoredPageTimeline {
+export interface PageEvent extends PageMoment {
+  id: string;
+  speaker?: string;
+  text?: string;
+  /** 50 normalised amplitude samples per second, starting at this event's start. */
+  levels?: number[];
+  /** An independent display interval. A group stores this on its first member only. */
+  caption?: PageMoment & { text: string };
+}
+/** Transfer only this part of a visual script to a standalone page. No audio files or paths. */
+export interface PageTiming {
+  duration: number;
+  events: readonly PageEvent[];
+  moments: readonly (PageMoment & { name: string })[];
+}
+export interface AuthoredPageTimeline extends ReturnType<typeof pageLayers>, ReturnType<typeof pageMotion> {
   readonly duration: number;
+  readonly events: readonly PageEvent[];
+  /** All parallel events on the presentation clock. End times are exclusive. */
+  active(t: number): PageEvent[];
   moment(name: string): PageMoment;
   progress(t: number, from: string | number, to?: string | number): number;
+  /** The same ordered phases and source clock as direct, without touching the DOM. */
+  phase<T>(time: number, phases: readonly ScenePhase<T>[]): SceneInstant<T>;
   direct<T>(time:number, phases:readonly ScenePhase<T>[], paint?: (instant:SceneInstant<T>)=>void): SceneInstant<T>;
   take: typeof takePosition;
   frame: typeof frameSubjects;
@@ -80,9 +105,34 @@ export function projectRect(box: PageRect, crop: PageRect, output: PageRect): Pa
   return { x: output.x + (x - crop.x) * sx, y: output.y + (y - crop.y) * sy, width: w * sx, height: h * sy };
 }
 
-export function createPageTimeline(duration: number, resolve?: (name: string) => PageMoment | undefined): AuthoredPageTimeline {
+export function createPageTimeline(timing: PageTiming): AuthoredPageTimeline;
+export function createPageTimeline(duration: number, resolve?: (name: string) => PageMoment | undefined,
+  events?: readonly PageEvent[]): AuthoredPageTimeline;
+export function createPageTimeline(input: number | PageTiming, resolve?: (name: string) => PageMoment | undefined,
+  events: readonly PageEvent[] = []): AuthoredPageTimeline {
+  const duration = typeof input === "number" ? input : input.duration;
   if (!Number.isFinite(duration) || duration <= 0) throw new RangeError("Invalid scene duration");
+  if (typeof input !== "number") {
+    const moments = new Map<string, PageMoment>();
+    for (const { name, start, end } of input.moments) {
+      if (!name || moments.has(name)) throw new Error("Missing or ambiguous authored page moment: " + name);
+      moments.set(name, { start, end });
+    }
+    resolve = name => moments.get(name);
+    events = input.events;
+  }
+  const byId = new Map<string, PageEvent>();
+  for (const event of events) {
+    const { id, start, end } = event;
+    if (!id?.trim() || byId.has(id) || resolve?.(id))
+      throw new Error("Missing or ambiguous authored page moment: " + id);
+    if (![start, end].every(Number.isFinite) || start < 0 || start >= end || end > duration + 1e-6)
+      throw new RangeError("Invalid event interval: " + id);
+    byId.set(id, event);
+  }
   function moment(name: string): PageMoment {
+    const event = byId.get(name);
+    if (event) return { start: event.start, end: event.end };
     const m = resolve?.(name);
     if (!name || !m || !Number.isFinite(m.start) || !Number.isFinite(m.end) || m.start > m.end) {
       throw new Error(`Missing or ambiguous authored page moment: ${name}`);
@@ -90,6 +140,13 @@ export function createPageTimeline(duration: number, resolve?: (name: string) =>
     return m;
   }
   return {
+    ...pageLayers(), ...pageMotion(moment, byId),
+    events,
+    active(t) {
+      if (!Number.isFinite(t)) throw new RangeError("Expected a finite page time");
+      return events.filter(event => event.start <= t && t < event.end);
+    },
+    phase(time, phases) { return scenePhase(time, duration, moment, phases).instant; },
     direct(time, phases, paint) { return directScene(time, duration, moment, phases, paint); },
     duration, moment, take:takePosition, frame: frameSubjects, project: projectRect,
     progress(t, from, to) {

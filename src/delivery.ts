@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { eventReceipt, parseEvents, resolveEvents } from "./events.js";
+import type { MixReport } from "./mix.js";
 import { recordingPath } from "./voice/recorded.js";
 import type { VoiceData } from "./voice/types.js";
 import { speechPlan } from "./speech-plan.js";
@@ -39,10 +42,15 @@ export async function fileDigest(file: string, algorithm = "sha256"): Promise<st
   return digest.digest("hex");
 }
 
+function eventFiles(fields: Record<string,string>) {
+  return fields.events ? parseEvents(fields.events).flatMap(cue => cue.file ?? []) : [];
+}
+
 /** A preview must protect omitted takes without resolving marks or mounting pages. */
 export function declaredMaterials(source: Source) {
   const paths = new Set<string>();
   for (const scene of source.scenes) {
+    for (const file of eventFiles(scene.fields)) paths.add(file);
     const field = specOf(scene,source.providers).fileField;
     for (const key of [field,"file","page","pageVertical","report","image","fill","after","data"])
       if (key && scene.fields[key]) paths.add(scene.fields[key]!);
@@ -55,6 +63,7 @@ function materialInputs(source: Source): Set<string> {
   const files = new Set<string>();
   for (const file of [source.music?.file, source.pip?.file, ...(source.sfx ?? []).map(cue => cue.file)]) if (file) files.add(file);
   for (const [index, scene] of source.scenes.entries()) {
+    for (const file of eventFiles(scene.fields)) files.add(file);
     const spec = specOf(scene, source.providers);
     if (spec.fileField) files.add(materialFileOf(source, scene, spec).file);
     if (scene.fields.overlay) {
@@ -167,11 +176,37 @@ export async function verifyDeliveryReport(sourcePath: string, film: string, rep
   const source = parseSource(sourcePath, buildEdition(report));
   const beats = source.scenes.flatMap((scene, sceneIndex) =>
     scene.beats.map((beat,index) => ({ scene: scene.id, sceneIndex, provider: scene.provider, beat, index })));
-  if (source.captions?.srt && beats.length && !(report.srt && report.srtSha256)) throw new Error("Missing subtitle evidence.");
   if (!Array.isArray(report.beats) || report.beats.length !== beats.length ||
       !Array.isArray(report.scenes) || report.scenes.length !== source.scenes.length) throw new Error("Incomplete scene or narration evidence.");
   if (source.scenes.some((scene, index) => report.scenes[index]?.id !== scene.id)) throw new Error("Scene evidence differs from the story.");
   if (!validSceneTimeline(report.scenes, report.audit.expected)) throw new Error("Scene durations differ from the audited timeline.");
+  let needsSubtitles = beats.length > 0;
+  const voices: NonNullable<MixReport["voices"]> = report.audio?.voices ?? [];
+  let voiceIndex = 0;
+  for (const [index, scene] of source.scenes.entries()) {
+    const row = report.scenes[index];
+    if (!scene.fields.events && row.events === undefined) continue;
+    const eventCues = scene.fields.events ? parseEvents(scene.fields.events) : [];
+    const timings: BeatTime[] = report.beats.filter((beat: {scene:string}) => beat.scene === scene.id);
+    const events = resolveEvents({ beats: scene.beats, eventCues }, {
+      starts: timings.map(b => b.localStart), ends: timings.map(b => b.localStart + b.measuredDuration),
+    }, root);
+    if (!isDeepStrictEqual(row.events ?? [], eventReceipt(eventCues, events)) ||
+      events.some(e => Math.max(e.end, e.caption?.end ?? 0) > row.end - row.start + REPORT_TIME_TOLERANCE))
+      throw new Error("Scene event or caption evidence differs from the story: " + scene.id);
+    if (report.audit.expected.audio) for (const event of events) {
+      if (!event.speaker || !event.levels) continue;
+      const mixed = voices[voiceIndex++];
+      if (!mixed || mixed.scene !== scene.id || mixed.id !== event.id ||
+        !Number.isFinite(mixed.at) || !Number.isFinite(mixed.end) ||
+        Math.abs(row.start + event.start - mixed.at) > REPORT_TIME_TOLERANCE ||
+        Math.abs(row.start + event.end - mixed.end) > REPORT_TIME_TOLERANCE)
+        throw new Error("Missing or inconsistent local voice in mix: " + scene.id + "/" + event.id);
+    }
+    needsSubtitles ||= events.some(e => e.caption);
+  }
+  if (voiceIndex !== voices.length) throw new Error("Unexpected local voice in mix.");
+  if (source.captions?.srt && needsSubtitles && !(report.srt && report.srtSha256)) throw new Error("Missing subtitle evidence.");
   const glyphs=customGlyphs(source);
   const inputs = new Map<string,string>();
   for (const input of [...report.sourceInputs, ...report.scenes.flatMap((s: {inputs?: unknown[]}) => s.inputs ?? [])]) {

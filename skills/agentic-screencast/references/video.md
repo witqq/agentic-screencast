@@ -5,7 +5,10 @@ Scene kinds come from providers: slides.<kind> (slides.chapter opens a
 film or a part; slides.md lists them all), page (a saved
 or self-contained HTML page), report (a page agentic-report builds from its
 Markdown source), video (a finished clip or a live take — capture.md).
-See docs/atlas.md for fields.
+See [the atlas](../../../docs/atlas.md) for fields. Use a regular scene for
+[parallel events](../../../docs/staging.md#schedule-events), including local
+recordings and captions. [Motion scenes](../../../docs/cinematic.md) have
+their own cue syntax. Both can appear in the same Markdown file.
 
   report  report: page.md — a report, presentation or landing written for
           agentic-report, rebuilt from its source for every scene, so the
@@ -88,7 +91,11 @@ See docs/atlas.md for fields.
           clip second of the scene then counts from from); fit: contain
           (default: whole clip, bars of the theme's letterbox colour) or
           cover [x y] (fill the frame, keep the point x y of the clip, 0.5 0.5
-          the centre); freezeAt holds one real frame; speed retimes (overlay.md); duration on a silent clip cuts it or holds its last frame;
+          the centre). freezeAt holds one real frame. speed retimes the clip
+          (overlay.md). Without narration, duration can cut the clip or hold
+          its last frame. A later event, caption or attached sound can extend
+          the scene. Check the cut after changing the speed. A recording mark
+          follows the footage while a numeric event stays at its playback second.
           device puts it in a browser or phone frame or a plain framed
           window (slides.md).
 
@@ -96,7 +103,20 @@ When an interface detail needs orientation, establish the viewport or a
 recognizable landmark before focusing on it. docs/directed-scenes.md maps this into
 worked scenes with camera and animation effects.
 
-Build the whole film with agentic-screencast build story.md --out film.mp4. The compact result identifies the detailed report next to the file.
+On a marked page, `window.renderAt(t, timeline)` can also read
+`timeline.moment("flight")` and `timeline.active(t)`. Use `data-at="@flight"`
+for a named event's start. For moving contacts, reactions and layers
+compare the [HTML](../../../example/staging/route.html) and
+[Canvas](../../../example/staging/crossing.html) versions of one
+[scenario](../../../example/staging/story.md). An event by itself
+supplies timing. The page decides what to draw.
+
+For a [silent cut](../../../docs/staging.md#cut-two-clips), set `audio: false`
+and put two video scenes in order. No page script or genre is required.
+Inspect trusted material before export with `agentic-screencast frames story.md --strip`.
+The [strip](../../../docs/staging.md#inspect-the-strip) shows sampled frames
+and sound cues. Build the whole film with agentic-screencast build story.md --out film.mp4.
+The compact result identifies the detailed report next to the file.
   build story.md --check   preview the frame, scenes and voice without synthesis
   build story.md --preflight   load trusted pages and providers, generate working
       files and check estimated timing, focus and layout without speech or export.
@@ -114,7 +134,7 @@ Build the whole film with agentic-screencast build story.md --out film.mp4. The 
   build --lang ru | --format vertical      a translation, a vertical cut of a
       landscape scenario (vertical.md)
 The full report beside the film is <film>.report.json. It contains each scene's start and end, beats,
-stills, marks, audio, audit, warnings and timing. audit compares decoded
+events in scene seconds, stills, marks, audio, audit, warnings and timing. audit compares decoded
 video frames and final audio/video durations with the scene timeline, and
 WebVTT chapter cues with the named parts. Its issues have stable codes and
 measured values. Use --details for progress logs. A peak above

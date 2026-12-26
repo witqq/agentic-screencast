@@ -34,11 +34,19 @@ rendered scenes and camera areas in recordings. A clip is sampled twice a second
 and a drawn scene once in its middle for image detail. The bottom is preferred
 when subject clearance and detail allow it. The report lists each chosen band
 as captionPlaces.
-frames draws such scenes at the bottom. the source check names subtitles at the top
+Source previews with frames, including --strip, use the bottom for auto.
+The source check names subtitles at the top
 together with a progress bar at the top (captions-top-progress). Karaoke
 timing is an estimate: a beat's measured duration is shared between words in
 proportion to their length — there is no speech recognition — so a new
 voice or pace moves the highlight with the audio.
+
+For [scene events](../../../docs/staging.md#overlap-voices) use text for
+the line and caption for an independent display interval, shared group or
+alternate wording. Set caption to false to keep that line out of the picture
+and subtitle files while retaining the sound. For dialogue on a page use
+everywhere: true. Active captions can appear together with the narrator.
+Check the layout during the overlap and after either line ends.
 
 Overlay primitives live in the same overlay object as cards and camera:
 

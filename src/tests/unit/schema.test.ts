@@ -20,6 +20,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { allKinds, sceneSchema, type KindEntry } from "../../schema.js";
 import { COMMON, parseSource, type RawScene } from "../../source.js";
 import { PRODUCT_ROOT } from "../../self-hash.js";
+import { CINEMATIC_GENRES } from "../../genre.js";
 
 // Виды берутся у ПОСТАВЩИКОВ — тем же способом, каким их берёт схема
 // и разбор. Своего списка тест не заводит: он разошёлся бы ровно так же,
@@ -28,6 +29,25 @@ const kinds: KindEntry[] = allKinds();
 const nameOf = (e: KindEntry): string => (e.kind === e.provider ? e.provider : `${e.provider}.${e.kind}`);
 const validate = new Ajv2020({ strict: false }).compile(sceneSchema());
 const ok = (scene: unknown): boolean => validate(scene) as boolean;
+
+test("parsed joins, named page states and directed beats validate without stripping parser output", () => {
+  for (const path of [...CINEMATIC_GENRES.map(name => `templates/${name}.md`),
+    "example/motion/vertical-reel.md", "example/architecture-walkthrough/story.md"]) {
+    for (const scene of parseSource(join(PRODUCT_ROOT, path)).scenes)
+      assert.ok(ok(scene), `${path} ${scene.id} ${JSON.stringify(validate.errors)}`);
+  }
+  const path = join(dir, "station.md");
+  writeFileSync(path, "# Trip\npage: map.html\n\n## search · page\nstate: active\n\nSearch.");
+  const scene = parseSource(path).scenes[0]!;
+  assert.ok(ok(scene), JSON.stringify(validate.errors));
+  assert.equal(ok({ ...scene, pageInput:{ state:1 } }), false);
+  assert.equal(ok({ ...scene, kind:"hero", fields:{ nonsense:"yes" } }), false);
+  assert.equal(ok({ ...scene, incoming:{ kind:"unknown", duration:1 } }), false);
+  assert.equal(ok({ ...scene, outgoing:{ kind:"cut", duration:1 } }), false);
+  assert.equal(ok({ ...scene, incoming:{ kind:"morph", duration:1 } }), false);
+  assert.equal(ok({ ...scene, joinedOut:true }), false);
+  assert.equal(ok({ ...scene, incoming:{ kind:"morph", duration:1, element:".card" } }), true);
+});
 
 /**
  * Наименьшая сцена вида, годная по разбору: по одному полю на каждую

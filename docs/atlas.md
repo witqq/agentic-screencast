@@ -43,6 +43,8 @@ Choose staging with [directing](directing.md) and [combinations](combinations.md
 | `video` | a finished video file instead of a drawn page: a live take, a screen recording or a supplied clip | file | `references/video.md` |
 | `report` | a page built by agentic-report from Markdown; composition/object/cue actions bind bN anchors to measured narration, a composition target fits its overview and automatic close-ups outside the caption lane, and other blocks use data-review-target or section id | report | `references/video.md` |
 
+For a directed shot use `motion.reveal`, `motion.transformation`, `motion.assembly`, `motion.proof`, `motion.mechanism`, `motion.contrast`. The [motion reference](cinematic.md) explains which cues apply to HTML and which need a recording.
+
 ## Effect families
 
 | Family | Actual accepted names | API and combinations |
@@ -85,6 +87,7 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 
 | Field | Accepted authoring form |
 | --- | --- |
+| `events` | [{"id":"arrive","at":1,"duration":0.4},{"id":"reply","at":"@arrive.end","file":"reply.wav","speaker":"Ada","text":"Yes"}] (regular scenes, see docs/staging.md) |
 | `state` | page state passed to window.screencast.state at load time |
 | `title` | text |
 | `kicker` | text over the title |
@@ -165,7 +168,7 @@ All overlays share scene time. Targets on pages follow material geometry; frame 
 | `shake` | anchors «b2 \| 1.5s \| m16» or [{"at","length","strength"}]: the frame jolts and settles  (references/overlay.md) |
 | `rgb` | anchors «b2 \| 1.5s \| m16» or [{"at","length","strength"}]: the colour channels split and come back together  (references/overlay.md) |
 | `music` | stop [anchor] or {"file","at","from","level","duck","fadeIn","fadeOut"}: a new bed or a music stop from this scene  (references/sound.md) |
-| `sfx` | [{"at":"b2","file":"click.wav","gain":-6,"from":0.2,"length":1,"fadeOut":0.2,"duck":12,"duckAll":false}]  (references/sound.md) |
+| `sfx` | [{"at":"b2","file":"click.wav","gain":-6,"from":0.2,"length":1,"fadeOut":0.2,"duck":12,"duckAll":false}]  Scene seconds, bN or @event.end+0.1 (references/sound.md) |
 | `spotlight` | selector @ b2 [.. b2.end] \| … or JSON with area, card, slow, scale (1: no push-in), ring, dim  (references/overlay.md) |
 | `theme` | name or {"preset":name,"scheme":"light\|dark","--var":value} |
 | `stills` | b2+0.3 :: what to check \| 80% \| @done |
@@ -221,7 +224,9 @@ These are buildable sources, not prescribed stories. The atlas previews use illu
 - [example/motion/mechanism-data.md](../example/motion/mechanism-data.md)
 - [example/motion/transformation-continuity.md](../example/motion/transformation-continuity.md)
 - [example/motion/vertical-reel.md](../example/motion/vertical-reel.md)
+- [example/staging/story.md](../example/staging/story.md)
 - [example/story.md](../example/story.md)
+- [example/storytelling/reading-time.md](../example/storytelling/reading-time.md)
 - [example/storytelling/story.md](../example/storytelling/story.md)
 - [example/technical-views/cycle-story.md](../example/technical-views/cycle-story.md)
 - [example/technical-views/decision-story.md](../example/technical-views/decision-story.md)
@@ -241,10 +246,21 @@ These are buildable sources, not prescribed stories. The atlas previews use illu
 
 ## Operation and capture routes
 
-CLI commands from the actual dispatcher: `review`, `build`, `record`, `snapshot`, `animatic`, `new`, `web`, `frames`, `sheet`, `theme`, `voices`.
+Choose by [task and material](knowledge.md). Run `agentic-screencast <operation> --help` for options on `review`, `build`, `record`, `snapshot`, `animatic`, `new`, `web`, `frames`, `sheet`, `theme`, `voices`.
 
-Public functions from `agentic-screencast/capture`: `capturePage`, `recordTake`, `trimBlankStart`. Read `references/capture.md` and the [recording contract](reference.md#recording-real-actions); [live-capture.mjs](../example/live-capture.mjs) is the executable capture example. A narrative voice recording and a product screen capture are different inputs.
+Use [source frames and scene events](staging.md) to inspect changes before encoding. For a real browser action see [live capture](../example/live-capture.mjs).
 
+Import from the listed module. The root `agentic-screencast` also exposes the capture API. See the corresponding `dist/*.d.ts` files for types.
+
+| Module | Runtime exports |
+| --- | --- |
+| `agentic-screencast/capture` | `capturePage`, `observeSubject`, `recordTake`, `trimBlankStart` |
+| `agentic-screencast/diagnostics` | `checkCodePage`, `checkFrames`, `checkOrder`, `checkProvider`, `checkVoice` |
+| `agentic-screencast/compiler` | `audienceParagraphs`, `codeFragment`, `eventSchema`, `generateFrom`, `lint`, `motionSchema`, `parseSource`, `preparedScenes`, `pronunciationSchema`, `sceneSchema`, `speechPlan`, `toPitch`, `toScript`, `verifyDelivery`, `visualScript` |
+| `agentic-screencast/footage` | `compose`, `followSubject`, `paintFrame`, `poseAt`, `readFrames` |
+| `agentic-screencast/page` | `createPageTimeline`, `frameSubjects`, `projectRect`, `takePosition` |
+
+On a page marked `data-sc-page`, `renderAt(t, timeline)` receives these members of `timeline` — `act`, `active`, `anchor`, `bounds`, `camera`, `direct`, `draw`, `duration`, `events`, `eyes`, `followSubject`, `frame`, `inertia`, `layer`, `light`, `moment`, `mouth`, `path`, `phase`, `place`, `pose`, `progress`, `project`, `take`, `track`, `transfer`.
 
 ## Preview and composition limits
 

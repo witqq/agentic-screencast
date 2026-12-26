@@ -47,8 +47,10 @@ import { validSceneId } from "./scene-id.js";
 import { motionFields } from "./cinematic-schema.js";
 import { bindDirection, resolveTakes, assemblePitch } from "./cinematic-source.js";
 import { structured, bindText, dictionary, type PageInput } from "./film-markdown.js";
-import type { CinematicFilm } from "./cinematic.js";
+import type { CinematicBeat, CinematicFilm } from "./cinematic.js";
 import { parseHits, type Hit } from "./effects.js";
+import { measureCue, parseEvents, resolveEvents, type SceneEvent } from "./events.js";
+import { contentDuration, tailForTransition } from "./scene-timing.js";
 import { namedClipArea, parseFit, type Fit } from "./fit.js";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -97,11 +99,8 @@ export interface BeatFocus {
   minSeconds?: number;
 }
 
-export interface Beat {
-  moment?: string;
+export interface Beat extends CinematicBeat {
   focus?: BeatFocus;
-  text: string;
-  speech?: string;
 }
 
 /** Сцена как она записана в источнике: поля ещё строки, речь уже разобрана. */
@@ -377,6 +376,7 @@ export interface Slide {
 export interface Focus { sel: string; at: string }
 
 export interface PitchScene {
+  eventCues?: SceneEvent[];
   pageInput?: PageInput;
   cinematic?: number;
   captions?: Captions;
@@ -495,7 +495,7 @@ export interface Pitch {
  * Поля, допустимые у ЛЮБОЙ сцены: хвост тишины и временные аннотации
  * принадлежат композиции, а не конкретному поставщику материала.
  */
-export const COMMON: string[] = ["tail", "overlay", "duration", "part", "transition", "fade", "sfx", "music", "flash", "shake", "rgb", "speechAt", "captions", "spotlight", "theme", "stills", "focusRoot"];
+export const COMMON: string[] = ["tail", "overlay", "duration", "part", "transition", "fade", "events", "sfx", "music", "flash", "shake", "rgb", "speechAt", "captions", "spotlight", "theme", "stills", "focusRoot"];
 
 /**
  * Состав полей и их обязательность живут у ПОСТАВЩИКА и спрашиваются
@@ -944,8 +944,14 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
     }
     // The recorder and a frame preview of other scenes can be useful before a take exists.
     // Defer only its material lookup: authoring errors in this scene must still be checked.
-    const deferMaterial = opts.recording || Boolean(opts.onlyScene && s.id !== opts.onlyScene)
-      || Boolean(opts.exceptScene && s.id === opts.exceptScene);
+    const omitted = Boolean(opts.onlyScene && s.id !== opts.onlyScene) || opts.exceptScene === s.id;
+    const deferMaterial = opts.recording || omitted;
+    const needsAudio = (file: string) => {
+      if (omitted || s.recordUnavailable) return false;
+      if (!opts.recording || existsSync(resolve(out.dir, file))) return true;
+      s.recordUnavailable ??= { kind: "file", file };
+      return false;
+    };
     let missingMaterial = false;
     if (deferMaterial && spec(s).video && s.fields.file) {
       const take = resolve(out.dir, s.fields.file);
@@ -1117,12 +1123,20 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
       const names = group.map((f) => `«${f}»`).join(" / ");
       err(s.__line ?? 0, msg("source.required", { id: s.id, kind: s.kind, names }));
     }
+    let eventDuration = 0;
+    if (s.fields.sfx || s.fields.events !== undefined) {
+      try {
+        const cues = sceneSounds(s, out.dir, needsAudio) ?? [];
+        for (const cue of cues) note(cue.at);
+        eventDuration = sourceEventDuration(out, s, cues, note, needsAudio);
+      } catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
+    }
     if (s.fields.overlay) {
       try {
         const overlay = missingMaterial ? s.fields.overlay
           .replace(/("area"\s*:\s*)"@[A-Za-z][\w-]*"/gu, '$1[0.1,0.1,0.2,0.2]')
           .replace(/("at"\s*:\s*)"@[A-Za-z][\w-]*(?:\s*[+-]\s*[\d.]+)?"/gu, '$1 0') : s.fields.overlay;
-        const layer = sourceOverlay(out,s,overlay);
+        const layer = sourceOverlay(out,s,overlay,eventDuration);
         if (spec(s).video && s.fields.freezeAt === undefined && layer.loupe?.some(l => l.target))
           throw new Error(msg("build.loupeTarget",{id:s.id}));
       }
@@ -1138,7 +1152,7 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
           throw new Error(msg("source.morphClip",{previous:previous.id}));
         if (previous && AIMED.includes(t.kind) && t.element && !t.at && spec(previous).video)
           throw new Error(msg("source.aimedClip",{kind:t.kind,previous:previous.id}));
-        if (t.sound && !existsSync(resolve(out.dir, t.sound))) throw new Error(msg("source.transitionSound", { file: t.sound }));
+        if (t.sound && needsAudio(t.sound) && !existsSync(resolve(out.dir, t.sound))) throw new Error(msg("source.transitionSound", { file: t.sound }));
       } catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
     }
     if (s.fields.captions !== undefined && !(CAPTION_POSITIONS as readonly string[]).includes(s.fields.captions.trim()))
@@ -1157,16 +1171,12 @@ export function parseSource(file: string, opts: SourceReadOptions = {}): Source 
       catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
     }
     if (s.fields.music) {
-      try { note(parseSceneMusic(s.fields.music, out.dir).at); }
+      try { note(parseSceneMusic(s.fields.music, out.dir, needsAudio).at); }
       catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
     }
     if (s.fields.fade) {
       try { parseFade(s.fields.fade); }
       catch (e) { err(s.__line ?? 0, msg("source.sceneReason", { id: s.id, why: String((e as Error).message) })); }
-    }
-    if (s.fields.sfx) {
-      try { for (const cue of parseSfx(s.fields.sfx, out.dir, msg("source.sceneField", { id: s.id, field: "sfx" }), SCENE_ANCHOR)) note(cue.at); }
-      catch (e) { err(s.__line ?? 0, String((e as Error).message)); }
     }
     if (s.fields.spotlight) {
       try {
@@ -1517,18 +1527,33 @@ export function sceneTheme(raw: string, film: Theme | undefined, scheme?: Scheme
  * Якоря тактов в `at` накладки — в секунды по оценке тактов: разбор сценария ещё не знает
  * звука. Сборка переводит те же якоря заново по измеренным тактам (`overlayRaw`).
  */
-export function overlayMoment(beats: Beat[], fields: Record<string, string | undefined>, voice: Source["voice"]): (a: string) => number {
+export function overlayMoment(beats: Beat[], fields: Record<string, string | undefined>, voice: Source["voice"], eventDuration = 0): (a: string) => number {
   const { starts, ends } = estimateBeats(beats, Number((fields.speechAt ?? "0").replace(/s$/i, "")) || 0, previewCps(voice));
-  const duration = Math.max(ends.at(-1) ?? 0, Number(fields.duration) || 0);
+  const duration = Math.max(ends.at(-1) ?? 0, Number(fields.duration) || 0, eventDuration);
   return (a) => anchorSeconds(a, starts.length ? starts : [0], duration, ends);
+}
+
+function sourceEventDuration(source: Source, scene: RawScene, sounds?: SfxCue[], note?: (anchor: unknown) => void,
+  needsAudio?: (file: string) => boolean) {
+  const { beats, fields } = scene;
+  if (fields.events === undefined && !sounds?.some(c => c.at.startsWith("@"))) return 0;
+  const eventCues = fields.events !== undefined ? parseEvents(fields.events, note) : [];
+  const timing = estimateBeats(beats, speechLeadOf(fields.speechAt), previewCps(source.voice));
+  const forecast = new Set<string>();
+  const events = resolveEvents({ eventCues, beats }, timing, source.dir, forecast, needsAudio);
+  const sfx = sounds ?? sceneSounds(scene, source.dir);
+  const tail = tailForTransition(fields.tail ? Number(fields.tail) : source.tail, scene.outgoing);
+  const fps = frameOf(source.format, source.frame)?.fps ?? 25;
+  const duration = contentDuration({ duration:Number(fields.duration) || 0, sfx }, timing.ends.at(-1) ?? 0, { events, tail, fps, forecast });
+  return events.length ? duration : 0;
 }
 
 /** Source checks, pitch and input collection share the same provisional
  * overlay. A take mark can still move when a spotlight retimes the clip. */
-export function sourceOverlay(source:Source,scene:RawScene,json:string):SceneOverlay {
+export function sourceOverlay(source:Source,scene:RawScene,json:string,eventDuration = sourceEventDuration(source, scene)):SceneOverlay {
   const pending=source.takes?.get(scene.id)?.overlayTiming;
   const timed=pending&&scene.fields.spotlight&&parseSpotlight(scene.fields.spotlight).some(cue=>cue.slow!==undefined);
-  return parseOverlay(json,overlayMoment(scene.beats,scene.fields,source.voice),{
+  return parseOverlay(json,overlayMoment(scene.beats,scene.fields,source.voice,eventDuration),{
     source:timed?JSON.parse(pending.json):undefined,marks:pending?.marks
   });
 }
@@ -1659,7 +1684,8 @@ export function toPitch(src: Source, slidesDir: string = SLIDES_DIR,
       ...(f.theme ? { theme: sceneTheme(f.theme, src.theme, src.scheme) } : {}),
       ...(spotlight ? { spotlight } : {}),
       ...(f.stills ? { stills: parseStills(f.stills, `scene ${s.id} stills`) } : {}),
-      ...(f.sfx ? { sfx: parseSfx(f.sfx, src.dir, `scene ${s.id} sfx`, /./) } : {}),
+      ...(f.events ? { eventCues: parseEvents(f.events) } : {}),
+      ...(f.sfx ? { sfx: sceneSounds(s, src.dir) } : {}),
       ...(f.music ? { music: parseSceneMusic(f.music, src.dir) } : {}),
       ...(f.speechAt ? { speechAt: speechLeadOf(f.speechAt) } : {}),
       ...(f.captions ? { captionsAt: f.captions.trim() as CaptionPosition } : {}),
@@ -1804,13 +1830,14 @@ export function parseMusic(json: string, dir: string): Music {
 
 /** Якорь внутри сцены: такт (`b2`, `b2.end+0.3`), доля сцены (`40%`) или секунды (`1.5s`). */
 const SCENE_ANCHOR = /^(b\d+(\.end)?(\s*[+-]\s*[\d.]+)?|[\d.]+\s*%|[\d.]+s?)$/;
+const SFX_ANCHOR = new RegExp(SCENE_ANCHOR.source + "|^@");
 
 /**
  * Поле `music` сцены: `stop`, `stop b2.end` или объект — `{"file":"a.mp3","at":"b2","from":12,
  * "level":-22,"duck":18,"fadeIn":0.5}` для новой подложки, `{"stop":true,"at":"b1","fadeOut":0.4}`
  * для остановки.
  */
-export function parseSceneMusic(raw: string, dir: string): SceneMusic {
+export function parseSceneMusic(raw: string, dir: string, needsFile?: (path: string) => boolean): SceneMusic {
   const text = raw.trim();
   const words = /^stop(?:\s+(.+))?$/.exec(text);
   const v: Record<string, unknown> = words ? { stop: true, ...(words[1] ? { at: words[1] } : {}) } : objectOf(text, "music");
@@ -1828,12 +1855,28 @@ export function parseSceneMusic(raw: string, dir: string): SceneMusic {
     return { at, stop: true, ...(v.fadeOut !== undefined ? { fadeOut: v.fadeOut as number } : {}) };
   }
   if (typeof v.file !== "string" || !v.file.trim()) throw new Error(msg("source.musicFileOrStop"));
-  if (!existsSync(resolve(dir, v.file))) throw new Error(msg("source.fileMissing", { field: "music.file", file: v.file }));
+  if ((!needsFile || needsFile(v.file)) && !existsSync(resolve(dir, v.file)))
+    throw new Error(msg("source.fileMissing", { field: "music.file", file: v.file }));
   return { ...(v as unknown as SceneMusic), file: v.file.trim(), at };
 }
 
+function sceneSounds(scene: RawScene, dir: string, needsFile?: (path:string) => boolean) {
+  if (!scene.fields.sfx) return;
+  const where = msg("source.sceneField", { id: scene.id, field: "sfx" });
+  const cues = parseSfx(scene.fields.sfx, dir, where, SFX_ANCHOR, needsFile);
+  if (scene.fields.events && parseEvents(scene.fields.events).length) {
+    for (const [index, cue] of cues.entries()) {
+      if (!cue.at.endsWith("%")) continue;
+      const percent = Number(cue.at.slice(0,-1));
+      if (!Number.isFinite(percent) || percent > 100) throw new Error(where + "[" + index + "]: expected 0…100%");
+      if (!needsFile || needsFile(cue.file)) cue.length = measureCue(cue, dir, "local", where + "[" + index + "]").duration;
+    }
+  }
+  return cues;
+}
+
 /** Список акцентов: момент (по правилу места), файл, усиление; файлы обязаны существовать. */
-export function parseSfx(json: string, dir: string, what: string, anchor: RegExp): SfxCue[] {
+export function parseSfx(json: string, dir: string, what: string, anchor: RegExp, needsFile?: (path: string) => boolean): SfxCue[] {
   let v: unknown;
   try { v = JSON.parse(json); } catch { throw new Error(msg("source.jsonList", { field: what })); }
   if (!Array.isArray(v)) throw new Error(msg("source.jsonList", { field: what }));
@@ -1844,7 +1887,8 @@ export function parseSfx(json: string, dir: string, what: string, anchor: RegExp
     const at = String(r.at ?? "").trim();
     if (!at || !anchor.test(at)) throw new Error(msg("source.unexpectedMoment", { field: `${what}[${i}].at`, at }));
     if (typeof r.file !== "string" || !r.file.trim()) throw new Error(msg("source.audioFile", { field: `${what}[${i}].file` }));
-    if (!existsSync(resolve(dir, r.file))) throw new Error(msg("source.fileMissing", { field: `${what}[${i}].file`, file: r.file }));
+    const required = !needsFile || needsFile(r.file);
+    if (required && !existsSync(resolve(dir, r.file))) throw new Error(msg("source.fileMissing", { field: `${what}[${i}].file`, file: r.file }));
     if (r.gain !== undefined && (typeof r.gain !== "number" || r.gain < -30 || r.gain > 12))
       throw new Error(msg("source.sfxGain", { field: `${what}[${i}].gain` }));
     for (const [k, lo, hi] of [["from", 0, 3600], ["length", 0.02, 600], ["fadeOut", 0, 30], ["duck", 0, 40]] as const)
@@ -1852,7 +1896,15 @@ export function parseSfx(json: string, dir: string, what: string, anchor: RegExp
         throw new Error(msg("source.range", { field: `${what}[${i}].${k}`, low: lo, high: hi }));
     if (r.duckAll !== undefined && typeof r.duckAll !== "boolean") throw new Error(msg("source.booleanField", { field: `${what}[${i}].duckAll` }));
     const extra = Object.fromEntries(["gain", "from", "length", "fadeOut", "duck", "duckAll"].filter((k) => r[k] !== undefined).map((k) => [k, r[k]]));
-    return { at, file: r.file.trim(), ...extra } as SfxCue;
+    const cue = { at, file: r.file.trim(), ...extra } as SfxCue;
+    if (at.startsWith("@") && cue.length !== undefined && (cue.fadeOut ?? 0) > cue.length)
+      throw new Error(what + "[" + i + "]: fadeOut exceeds the trimmed duration");
+    if (required && at.startsWith("@")) {
+      // A named strike may be the very last action. Its measured end must
+      // contribute to the scene duration even when the author omitted length.
+      cue.length = measureCue(cue, dir, "local", what + "[" + i + "]").duration;
+    }
+    return cue;
   });
 }
 

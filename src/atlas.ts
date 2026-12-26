@@ -12,7 +12,20 @@ import { KINDS as TRANSITIONS, MORPH, CUT } from "./transition.js";
 import { resolveTheme } from "./theme.js";
 import { fontFaceCss } from "./fonts.js";
 import { PRODUCT_ROOT } from "./self-hash.js";
+import { createPageTimeline } from "./page.js";
+import { CINEMATIC_KINDS } from "./cinematic.js";
 import type { RawScene } from "./source.js";
+
+// Read the installed entry points, including aliases and re-exports. The atlas
+// is generated at development time, never by the end user's browser.
+const pkg = JSON.parse(readFileSync(join(PRODUCT_ROOT, "package.json"), "utf8"));
+const modules = Object.fromEntries(await Promise.all(Object.keys(pkg.exports)
+  .filter(key => key.startsWith("./") && key !== "./package.json")
+  .map(async key => {
+    const name = key.slice(2);
+    const api = await import(pkg.name + "/" + name);
+    return [name, Object.keys(api).sort()] as const;
+  })));
 
 const esc = (s: string): string => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const json = (x: unknown): string => JSON.stringify(x).replaceAll('<','\\u003c');
@@ -43,10 +56,11 @@ function overlayCatalog(): Record<string, string[]> {
 }
 export function atlasCatalog() {
   const cli=readFileSync(join(PRODUCT_ROOT,'src/agentic-screencast.ts'),'utf8');
-  const capture=readFileSync(join(PRODUCT_ROOT,'src/capture.ts'),'utf8');
   return {
     commands:[...new Set([...cli.matchAll(/^\s*case "([a-z][\w-]+)":/gmu)].map(m=>m[1]!))],
-    capture:[...capture.matchAll(/^export (?:async )?function ([\w-]+)/gmu)].map(m=>m[1]!),
+    capture:modules.capture!, modules,
+    timeline:Object.keys(createPageTimeline(1)).sort(),
+    motion:CINEMATIC_KINDS.map(kind=>"motion."+kind),
     kinds:allKinds().map(({provider,kind,spec})=>({name:kind===provider?provider:`${provider}.${kind}`,about:spec.about,fields:spec.fields,required:spec.required,silent:spec.silentOk??false,help:provider==="slides"?"references/slides.md":"references/video.md"})),
     entrances:ENTERS,kinetic:KINETIC,backgrounds:BACKGROUNDS,moves:MOVES,alive:ALIVE,easing:EASES,waves:WAVES,
     transitions:{...Object.fromEntries(Object.entries(TRANSITIONS).map(([name,k])=>[name,{about:k.about,joint:k.joint??false}])),[MORPH]:{about:'Carry one named shared object between scenes; requires element.',joint:false},[CUT]:{about:'Direct seam with no overlap or scene fades.',joint:true}},
@@ -58,11 +72,13 @@ export function atlasCatalog() {
 export function findAtlas(phrase: string) {
   const query = phrase.trim().toLowerCase();
   if (!query || query.startsWith("--")) throw new Error("atlas --find requires a phrase");
-  const { kinds, schema: _schema, ...groups } = atlasCatalog();
+  const { kinds, schema: _schema, modules, ...groups } = atlasCatalog();
   const entries = kinds.map(({name,about,help}) => ({ group: "scene", name, about, help }));
   const names = Object.entries(groups).flatMap(([group, values]) =>
     (Array.isArray(values) ? values : Object.keys(values)).map(name => ({group, name: String(name)})));
-  return [...entries, ...names]
+  const exports = Object.entries(modules).flatMap(([module, symbols]) =>
+    symbols.map(name => ({group:"agentic-screencast/"+module,name})));
+  return [...entries, ...exports, ...names]
     .filter(item => [item.group, item.name, "about" in item ? item.about : ""].join(" ").toLowerCase().includes(query))
     .sort((a,b) => Number(b.name.toLowerCase() === query) - Number(a.name.toLowerCase() === query))
     .slice(0, 12);
@@ -73,6 +89,7 @@ export function atlasMarkdown(): string {
   const code=(s:string)=>'`'+s.replaceAll('|','\\|')+'`';
   const lines=['# Tools and examples atlas','', 'Generated from the provider registries, accepted field lists and source examples. Use the fields and media references below to design a scene.','', 'Choose staging with [directing](directing.md) and [combinations](combinations.md), then use this atlas to inspect the implementation. For complete parameter semantics use the listed schema/help route. A technique list is not a recipe quota.','', '## Material kinds','', '| Kind | Purpose | Required material | API |','| --- | --- | --- | --- |'];
   for(const k of c.kinds) lines.push(`| ${code(k.name)} | ${k.about.replaceAll('|','\\|')} | ${k.required.map(g=>g.join(' or ')).join(', ')} | ${code(k.help)} |`);
+  lines.push('', 'For a directed shot use '+c.motion.map(code).join(', ')+'. The [motion reference](cinematic.md) explains which cues apply to HTML and which need a recording.');
   lines.push('','## Effect families','', '| Family | Actual accepted names | API and combinations |','| --- | --- | --- |');
   for(const [family,names,api] of [['Entrances',c.entrances,'enter:; references/slides.md — grouped reveal, then reading'],['Kinetic titles',c.kinetic,'text: or overlay.titles.style; references/text.md — claim emphasis with a result'],['Backgrounds',c.backgrounds,'background:; references/slides.md — subordinate atmosphere'],['Slide camera',c.moves,'move:; Scene fields — supported fields differ by kind'],['Idle motion',c.alive,'alive:; references/slides.md — keep it subordinate during reading'],['Entrance curves',c.easing,'ease:; references/slides.md — coordinate groups'],['Group order',c.waves,'wave:; references/slides.md — related objects arrive together'],['Transitions',Object.keys(c.transitions),'transition:; references/transitions.md — shared object, direction or deliberate change of topic']] as const) lines.push(`| ${family} | ${names.map(code).join(', ')} | ${api} |`);
   lines.push('','## Overlay families','', 'All overlays share scene time. Targets on pages follow material geometry; frame text is drawn at output size. A real capture is evidence; actions on a saved page are reconstruction. See `references/overlay.md` for numeric limits, anchors and compatibility.','', '| Family | Recognized keys (constraints in help) | API |','| --- | --- | --- |');
@@ -84,8 +101,13 @@ export function atlasMarkdown(): string {
   lines.push('','## Complete scenario and template index','', 'These are buildable sources, not prescribed stories. The atlas previews use illustrative fixture material; replace it with inspected evidence in a real film. Report mechanisms need a compiler exposing composition/object/cue.','');
   for(const file of [...c.examples,...c.templates]) lines.push(`- [${file}](../${file})`);
   lines.push('','## Operation and capture routes','',
-    'CLI commands from the actual dispatcher: '+c.commands.map(code).join(', ')+'.',
-    '', 'Public functions from '+code('agentic-screencast/capture')+': '+c.capture.map(code).join(', ')+'. Read '+code('references/capture.md')+' and the [recording contract](reference.md#recording-real-actions); [live-capture.mjs](../example/live-capture.mjs) is the executable capture example. A narrative voice recording and a product screen capture are different inputs.', '');
+    'Choose by [task and material](knowledge.md). Run '+code('agentic-screencast <operation> --help')+' for options on '+c.commands.map(code).join(', ')+'.',
+    '', 'Use [source frames and scene events](staging.md) to inspect changes before encoding. For a real browser action see [live capture](../example/live-capture.mjs).',
+    '', 'Import from the listed module. The root '+code('agentic-screencast')+' also exposes the capture API. See the corresponding '+code('dist/*.d.ts')+' files for types.',
+    '', '| Module | Runtime exports |','| --- | --- |');
+  for (const [name,symbols] of Object.entries(c.modules))
+    lines.push('| '+code('agentic-screencast/'+name)+' | '+symbols.map(code).join(', ')+' |');
+  lines.push('', 'On a page marked '+code('data-sc-page')+', '+code('renderAt(t, timeline)')+' receives these members of '+code('timeline')+' — '+c.timeline.map(code).join(', ')+'.');
   lines.push('','## Preview and composition limits','', 'The live atlas uses the same slide components and scene layer as rendering, with play, pause and seek. Previews are technique studies. They do not prove a real product works, demonstrate the final narration timing or approve a combination. Use the examples and their READMEs for real capture, Report, portrait framing and complete films.','', 'Transitions need two scenes and some need a named shared element; the atlas provides buildable two-scene scenarios for every accepted kind, including cut and morph. Overlay actions need their target controls; loupe and camera need a meaningful target. Coordinate lead/support/ambient roles rather than disabling existing effects by genre.','');
   return lines.join('\n');
 }

@@ -10,6 +10,7 @@ import { marksOf } from "./marks.js";
 import { parseSource } from "./source.js";
 import { buildAudioEnabled, readBuildFlag, readVoiceRetry, resolveBuildVoice } from "./build-options.js";
 import { engineFor } from "./voice/index.js";
+import { visibleVoiceNotice } from "./voice/notices.js";
 import { narrationMode } from "./narration.js";
 import { durationFrames } from "./assemble.js";
 import { mediaDuration } from "./video-material.js";
@@ -117,6 +118,7 @@ async function main(): Promise<void> {
     process.stderr.write(build.stderr);
     process.exit(build.status ?? 1);
   }
+  for (const line of build.stderr.split(/\r?\n/)) if (visibleVoiceNotice(line)) console.error(line);
   const report = JSON.parse(build.stdout) as BuildReport;
   const scene = report.scenes.find(item => item.id === target)!;
   const targetIndex = ids.indexOf(target);

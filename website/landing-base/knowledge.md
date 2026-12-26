@@ -57,7 +57,7 @@ subtitles moved to the top) or rule 9 (a still slide vs a living one). A counter
     student–tutor dialogue, gave effect sizes 0.79 and 0.83 over a smooth exposition);
   - release (a promise within 8 s, 45–90 s);
   - a branch result (missing → appeared → can do → holds → controlled → where to get it).
-- **"In the tool" lines** translate each rule into scenes; every genre has a skeleton (`new`).
+- **"In the tool" lines** translate advice into scenes. Borrow a sequence from `new <genre>` when useful. Start with `new --title "Night mail" --no-defaults` to use your own material without a genre or personal defaults.
 - **A Motion paragraph per genre** points to composition recipes in `docs/motion-design.md` and
   names the appropriate energy, transitions and effects to avoid.
 
@@ -158,6 +158,12 @@ then in `neutral`. Compare the legibility of the same words.
 
 *How to show:* one recipe's devices joining into a single scene, with each moment labelled by what
 it tells the viewer; compare it with every effect arriving together.
+
+## Staging and checking an action
+
+The [staging guide](../../docs/staging.md) shows how to time overlapping actions in an ordinary scene. Use a local WAV event for each voice in a dialogue. Bind the sound of contact to the end of the movement so a timing edit moves both. A shared caption can stay on screen past the first voice.
+
+*How to show:* In [Night mail](../../example/staging/story.md), change `receiver` in the film data and retime `flight` in each scene. The station diagram and the bird animation use the same transfer. Inspect the handoff with `frames story.md --strip --inspect`. Compare it with a saved strip using `--compare strip.json --out revision.png` on the same command. The marked boxes show where to check for a crop. Inspect the actual pixels for occlusion. The example itself is silent.
 
 ## Author notes
 

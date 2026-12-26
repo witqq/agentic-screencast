@@ -15,6 +15,7 @@ import { extname, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { emojiMap } from "./emoji.js";
 import type { SceneOverlay } from "./overlay.js";
+import type { SceneEvent } from "./events.js";
 import { msg } from "./msg.js";
 
 const require = createRequire(import.meta.url);
@@ -104,7 +105,9 @@ function stageTexts(opts:{overlay?:SceneOverlay; texts:string[]; pageFile?:strin
 
 export function sceneTexts(scene:AssetScene, srcDir:string) {
   const beats = Array.isArray(scene.beats) ? (scene.beats as Array<{ text?: string }>).map((b) => b.text ?? "") : [];
-  return {overlay:scene.overlay, texts:[scene.caption ?? "", ...beats], pageFile:scene.video ? undefined : resolve(srcDir,String(scene.page))};
+  const captions = (scene.eventCues ?? []).flatMap(cue => cue.caption === false ? []
+    : typeof cue.caption === "string" ? cue.caption : cue.caption?.text ?? cue.text ?? []);
+  return {overlay:scene.overlay, texts:[scene.caption ?? "", ...beats, ...captions], pageFile:scene.video ? undefined : resolve(srcDir,String(scene.page))};
 }
 
 export function emojiTexts(scene:AssetScene,srcDir:string) {
@@ -136,7 +139,7 @@ export function stageAssets(opts: {
 /** Картинка стикера для слоя: одна или кадрами. */
 export interface StickerMedia { src?: string; frames?: string[]; fps?: number }
 
-type AssetScene = { overlay?: SceneOverlay; caption?: string; beats?: unknown; page?: unknown; video?: boolean };
+type AssetScene = { overlay?: SceneOverlay; caption?: string; beats?: unknown; eventCues?: SceneEvent[]; page?: unknown; video?: boolean };
 type AssetFilm = { emoji?: { dir: string }; dir?: string };
 
 export function assetsForScene(s: AssetScene, srcDir: string, pitch: AssetFilm, cache: string,

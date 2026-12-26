@@ -4,7 +4,9 @@ Decide what the viewer should follow. Name the subject in the source and attach 
 
 Use motion scenes inside the [same Markdown](reference.md#how-the-input-is-organised) as slides, Report and pages. An explicit seam joins adjacent motion scenes. A different provider in between breaks the join.
 
-For your own material, `new pitch --cinematic --title "Your title"` creates one four-second scene and a local `title.html` in a fresh directory. Replace the opening with your material as needed. Run `build --check` to see each scene’s direction, `directionFrom` (scene, film, genre or default), theme, captions and effects. Set `direction` on just one scene for a local change. Sound is separate from effects.
+For your own material, `new --cinematic --title "Your title"` creates one four-second scene and a local `title.html` in a fresh directory. Replace the opening with your material as needed. Run `build --check` to see each scene’s direction, `directionFrom` (scene, film, genre or default), theme, captions and effects. Set `direction` on just one scene for a local change. Sound is separate from effects.
+
+Use `motion.*` for staging around a subject and its cues. To coordinate overlapping recordings or independent timed actions, put [`events`](staging.md) on a regular scene such as `page` or `video`. The two kinds of scene can share a film. Each keeps its own grammar.
 
 ## Try the bakery example
 
@@ -15,11 +17,13 @@ Run in an empty directory with Chromium installed. The starter includes local HT
 ```sh
 agentic-screencast new pitch --cinematic --no-defaults
 agentic-screencast build --check story.md --only value
+agentic-screencast frames story.md --strip
 agentic-screencast frames --source story.md --scene value --at result --out price.png
-agentic-screencast animatic --source story.md --scene value
 ```
 
-Read `target`, `scenes`, `windows`, `duration`, `voice`, `audio` and `approximate` in the JSON result for coverage and timing limits. The MP4 at `out` is a preview for a person. For text observations of the complete export, read the `timeline` file returned by `build`. The sample combines the main action and nearby cuts in about six seconds. It uses the neighbouring scenes, a local timing voice and any enabled music and accents. Without `--scene`, it takes the first scene with `climax: true`, otherwise the one with the most beats. It reuses recorded clips. Add `--narration silent` for zero audio streams. Only `animatic --narration spoken` uses the film's real voice, which may incur charges.
+Read the [strip](staging.md) across the price change. Check whether the viewer can see both the discount and the quantity that restores revenue. The sheet shows each side of a join separately. The JSON lists cue times and estimated narration. Open `price.png` for the selected result.
+
+If a person needs a short MP4 of the motion and nearby cuts, run `agentic-screencast animatic --source story.md --scene value`. It builds the selected motion scene and its neighbours before extracting up to about six seconds. Without `--scene`, it takes the first motion scene with `climax: true`, otherwise the one with the most beats. It reuses recorded clips and uses a local timing voice with any enabled music and accents. Add `--narration silent` for zero audio streams. Only `animatic --narration spoken` uses the configured narrator, which may incur charges. Read `windows` and `approximate` in the JSON for coverage and timing limits. For observations of the complete export, read the `timeline` file returned by `build`.
 
 Choose a starter only if it matches the task. Use --cinematic for staged motion. All starters use story.md. Use --format vertical or --format square to set the frame, --lang for language. Localize both speech and the visible HTML.
 

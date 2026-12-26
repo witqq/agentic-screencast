@@ -7,6 +7,24 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseSource } from "../../source.js";
 
+test("a title alone starts a film without selecting a genre or copying sample content", t => {
+  const cwd = mkdtempSync(join(tmpdir(),"sc-neutral-"));
+  t.after(() => rmSync(cwd,{recursive:true,force:true}));
+  const cli = fileURLToPath(new URL("../../agentic-screencast.js",import.meta.url));
+  for (const directed of [false,true]) {
+    const out = directed ? "directed.md" : "plain.md";
+    const result = spawnSync(process.execPath,[cli,"new","--title","Open door","--no-defaults",
+      "--out",out,...(directed ? ["--cinematic"] : [])],{cwd,encoding:"utf8"});
+    assert.equal(result.status,0,result.stderr);
+    const film = parseSource(join(cwd,out));
+    assert.equal(film.title,"Open door");
+    assert.equal(film.voice?.engine,"stub");
+    assert.equal(film.cinematicFilm?.genre,undefined);
+    assert.equal(film.scenes.length,1);
+    assert.equal(film.scenes[0].provider,directed ? "page" : "slides");
+  }
+});
+
 test("new resolves personal choices once, across ordinary and directed starters", t => {
   const cwd = mkdtempSync(join(tmpdir(), "starter-defaults-"));
   t.after(() => rmSync(cwd, { recursive:true, force:true }));

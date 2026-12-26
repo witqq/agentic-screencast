@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-sc-page>
+<meta charset="utf-8">
+<title>Parcel routing</title>
+<style>
+  body { margin:0; background:#122336; color:#f9f0d8; font:600 3vw/1.2 system-ui,sans-serif }
+  main { position:relative; height:100vh; overflow:hidden }
+  h1 { margin:0; position:absolute; left:10vw; top:12vh; font-size:5.2vw; letter-spacing:-.04em }
+  article, #packet, #line { position:absolute; left:0; top:0 }
+  article { background:#213e52; border:2px solid #567383; border-radius:1.6vw;
+    display:grid; place-content:center; text-align:center; width:22vw; height:26vh }
+  small { color:#b1c9d0; font-size:2vw; font-weight:500 }
+  #line { border-top:.3vw dashed #9ab6bd }
+  #packet { background:#ffcd66; color:#152b3f; padding:.8vw 1.8vw; border-radius:.8vw }
+  #result { position:absolute; left:10vw; bottom:12vh; color:#a7e0bf }
+</style>
+<main>
+  <h1>Night mail</h1>
+  <div id="line"></div>
+  <article data-sc-object="source">Harbour<small>Dispatch</small></article>
+  <article data-sc-object="target">Hilltop<small>Delivery</small></article>
+  <div data-sc-object="parcel" id="packet"></div>
+  <output id="result"></output>
+</main>
+<script>
+const {parcel,receiver}=window.screencast.data;
+const [origin,destination]=document.querySelectorAll("article");
+const packet=document.getElementById("packet");
+packet.textContent=parcel;
+window.renderAt=(t,scene)=>{
+  const y=innerHeight*.52;
+  const packetBox=packet.getBoundingClientRect();
+  function station(node,x,side){
+    const box=node.getBoundingClientRect();
+    const pivot={x:box.width/2,y:box.height/2};
+    const placement={x:x*innerWidth,y,pivot};
+    scene.place(node,placement);
+    return scene.anchor(placement,{x:pivot.x+side*(pivot.x+packetBox.width/2+1),y:pivot.y});
+  }
+  const a=station(origin,.23,1), b=station(destination,receiver,-1);
+  Object.assign(document.getElementById("line").style,{left:a.x+"px",top:y+"px",width:b.x-a.x+"px"});
+  const item=scene.transfer(t,"flight",a,b);
+  scene.place(packet,{...item,pivot:{x:packetBox.width/2,y:packetBox.height/2}});
+  const result=document.querySelector("output");
+  result.textContent=parcel+" · "+({from:"Ready",flight:"In transit",to:"Delivered"})[item.owner];
+  result.style.opacity=1-.35*Math.sin(Math.PI*scene.progress(t,"receipt"));
+};
+</script>
+</html>

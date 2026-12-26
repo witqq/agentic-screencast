@@ -51,6 +51,7 @@ export async function preparedScenes(g: Generated, source: string, voice: VoiceD
       for (const cue of scene.sfx ?? []) artifacts.push(await signed(cue.file));
     }
     const dependencies = (g.compilerInputs?.[scene.id] ?? []).map(local);
+    for (const cue of scene.eventCues ?? []) if (cue.file && !dependencies.includes(local(cue.file))) dependencies.push(local(cue.file));
     const directed = g.direction?.find(d => d.id === scene.id);
     const sidecar = src.takes?.get(raw.id);
     const marks = film?.material.marks ?? sidecar?.marks;
@@ -62,6 +63,7 @@ export async function preparedScenes(g: Generated, source: string, voice: VoiceD
     const freezeTimeBase = retimed ? "retimed-clip" : scene.trim ? "trimmed-clip" : "take-seconds";
     return {
       id: scene.id, provider: raw.provider, kind: film?.kind ?? raw.kind,
+      ...(scene.eventCues ? { events: scene.eventCues } : {}),
       material: { ...material, recorded, generated: created }, artifacts, dependencies,
       ...(recorded ? {take:{path:sidecar && local(sidecar.path), marks:marks ?? {}, timeBase:"take-seconds", authored:sidecar?.authored, trim:scene.trim, speed:scene.speed, slow}} : {}),
       freezeAt:freezeSecond(scene, scene.speed), freezeMark:typeof freezeRef==="string" && freezeRef.startsWith("@") ? freezeRef : undefined,

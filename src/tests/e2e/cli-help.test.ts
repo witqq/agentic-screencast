@@ -44,7 +44,11 @@ test("web, callout and voice help state measured limits and exact authoring fiel
 
 test("frames help offers an exclusive scene filter or exclusion", () => {
   const full = execFileSync(process.execPath, [cli, "--help"], { encoding: "utf8" });
-  assert.doesNotMatch(full,/\b(craft|atlas|schema|plan|lint|handover)\b/);
+  const operations = full.match(/^Other operations: (.+)$/m)?.[1];
+  assert.ok(operations);
+  assert.doesNotMatch(operations,/\b(craft|atlas|schema|plan|lint|handover)\b/);
+  assert.doesNotMatch(full,/agentic-screencast (craft|atlas|schema|plan|lint|handover)\b/);
+  for (const guide of ["atlas", "staging"]) assert.ok(full.includes(resolve(here, "../../../docs", guide + ".md")));
   const vertical = readFileSync(resolve(here,"../../../skills/agentic-screencast/references/vertical.md"),"utf8");
   const command = execFileSync(process.execPath, [cli, "frames", "--help"], { encoding: "utf8" });
   for (const output of [vertical, command]) assert.match(output, /\[--scene id \| --except id\]/);

@@ -548,7 +548,8 @@ test("public scenes match the closed schema without exposing take bookkeeping",t
    const result=w.run("scenes","story.md");
    assert.equal(result.status,0,result.stderr);
    const [scene]=JSON.parse(result.stdout);
-   assert.deepEqual(Object.keys(scene).sort(),Object.keys(schema.properties).sort());
+   assert.deepEqual(Object.keys(scene).sort(),schema.required.sort());
+   assert.ok(Object.keys(scene).every(name=>Object.hasOwn(schema.properties,name)));
    assert.equal(result.stdout.includes(w.dir),false);
  }
 });

@@ -23,14 +23,16 @@ export function recordRenderInputs(page: Page, root: string): () => Promise<Rend
 }
 
 interface SegmentReceipt { key: string; inputs: RenderInput[] }
-export function reusableSegment(file: string, root: string): string | undefined {
+export function reusableSegment(file: string, root: string, digests = new Map<string,string>()): string | undefined {
   if (!existsSync(file)) return undefined;
   let receipt: SegmentReceipt;
   try {
     receipt = JSON.parse(readFileSync(file, "utf8")) as SegmentReceipt;
     if (!/^[a-f0-9]{32}$/.test(receipt.key) || !Array.isArray(receipt.inputs)) return undefined;
     for (const input of receipt.inputs) {
-      if (!input.digest || hash(readFileSync(resolve(root, input.path))) !== input.digest) return undefined;
+      const path = resolve(root, input.path);
+      if (!digests.has(path)) digests.set(path, hash(readFileSync(path)));
+      if (!input.digest || digests.get(path) !== input.digest) return undefined;
     }
   } catch { return undefined; }
   return receipt.key;
